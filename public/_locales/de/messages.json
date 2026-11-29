@@ -11,9 +11,6 @@
     "message": "Ein lokales LLM übersetzt Seiten auf Ihrem Gerät. Kostenlos, ohne Konto.",
     "description": "Extension description."
   },
-  "tagline": {
-    "message": "Seitenübersetzung, die auf Ihrem Gerät läuft"
-  },
   "settingsLabel": {
     "message": "Einstellungen"
   },
@@ -341,9 +338,6 @@
   "restoreThisPage": {
     "message": "Ursprüngliches wiederherstellen"
   },
-  "pageStartBlocked": {
-    "message": "Die Seitenübersetzung wartet, bis das PLaMo-Modell den Download und das Laden abgeschlossen hat. Öffnen Sie das Onboarding, um den Fortschritt einzusehen."
-  },
   "pageTranslating": {
     "message": "Übersetzen…"
   },
@@ -401,9 +395,6 @@
   "sameLanguageHint": {
     "message": "Diese Seite ist bereits in der Zielsprache verfasst."
   },
-  "displaySiteHint": {
-    "message": "Diese Auswahl wird für die Website gespeichert."
-  },
   "displayNowBilingual": {
     "message": "Für diese Website ist die zweisprachige Ansicht aktiv."
   },
@@ -445,30 +436,6 @@
   },
   "shortcutOff": {
     "message": "Aus"
-  },
-  "shortcutTranslate": {
-    "message": "$KEY$ übersetzt die Seite oder stellt das Original wieder her.",
-    "placeholders": {
-      "key": {
-        "content": "$1"
-      }
-    }
-  },
-  "shortcutBilingual": {
-    "message": "$KEY$ wechselt zwischen der Ersatz- und der zweisprachigen Ansicht und merkt die Auswahl für diese Seite.",
-    "placeholders": {
-      "key": {
-        "content": "$1"
-      }
-    }
-  },
-  "shortcutSelection": {
-    "message": "$KEY$ übersetzt den ausgewählten Text.",
-    "placeholders": {
-      "key": {
-        "content": "$1"
-      }
-    }
   },
   "runtimePreparing": {
     "message": "Vorbereitung $PERCENT$%",
@@ -1074,9 +1041,6 @@
   "openPdf": {
     "message": "Diese PDF übersetzen"
   },
-  "openPdfHint": {
-    "message": "Öffnet die PDF in Sakutto und übersetzt sie an Ort und Stelle, ohne das Seitenlayout zu verändern."
-  },
   "contextTranslatePdf": {
     "message": "Diese PDF mit Sakutto übersetzen"
   },
@@ -1203,14 +1167,6 @@
   },
   "contextTranslateCompose": {
     "message": "Geschriebenes übersetzen"
-  },
-  "shortcutCompose": {
-    "message": "$KEY$ übersetzt den Text im Feld, in das Sie schreiben.",
-    "placeholders": {
-      "key": {
-        "content": "$1"
-      }
-    }
   },
   "onboardingReadyCompose": {
     "message": "Drücken Sie $KEY$ in einem Nachrichtenfeld, um eine Übersetzung anzuzeigen, die Sie übernehmen können.",
@@ -1669,11 +1625,8 @@
   "gmailBannerRegion": {
     "message": "Gmail-Nachrichtenübersetzung"
   },
-  "mailBannerAccessNeeded": {
-    "message": "Die E-Mail-Übersetzung benötigt Zugriff auf diese Website."
-  },
   "mailBannerEnableForSite": {
-    "message": "E-Mail-Übersetzung auf dieser Website aktivieren"
+    "message": "E-Mail-Übersetzung aktivieren"
   },
   "mailBannerPermissionDenied": {
     "message": "Die E-Mail-Übersetzung benötigt die Berechtigung, auf die E-Mail-Website zuzugreifen."
@@ -1757,6 +1710,32 @@
   },
   "allSitesPopupEnable": {
     "message": "Aktivieren"
+  },
+  "translateToLanguage": {
+    "message": "Übersetzen in $LANGUAGE$",
+    "placeholders": {
+      "language": {
+        "content": "$1"
+      }
+    }
+  },
+  "popupAllSites": {
+    "message": "Alle Seiten"
+  },
+  "popupThisSite": {
+    "message": "Diese Seite"
+  },
+  "popupAlwaysTranslate": {
+    "message": "Immer übersetzen"
+  },
+  "popupModelMissing": {
+    "message": "Kein Übersetzungsmodell."
+  },
+  "popupFolderGrant": {
+    "message": "Zugriff auf den Modellordner ermöglichen"
+  },
+  "popupAllSitesHelp": {
+    "message": "Mehr erfahren Sie unter Einstellungen"
   },
   "ocrTierStandard": {
     "message": "Standard-OCR",

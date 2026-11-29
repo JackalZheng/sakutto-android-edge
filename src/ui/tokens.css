@@ -26,6 +26,7 @@
   --accent-strong: #155e75;
   --accent-contrast: #ffffff;
   --danger: #b42318;
+  --track-off: #b7c0cb;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -40,5 +41,6 @@
     --accent-strong: #a5f3fc;
     --accent-contrast: #062a33;
     --danger: #fda29b;
+    --track-off: #3a4757;
   }
 }

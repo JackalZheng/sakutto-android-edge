@@ -11,9 +11,6 @@
     "message": "Un LLM local traduce páginas en tu dispositivo. Gratis, sin cuenta.",
     "description": "Extension description."
   },
-  "tagline": {
-    "message": "Traducción de página que se ejecuta en su dispositivo"
-  },
   "settingsLabel": {
     "message": "Configuración"
   },
@@ -341,9 +338,6 @@
   "restoreThisPage": {
     "message": "Restaurar el original"
   },
-  "pageStartBlocked": {
-    "message": "La traducción de la página espera hasta que el modelo PLaMo termine de descargarse y cargarse. Abre el onboarding para ver el progreso."
-  },
   "pageTranslating": {
     "message": "Traducir…"
   },
@@ -401,9 +395,6 @@
   "sameLanguageHint": {
     "message": "Esta página ya está escrita en el idioma objetivo."
   },
-  "displaySiteHint": {
-    "message": "Esta selección se recuerda para el sitio."
-  },
   "displayNowBilingual": {
     "message": "La vista bilingüe está activa para este sitio."
   },
@@ -445,30 +436,6 @@
   },
   "shortcutOff": {
     "message": "Desactivado"
-  },
-  "shortcutTranslate": {
-    "message": "$KEY$ traduce la página o restaura la original.",
-    "placeholders": {
-      "key": {
-        "content": "$1"
-      }
-    }
-  },
-  "shortcutBilingual": {
-    "message": "$KEY$ alterna entre la vista de reemplazo y la de doble idioma, y recuerda la elección para este sitio.",
-    "placeholders": {
-      "key": {
-        "content": "$1"
-      }
-    }
-  },
-  "shortcutSelection": {
-    "message": "$KEY$ traduce el texto seleccionado.",
-    "placeholders": {
-      "key": {
-        "content": "$1"
-      }
-    }
   },
   "runtimePreparing": {
     "message": "Preparación de $PERCENT$%",
@@ -1074,9 +1041,6 @@
   "openPdf": {
     "message": "Traducir este PDF"
   },
-  "openPdfHint": {
-    "message": "Abre el PDF en Sakutto y lo traduce en el mismo sitio, manteniendo el diseño de la página."
-  },
   "contextTranslatePdf": {
     "message": "Traducir este PDF con Sakutto"
   },
@@ -1199,14 +1163,6 @@
   },
   "contextTranslateCompose": {
     "message": "Traducir lo que estás escribiendo"
-  },
-  "shortcutCompose": {
-    "message": "$KEY$ traduce el texto del campo en el que escribes.",
-    "placeholders": {
-      "key": {
-        "content": "$1"
-      }
-    }
   },
   "onboardingReadyCompose": {
     "message": "Pulsa $KEY$ mientras escribes en un cuadro de mensaje para ver una traducción que puedes aplicar.",
@@ -1665,11 +1621,8 @@
   "gmailBannerRegion": {
     "message": "Traducción de mensajes de Gmail"
   },
-  "mailBannerAccessNeeded": {
-    "message": "La traducción de correo necesita acceso a este sitio."
-  },
   "mailBannerEnableForSite": {
-    "message": "Activar la traducción de correo en este sitio"
+    "message": "Habilitar la traducción de correo"
   },
   "mailBannerPermissionDenied": {
     "message": "La traducción de correo necesita permiso para acceder al sitio de correo."
@@ -1753,6 +1706,32 @@
   },
   "allSitesPopupEnable": {
     "message": "Activar"
+  },
+  "translateToLanguage": {
+    "message": "Traducir a $LANGUAGE$",
+    "placeholders": {
+      "language": {
+        "content": "$1"
+      }
+    }
+  },
+  "popupAllSites": {
+    "message": "Todos los sitios"
+  },
+  "popupThisSite": {
+    "message": "Este sitio"
+  },
+  "popupAlwaysTranslate": {
+    "message": "Traducir siempre"
+  },
+  "popupModelMissing": {
+    "message": "Sin modelo de traducción."
+  },
+  "popupFolderGrant": {
+    "message": "Permitir el acceso a la carpeta del modelo"
+  },
+  "popupAllSitesHelp": {
+    "message": "Más información en Ajustes"
   },
   "ocrTierStandard": {
     "message": "OCR estándar",

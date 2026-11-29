@@ -348,11 +348,9 @@ describe('shortcut settings', () => {
   });
 
   it('omits the redundant change control whenever the unset notice is shown', () => {
-    for (const surface of [shortcuts, popup]) {
-      expect(surface).toContain('showShortcutUnsetNotice');
-      expect(surface).toContain('let showShortcutChange = $derived');
-      expect(surface).toMatch(/\{#if showShortcutChange\}[\s\S]{0,250}t\('shortcutChange'\)/u);
-    }
+    expect(shortcuts).toContain('showShortcutUnsetNotice');
+    expect(shortcuts).toContain('let showShortcutChange = $derived');
+    expect(shortcuts).toMatch(/\{#if showShortcutChange\}[\s\S]{0,250}t\('shortcutChange'\)/u);
   });
 
   it('is on the settings page', () => {
@@ -371,14 +369,17 @@ describe('shortcut settings', () => {
 });
 
 describe('popup shortcut hints', () => {
-  it('names live bindings and includes the same unset notice as options', () => {
-    expect(popup).toContain('ShortcutUnsetNotice');
+  it('names live bindings and says why a command has no key', () => {
+    // Every row stays; a command without a key names "Not set" or "Off" in its place.
+    expect(popup).not.toContain('ShortcutUnsetNotice');
+    expect(popup).toContain("t('shortcutUnset')");
+    expect(popup).toContain("t('shortcutOff')");
+    expect(popup).toMatch(/onclick=\{changeShortcuts\}[\s\S]{0,80}t\('shortcutChange'\)/u);
     expect(popup).toContain('requestShortcutSnapshot');
     expect(popup).toContain('defaultShortcuts');
     expect(popup).not.toContain('usesInPageFallback');
     expect(popup).not.toContain('shortcutFallbackNote');
     expect(popup).not.toContain("'Alt+A'");
-    expect(shortcutNotice).toContain('showShortcutUnsetNotice');
   });
 });
 

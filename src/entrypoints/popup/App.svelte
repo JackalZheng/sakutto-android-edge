@@ -36,7 +36,7 @@
   } from '@/shared/messages';
   import { ensureContentScript } from '@/shared/page-bridge';
   import type { QualitySample } from '@/shared/quality';
-  import type { Settings } from '@/shared/settings';
+  import { DEFAULT_SETTINGS, type Settings } from '@/shared/settings';
   import { loadSettings, saveSettings, subscribeSettings } from '@/shared/storage';
   import { readFolderGrantPending } from '@/shared/folder-grant-pending';
   import {
@@ -68,12 +68,6 @@
     syncAllSitesContentScripts,
   } from '@/dom/all-sites';
   import {
-    readAllSitesPromoOpenCount,
-    resolveAllSitesPromoPlacement,
-    saveAllSitesPromoOpenCount,
-    type AllSitesPromoPlacement,
-  } from '@/dom/all-sites-promo';
-  import {
     clearMailEnableIntent,
     hasMailOriginAccess,
     isMailHost,
@@ -96,25 +90,25 @@
     boundShortcut,
     defaultShortcuts,
     displayShortcut,
-    showShortcutUnsetNotice,
     type ShortcutCommand,
   } from '@/shared/shortcuts';
   import { SHARED_FOLDER_CHANGED_EVENT } from '@/engine/model/folder-offer';
   import { FOLDER_PERMISSION_ERROR } from '@/engine/model/folder-permission';
   import { readDeviceHeadroom, type DeviceHeadroom } from '@/ui/device-headroom';
   import LanguageField from '@/ui/LanguageField.svelte';
-  import ShortcutUnsetNotice from '@/ui/ShortcutUnsetNotice.svelte';
   import { runtimeLabel } from '@/ui/runtime-label';
 
   type SettingsError = 'load' | 'save' | null;
 
-  /** The hints under the button, each naming the key bound right now. */
-  const SHORTCUT_HINTS: readonly { label: MessageKey; command: ShortcutCommand }[] = [
-    { label: 'shortcutTranslate', command: 'translate-page' },
-    { label: 'shortcutBilingual', command: 'toggle-bilingual' },
-    { label: 'shortcutSelection', command: 'translate-selection' },
-    { label: 'shortcutCompose', command: 'translate-compose' },
+  /** The same command descriptions as the Settings list and the browser's shortcut page. */
+  const SHORTCUT_ROWS: readonly { label: MessageKey; command: ShortcutCommand }[] = [
+    { label: 'commandTranslate', command: 'translate-page' },
+    { label: 'commandBilingual', command: 'toggle-bilingual' },
+    { label: 'commandSelection', command: 'translate-selection' },
+    { label: 'commandCompose', command: 'translate-compose' },
   ];
+
+  const DISPLAY_OPTIONS = ['replace', 'bilingual'] as const;
 
   let settings = $state<Settings | null>(null);
   let settingsError = $state<SettingsError>(null);
@@ -125,6 +119,8 @@
   let rule = $state<SiteRule | null>(null);
   let view = $state<PageViewState | null>(null);
   let pageReady = $state(false);
+  /** False until the first look at the tab, so the page note does not flash before the button. */
+  let pageKnown = $state(false);
   let pageMessage = $state<'ready' | 'unsupported' | 'unread'>('unsupported');
   let commandBusy = $state(false);
   let permissionError = $state(false);
@@ -133,14 +129,13 @@
   let mailPermissionError = $state(false);
   let mailPermissionBusy = $state(false);
   let allSitesGranted = $state<boolean | null>(null);
-  /** Popup opens recorded while all-sites access was off, including this one. */
-  let allSitesPromoOpenCount = $state<number | null>(null);
   let pdfUrl = $state('');
   let pdfBusy = $state(false);
   let pdfFailed = $state(false);
   let pdfFailReason = $state<PdfOpenReason | null>(null);
   let engine = $state<EngineStatus | null>(null);
   let engineStatusError = $state(false);
+  let engineAnswered = $state(false);
   /** True after an activation-driven grant attempt failed in the popup. */
   let pendingFolderGrant = $state(false);
   let folderEnableBusy = $state(false);
@@ -149,20 +144,9 @@
   let headroom = $state<DeviceHeadroom | null>(null);
   let shortcuts = $state<ShortcutQueryResult | null>(null);
   let shortcutError = $state(false);
-  let showShortcutChange = $derived(!showShortcutUnsetNotice(shortcuts?.snapshot ?? null));
-  /**
-   * Decided before the hint first renders: the count and the live grant are read together,
-   * so a repeat open paints the block in its lower slot directly instead of moving it after
-   * mount. The first open keeps the block above the mail and caption sections.
-   */
-  let allSitesPromoPlacement = $derived.by((): AllSitesPromoPlacement => {
-    if (allSitesGranted !== false || allSitesPromoOpenCount === null) return 'hidden';
-    return resolveAllSitesPromoPlacement({
-      openCount: allSitesPromoOpenCount,
-      allSitesGranted: false,
-      showHint: host !== null && pdfUrl.length === 0,
-    });
-  });
+  let showAllSitesHint = $derived(
+    allSitesGranted === false && host !== null && pdfUrl.length === 0,
+  );
 
   /**
    * The key each browser command currently owns. Before the first answer, manifest
@@ -178,25 +162,25 @@
     }
     return next;
   });
-  let shortcutLines = $derived(
-    SHORTCUT_HINTS.filter((hint) => bound[hint.command].length > 0).map((hint) => ({
-      label: hint.label,
-      text: t(hint.label, [keyText(hint.command)]),
-    })),
-  );
   /**
-   * The hints under the shortcut button. A PDF tab shows the reader instead of page
-   * translation, so none of the page commands apply there. The PDF command has no suggested
-   * key either — Chrome allows four and the page commands use them all — so the list is
-   * empty on a PDF tab rather than naming a page command that does not apply there.
+   * Every page command keeps its row so the list does not change shape; a command without a
+   * key shows why instead of a key. A PDF tab shows the reader instead of page translation,
+   * so none of the page commands apply there and the list stays hidden.
    */
-  let visibleShortcutLines = $derived(pdfUrl.length > 0 ? [] : shortcutLines);
+  let shortcutRows = $derived(
+    SHORTCUT_ROWS.map((row) => {
+      const shortcut = bound[row.command];
+      const off = settings?.shortcutsEnabled?.[row.command] === false;
+      return {
+        command: row.command,
+        text: t(row.label),
+        key: shortcut.length > 0 ? displayShortcut(shortcut) : null,
+        missing: off ? t('shortcutOff') : t('shortcutUnset'),
+      };
+    }),
+  );
+  let showShortcuts = $derived(pdfUrl.length === 0);
   let toggleKeys = $derived(ariaShortcut(bound['translate-page']) ?? undefined);
-
-  function keyText(command: ShortcutCommand): string {
-    const shortcut = bound[command];
-    return shortcut.length > 0 ? displayShortcut(shortcut) : t('shortcutUnset');
-  }
 
   let targetLanguage = $derived(
     effectivePageTarget(settings?.targetLanguage ?? 'en', rule?.targetLanguage),
@@ -237,6 +221,28 @@
   let showDownloadGate = $derived(
     !canStart && shouldShowModelDownloadGate(engine ?? (modelMark ? { model: modelMark } : null)),
   );
+  /**
+   * Chrome sizes the popup to its content. Until the first answers arrive, the usual layout
+   * (model installed, a normal page) is laid out hidden, so the popup opens at its usual
+   * height instead of growing or showing controls that the answers then remove.
+   */
+  let layoutSettled = $derived(
+    engineAnswered && (settings !== null || settingsError !== null) && pageKnown,
+  );
+  let shownSettings = $derived(settings ?? (layoutSettled ? null : DEFAULT_SETTINGS));
+  /** Nothing else in the popup can be used until the model or the folder grant is sorted out. */
+  let gateOnly = $derived((showDownloadGate && pdfUrl.length === 0) || showPendingFolderGrant);
+  let downloadPercent = $derived(
+    engine?.model.state === 'downloading'
+      ? Math.max(0, Math.min(100, Math.round(engine.model.progress * 100)))
+      : 0,
+  );
+  let hasNotes = $derived(
+    engine?.modelFallback === true ||
+      engine?.engineSource === 'local-server' ||
+      view?.targetAdjusted === true ||
+      view?.sameLanguage === true,
+  );
   let engineText = $derived.by(() => {
     if (!engine && engineStatusError) return t('runtimeError');
     const label = runtimeLabel({
@@ -269,21 +275,8 @@
     }
   }
 
-  /**
-   * Reads the live grant and the stored open count in parallel with the rest of the popup
-   * bootstrap. The count advances once per mount only while all-sites stays off, so a later
-   * grant never rewrites what "first open" meant.
-   */
-  async function prepareAllSitesPromo(): Promise<void> {
-    const [granted, storedOpenCount] = await Promise.all([
-      hasAllSitesAccess(),
-      readAllSitesPromoOpenCount(),
-    ]);
-    allSitesGranted = granted;
-    if (granted) return;
-    const openCount = storedOpenCount + 1;
-    allSitesPromoOpenCount = openCount;
-    void saveAllSitesPromoOpenCount(openCount);
+  async function readAllSitesGrant(): Promise<void> {
+    allSitesGranted = await hasAllSitesAccess();
   }
 
   async function refreshPage() {
@@ -332,6 +325,8 @@
     } catch {
       pageReady = false;
       pageMessage = 'unread';
+    } finally {
+      pageKnown = true;
     }
   }
 
@@ -370,6 +365,7 @@
     const generation = ++engineRequestGeneration;
     const next = await requestEngineStatus();
     if (generation !== engineRequestGeneration) return false;
+    engineAnswered = true;
 
     if (!next) {
       engineStatusError = false;
@@ -673,6 +669,11 @@
     });
   }
 
+  /** The Settings page scrolls to the all-sites switch, which explains what the grant changes. */
+  function openAllSitesSettings() {
+    void openOrFocusExtensionTab(`${browser.runtime.getURL('/options.html')}#all-sites`);
+  }
+
   async function changeShortcuts() {
     shortcutError = !(await openShortcutEditor());
   }
@@ -721,7 +722,7 @@
     void refreshEngineOnOpen();
     void refreshFolderGrantPending();
     void refreshSettings();
-    void prepareAllSitesPromo();
+    void readAllSitesGrant();
     void refreshPage();
     void requestEngineWarm();
     void requestQualitySample().then((sample) => {
@@ -760,73 +761,67 @@
 </script>
 
 <main class="popup">
-  {#snippet allSitesHint()}
-    <section class="panel all-sites" data-sakutto="all-sites-hint">
-      <p class="muted">{t('allSitesPopupHint')}</p>
-      <button
-        class="link-button"
-        type="button"
-        data-sakutto="all-sites-enable"
-        onclick={() => void enableAllSites()}
-      >
-        {t('allSitesPopupEnable')}
-      </button>
-    </section>
+  {#snippet externalIcon()}
+    <svg
+      class="ext-icon"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M15 3h6v6" />
+      <path d="M10 14 21 3" />
+      <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+    </svg>
   {/snippet}
 
   <header class="brand">
     <img src="/icon/32.png" alt="" width="28" height="28" />
-    <div>
-      <h1>{t('extensionName')}</h1>
-      <p class="muted">{t('tagline')}</p>
-    </div>
+    <h1>{t('extensionName')}</h1>
+    {#if !folderNeedsPermission && !modelNeedsInstall && !gateOnly}
+      <p class="status" aria-live="polite">{engineText}</p>
+    {/if}
+    <button
+      class="icon-button"
+      type="button"
+      aria-label={t('openOptions')}
+      title={t('openOptions')}
+      onclick={openOptions}
+    >
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <path
+          d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"
+        />
+        <circle cx="12" cy="12" r="3" />
+      </svg>
+    </button>
   </header>
 
-  {#if showPendingFolderGrant}
-    <button
-      class="button block"
-      type="button"
-      data-sakutto="popup-folder-enable"
-      disabled={folderEnableBusy}
-      onclick={() => void enablePendingFolderGrant()}
-    >
-      {t('modelFolderEnableOneClick')}
-    </button>
-  {/if}
-
-  {#if pdfUrl.length > 0}
-    <button
-      class="button block"
-      type="button"
-      aria-busy={pdfBusy ? 'true' : 'false'}
-      disabled={pdfBusy}
-      onclick={openPdf}
-    >
-      {t('openPdf')}
-    </button>
-    <p class="muted hint-text">{t('openPdfHint')}</p>
-    {#if pdfFailed}
-      <p class="error" role="alert">
-        {t(pdfFailReason === 'file-denied' ? 'pdfFileAccessDenied' : 'pdfOpenFailed')}
-      </p>
-    {/if}
-  {:else}
-    <button
-      class="button block"
-      type="button"
-      aria-keyshortcuts={toggleKeys}
-      aria-busy={view?.pending ? 'true' : 'false'}
-      disabled={!pageReady || commandBusy || !canStart}
-      onclick={translatePage}
-    >
-      {primaryLabel}
-    </button>
-  {/if}
-
-  {#if showDownloadGate && pdfUrl.length === 0}
+  {#if gateOnly}
     <div class="panel gate" role="status">
-      {#if modelNeedsInstall}
-        <p class="muted">{t('modelSelectionMissing')}</p>
+      {#if showPendingFolderGrant}
+        <button
+          class="button"
+          type="button"
+          data-sakutto="popup-folder-enable"
+          disabled={folderEnableBusy}
+          onclick={() => void enablePendingFolderGrant()}
+        >
+          {t('popupFolderGrant')}{@render externalIcon()}
+        </button>
+      {:else if modelNeedsInstall}
+        <p class="muted">{t('popupModelMissing')}</p>
         <div class="gate-actions">
           <button
             class="button"
@@ -848,202 +843,273 @@
           {/if}
         </div>
       {:else}
-        <p class="muted">{t('pageStartBlocked')}</p>
-        <button class="link-button" type="button" onclick={openOnboarding}>
-          {t('openOnboarding')}
-        </button>
-      {/if}
-    </div>
-  {/if}
-
-  {#if !folderNeedsPermission && !modelNeedsInstall}
-    <p class="engine" aria-live="polite">{engineText}</p>
-  {/if}
-  {#if engine?.modelFallback}
-    <p class="muted" role="status">{t('modelSelectionFallback')}</p>
-  {/if}
-
-  {#if engine?.engineSource === 'local-server'}
-    <p class="muted">{t('localServerExperimental')}</p>
-    {#if engine.parallel !== null}
-      <p class="muted">{t('diagConcurrent')} {String(engine.parallel)}</p>
-    {/if}
-  {:else if engine}
-    <p class="muted">
-      {(engine.backend === 'webgpu'
-        ? t('diagBackendGpu')
-        : engine.backend === 'cpu-wasm'
-          ? t('diagBackendCpu')
-          : t('diagBackendUnknown')) +
-        (engine.threads !== null ? ` · ${t('diagThreads')} ${String(engine.threads)}` : '') +
-        (engine.parallel !== null ? ` · n_parallel ${String(engine.parallel)}` : '')}
-    </p>
-  {/if}
-  {#if view?.active && view.tokensPerSecond !== null && view.segmentsPerSecond !== null}
-    <p class="muted" aria-live="polite">
-      {t('pageRate', [view.tokensPerSecond.toFixed(1), view.segmentsPerSecond.toFixed(1)])}
-    </p>
-  {/if}
-  {#if view?.active && view.pending > 0 && view.total > 0}
-    <p class="muted" aria-live="polite">
-      {t('pageProgress', [String(view.done), String(view.total)])}
-    </p>
-    <div
-      class="track"
-      role="progressbar"
-      aria-valuemin="0"
-      aria-valuemax={view.total}
-      aria-valuenow={view.done}
-      aria-label={t('pageProgressLabel')}
-    >
-      <span style="width: {(view.done / view.total) * 100}%"></span>
-    </div>
-  {:else if view?.pending}
-    <p class="muted">{t('pageTranslating')}</p>
-  {/if}
-  {#if view?.targetAdjusted}
-    <p class="muted">{t('targetAdjustedNote')}</p>
-  {/if}
-  {#if view?.active && view.pending === 0 && view.skipped > 0}
-    <p class="muted" role="status">{t('pagePartial', [String(view.skipped)])}</p>
-  {/if}
-  {#if view?.sameLanguage}
-    <p class="muted">{t('sameLanguageHint')}</p>
-  {/if}
-
-  {#if settings && pageReady}
-    <section class="panel" aria-label={t('settingsLabel')}>
-      <LanguageField
-        value={targetLanguage}
-        {uiLanguage}
-        onChange={(language: TargetLanguage) => void changeTarget(language)}
-      />
-      {#if pdfUrl.length === 0}
-        <label class="field">
-          <span>{t('displayLabel')}</span>
-          <span class="hint">{t('displaySiteHint')}</span>
-          <select
-            value={display}
-            onchange={(event) => {
-              const select = event.currentTarget as HTMLSelectElement;
-              void rememberSite({
-                display: select.value === 'bilingual' ? 'bilingual' : 'replace',
-              });
-            }}
+        <p class="gate-status">{engineText}</p>
+        {#if engine?.model.state === 'downloading'}
+          <div
+            class="track"
+            role="progressbar"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            aria-valuenow={downloadPercent}
+            aria-label={t('downloadProgressLabel')}
           >
-            <option value="replace">{t('displayReplace')}</option>
-            <option value="bilingual">{t('displayBilingual')}</option>
-          </select>
-        </label>
+            <span style="width: {downloadPercent}%"></span>
+          </div>
+        {/if}
+        {#if engine?.model.state === 'error'}
+          <button class="link-button gate-link" type="button" onclick={openOnboarding}>
+            {t('openOnboarding')}
+          </button>
+        {/if}
       {/if}
-      <label class="check">
-        <input type="checkbox" checked={rule?.auto === 'always'} onchange={setAlways} />
-        <span>{t('alwaysTranslateSite')}</span>
-      </label>
-      {#if permissionError}
-        <p class="error" role="alert">{t('errorPermission')}</p>
-      {/if}
-    </section>
-  {:else if !pageReady}
-    <p class="muted">
-      {pageMessage === 'unread' ? t('errorPage') : t('pageStatusUnavailable')}
-    </p>
-  {/if}
-
-  {#if allSitesPromoPlacement === 'top'}
-    {@render allSitesHint()}
-  {/if}
-
-  {#if settings && needsMailAccess}
-    <section class="panel mail-access" data-sakutto="mail-permission">
-      <p class="muted">{t('mailBannerAccessNeeded')}</p>
-      <button
-        class="button block"
-        type="button"
-        disabled={mailPermissionBusy}
-        data-sakutto="mail-permission-enable"
-        onclick={enableMailTranslation}
-      >
-        {t('mailBannerEnableForSite')}
-      </button>
-      {#if mailPermissionError}
-        <p class="error" role="alert" data-sakutto="mail-permission-denied">
-          {t('mailBannerPermissionDenied')}
-        </p>
-      {/if}
-    </section>
-  {/if}
-
-  {#if settings}
-    <label class="check">
-      <input
-        type="checkbox"
-        data-sakutto="video-captions"
-        checked={settings.translateVideoCaptions}
-        onchange={setVideoCaptions}
-      />
-      <span>{t('videoCaptionsSetting')}</span>
-    </label>
-    {#if captionPermissionError}
-      <p class="error" role="alert" data-sakutto="video-captions-denied">
-        {t('videoCaptionsPermissionDenied')}
-      </p>
-    {/if}
-  {/if}
-
-  {#if settingsError}
-    <p class="error" role="alert">
-      {settingsError === 'save' ? t('errorSaveSettings') : t('errorSettings')}
-    </p>
-  {/if}
-
-  {#if offer}
-    <section class="panel offer">
-      <p>{t('highQualityOffer')}</p>
-      <div class="offer-actions">
-        <button class="button" type="button" onclick={useHighQuality}>{t('useHighQuality')}</button>
-        <button class="button secondary" type="button" onclick={dismissHighQuality}>
-          {t('dismissHighQuality')}
+    </div>
+  {:else}
+    <div class="body" class:unsettled={!layoutSettled} inert={!layoutSettled}>
+      <div class="actions">
+        {#if pdfUrl.length > 0}
+          <button
+            class="button"
+            type="button"
+            aria-busy={pdfBusy ? 'true' : 'false'}
+            disabled={pdfBusy}
+            onclick={openPdf}
+          >
+            {t('openPdf')}
+          </button>
+        {:else if pageReady || !pageKnown}
+          <button
+            class="button"
+            type="button"
+            aria-keyshortcuts={toggleKeys}
+            aria-busy={view?.pending ? 'true' : 'false'}
+            disabled={!pageReady || commandBusy || !canStart}
+            onclick={translatePage}
+          >
+            {primaryLabel}
+          </button>
+        {:else}
+          <p class="page-note" role="status">
+            {pageMessage === 'unread' ? t('errorPage') : t('pageStatusUnavailable')}
+          </p>
+        {/if}
+        <button class="button secondary" type="button" onclick={openTyped}>
+          {t('openTyped')}{@render externalIcon()}
         </button>
       </div>
-    </section>
-  {/if}
+      {#if pdfFailed}
+        <p class="error" role="alert">
+          {t(pdfFailReason === 'file-denied' ? 'pdfFileAccessDenied' : 'pdfOpenFailed')}
+        </p>
+      {/if}
 
-  <ul class="shortcuts">
-    {#each visibleShortcutLines as line (line.label)}
-      <li>{line.text}</li>
-    {/each}
-  </ul>
-  <ShortcutUnsetNotice snapshot={shortcuts?.snapshot ?? null} />
-  {#if showShortcutChange}
-    <button class="link-button shortcut-change" type="button" onclick={changeShortcuts}>
-      {t('shortcutChange')}
-    </button>
-  {/if}
-  {#if shortcutError}
-    <p class="error" role="alert">{t('errorAction')}</p>
-  {/if}
+      {#if hasNotes}
+        <div class="notes">
+          {#if engine?.modelFallback}
+            <p role="status">{t('modelSelectionFallback')}</p>
+          {/if}
+          {#if engine?.engineSource === 'local-server'}
+            <p>{t('localServerExperimental')}</p>
+          {/if}
+          {#if view?.targetAdjusted}
+            <p>{t('targetAdjustedNote')}</p>
+          {/if}
+          {#if view?.sameLanguage}
+            <p>{t('sameLanguageHint')}</p>
+          {/if}
+        </div>
+      {/if}
 
-  <button class="button secondary block" type="button" onclick={openTyped}>
-    {t('openTyped')}
-  </button>
+      {#if shownSettings}
+        <div class="scopes">
+          <section class="panel group" aria-labelledby="scope-all">
+            <h2 class="group-label" id="scope-all">{t('popupAllSites')}</h2>
+            <LanguageField
+              value={targetLanguage}
+              {uiLanguage}
+              sentence
+              onChange={(language: TargetLanguage) => void changeTarget(language)}
+            />
+            <label class="switch-row">
+              <span>{t('videoCaptionsSetting')}</span>
+              <input
+                class="switch"
+                type="checkbox"
+                role="switch"
+                data-sakutto="video-captions"
+                checked={shownSettings.translateVideoCaptions}
+                onchange={setVideoCaptions}
+              />
+            </label>
+            {#if captionPermissionError}
+              <p class="error" role="alert" data-sakutto="video-captions-denied">
+                {t('videoCaptionsPermissionDenied')}
+              </p>
+            {/if}
+          </section>
 
-  {#if allSitesPromoPlacement === 'bottom'}
-    {@render allSitesHint()}
+          {#if (pageReady && host) || !pageKnown}
+            <section class="panel group" aria-labelledby="scope-site">
+              <h2 class="group-label" id="scope-site">
+                {t('popupThisSite')}<span class="host">{host}</span>
+              </h2>
+              {#if needsMailAccess}
+                <div class="mail-access" data-sakutto="mail-permission">
+                  <button
+                    class="button secondary small"
+                    type="button"
+                    disabled={mailPermissionBusy}
+                    data-sakutto="mail-permission-enable"
+                    onclick={enableMailTranslation}
+                  >
+                    {t('mailBannerEnableForSite')}
+                  </button>
+                  {#if mailPermissionError}
+                    <p class="error" role="alert" data-sakutto="mail-permission-denied">
+                      {t('mailBannerPermissionDenied')}
+                    </p>
+                  {/if}
+                </div>
+              {/if}
+              {#if pdfUrl.length === 0}
+                <div class="segmented" role="radiogroup" aria-label={t('displayLabel')}>
+                  {#each DISPLAY_OPTIONS as option (option)}
+                    <label>
+                      <input
+                        type="radio"
+                        name="sakutto-display"
+                        value={option}
+                        checked={display === option}
+                        onchange={() => void rememberSite({ display: option })}
+                      />
+                      {option === 'bilingual' ? t('displayBilingual') : t('displayReplace')}
+                    </label>
+                  {/each}
+                </div>
+              {/if}
+              <label class="switch-row">
+                <span>{t('popupAlwaysTranslate')}</span>
+                <input
+                  class="switch"
+                  type="checkbox"
+                  role="switch"
+                  checked={rule?.auto === 'always'}
+                  onchange={setAlways}
+                />
+              </label>
+              {#if permissionError}
+                <p class="error" role="alert">{t('errorPermission')}</p>
+              {/if}
+            </section>
+          {/if}
+        </div>
+      {/if}
+
+      {#if settingsError}
+        <p class="error" role="alert">
+          {settingsError === 'save' ? t('errorSaveSettings') : t('errorSettings')}
+        </p>
+      {/if}
+
+      {#if offer}
+        <section class="banner">
+          <p>{t('highQualityOffer')}</p>
+          <div class="banner-actions">
+            <button class="button small" type="button" onclick={useHighQuality}>
+              {t('useHighQuality')}
+            </button>
+            <button class="button secondary small" type="button" onclick={dismissHighQuality}>
+              {t('dismissHighQuality')}
+            </button>
+          </div>
+        </section>
+      {/if}
+
+      <!-- One suggestion at a time: the high-quality offer waits for an answer first. -->
+      {#if showAllSitesHint && !offer}
+        <section class="banner" data-sakutto="all-sites-hint">
+          <p>
+            {t('allSitesPopupHint')}<button
+              class="help-icon"
+              type="button"
+              aria-label={t('popupAllSitesHelp')}
+              title={t('popupAllSitesHelp')}
+              onclick={openAllSitesSettings}
+            >
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <circle cx="12" cy="12" r="10" />
+                <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+                <path d="M12 17h.01" />
+              </svg>
+            </button>
+          </p>
+          <div class="banner-actions">
+            <button
+              class="button secondary small"
+              type="button"
+              data-sakutto="all-sites-enable"
+              onclick={() => void enableAllSites()}
+            >
+              {t('allSitesPopupEnable')}
+            </button>
+          </div>
+        </section>
+      {/if}
+
+      {#if showShortcuts}
+        <section class="shortcuts" aria-labelledby="shortcut-heading">
+          <h2 class="section-title" id="shortcut-heading">{t('shortcutHeading')}</h2>
+          <ul class="shortcut-grid">
+            {#each shortcutRows as row (row.command)}
+              <li>
+                {#if row.key}
+                  <kbd>{row.key}</kbd>
+                {:else}
+                  <span class="key-missing">{row.missing}</span>
+                {/if}
+                <span>{row.text}</span>
+              </li>
+            {/each}
+          </ul>
+          <button class="link-button shortcut-change" type="button" onclick={changeShortcuts}>
+            {t('shortcutChange')}
+          </button>
+          {#if shortcutError}
+            <p class="error shortcut-error" role="alert">{t('errorAction')}</p>
+          {/if}
+        </section>
+      {/if}
+    </div>
   {/if}
 
   <footer class="footer">
-    <button class="link-button" type="button" onclick={openOptions}>{t('openOptions')}</button>
     <p class="notice">{t('unofficialNotice')}</p>
   </footer>
 </main>
 
 <style>
+  /* 600px wide; every state stays within the 600px height Chrome allows a popup. */
   .popup {
     display: grid;
     gap: var(--space-3);
-    width: 336px;
+    width: 600px;
     padding: var(--space-4);
+  }
+
+  /* Takes no box of its own, so its children stay items of the popup grid. */
+  .body {
+    display: contents;
+  }
+
+  .unsettled {
+    visibility: hidden;
   }
 
   .brand {
@@ -1057,25 +1123,88 @@
   }
 
   h1 {
+    flex: 1;
+    min-width: 0;
     font-size: 14px;
     font-weight: 700;
   }
 
-  .brand p,
-  .engine,
-  .shortcuts {
+  .status {
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.5;
+    text-align: right;
+    white-space: pre-line;
+  }
+
+  .icon-button {
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    margin-right: -6px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: none;
+    color: var(--muted);
+  }
+
+  .icon-button:hover {
+    background: var(--surface-muted);
+    color: var(--text);
+  }
+
+  .icon-button svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .button {
+    min-height: 40px;
+    padding: 8px 16px;
+  }
+
+  .button.small {
+    min-height: 32px;
+    padding: 4px 12px;
     font-size: 12px;
   }
 
-  .engine {
-    font-weight: 700;
+  .ext-icon {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    margin-left: 6px;
+  }
+
+  .gate {
+    display: grid;
+    gap: var(--space-3);
+  }
+
+  .gate-status {
+    white-space: pre-line;
+  }
+
+  .gate-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-2);
+  }
+
+  .gate-link {
+    justify-self: start;
+    padding-inline: 0;
+    font-size: 12px;
   }
 
   .track {
     height: 6px;
     overflow: hidden;
     border-radius: 999px;
-    background: var(--border);
+    background: var(--surface-muted);
   }
 
   .track > span {
@@ -1084,91 +1213,263 @@
     background: var(--accent);
   }
 
-  .hint {
-    font-weight: 400;
+  /* This page on the left, another page on the right: the two always sit side by side. */
+  .actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-3);
   }
 
-  .hint-text {
+  .page-note {
+    display: grid;
+    place-items: center;
+    min-height: 40px;
+    padding: 4px 12px;
+    border: 1px dashed var(--border);
+    border-radius: var(--radius-sm);
+    color: var(--muted);
+    text-align: center;
+  }
+
+  .notes {
+    display: grid;
+    gap: var(--space-1);
+    color: var(--muted);
     font-size: 12px;
     line-height: 1.5;
   }
 
-  .field,
-  .check {
+  /* Side by side at equal height; one box alone takes the full width. */
+  .scopes {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    align-items: stretch;
+    gap: var(--space-3);
+  }
+
+  .group {
+    display: grid;
+    align-content: start;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-4);
+  }
+
+  .group-label {
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+  }
+
+  .host {
+    margin-left: var(--space-2);
+    font-weight: 400;
+  }
+
+  .mail-access {
     display: grid;
     gap: var(--space-1);
-    margin-top: var(--space-3);
-  }
-
-  .check {
-    grid-template-columns: auto 1fr;
-    align-items: center;
-    gap: var(--space-2);
-  }
-
-  .field > span {
-    color: var(--muted);
-    font-size: 11px;
-    font-weight: 600;
-  }
-
-  select {
-    width: 100%;
-    padding: 7px 9px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
-    background: var(--surface);
-    color: var(--text);
-  }
-
-  .offer p {
-    margin-bottom: var(--space-2);
-  }
-
-  .gate {
-    display: grid;
-    gap: var(--space-2);
     justify-items: start;
   }
 
-  .gate .link-button,
-  .all-sites .link-button {
+  .segmented {
+    display: grid;
+    grid-auto-columns: 1fr;
+    grid-auto-flow: column;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+  }
+
+  .segmented label {
+    position: relative;
+    display: grid;
+    place-items: center;
+    min-height: 34px;
+    padding: 4px 8px;
+    text-align: center;
+    cursor: pointer;
+  }
+
+  .segmented label + label {
+    border-left: 1px solid var(--border);
+  }
+
+  .segmented input {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+
+  .segmented label:has(input:checked) {
+    background: var(--accent);
+    color: var(--accent-contrast);
+    font-weight: 600;
+  }
+
+  .segmented label:has(input:focus-visible) {
+    outline: 2px solid var(--accent);
+    outline-offset: -4px;
+  }
+
+  .switch-row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: 32px;
+    cursor: pointer;
+  }
+
+  .switch {
+    position: relative;
+    flex: none;
+    width: 40px;
+    height: 24px;
+    margin: 0;
+    border-radius: 999px;
+    background: var(--track-off);
+    cursor: pointer;
+    appearance: none;
+    transition: background 0.15s;
+  }
+
+  .switch::after {
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: #ffffff;
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.3);
+    content: '';
+    transition: transform 0.15s;
+  }
+
+  .switch:checked {
+    background: var(--accent);
+  }
+
+  .switch:checked::after {
+    background: var(--accent-contrast);
+    transform: translateX(16px);
+  }
+
+  /* Suggestions read apart from the setting boxes: no border, a faint fill. */
+  .banner {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius-md);
+    background: var(--surface-muted);
+  }
+
+  .banner p {
     font-size: 12px;
   }
 
-  .all-sites .link-button {
-    justify-self: start;
-  }
-
-  .gate-actions {
+  .banner-actions {
     display: flex;
-    flex-wrap: wrap;
     gap: var(--space-2);
   }
 
-  .offer-actions {
-    display: flex;
-    gap: var(--space-2);
+  .help-icon {
+    display: inline-grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    margin: -4px 0 -4px 2px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    color: var(--muted);
+    vertical-align: middle;
+  }
+
+  .help-icon:hover {
+    background: var(--surface);
+    color: var(--accent-strong);
+  }
+
+  .help-icon svg {
+    width: 16px;
+    height: 16px;
   }
 
   .shortcuts {
     display: grid;
-    gap: 2px;
+    gap: var(--space-2);
+  }
+
+  .section-title {
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 700;
+  }
+
+  /* Two commands per row; each key column is as wide as its widest key. */
+  .shortcut-grid {
+    display: grid;
+    grid-template-columns: max-content 1fr max-content 1fr;
+    align-items: baseline;
+    gap: 6px var(--space-2);
+    font-size: 12px;
+  }
+
+  .shortcut-grid li {
+    display: contents;
+  }
+
+  .shortcut-grid li:nth-child(even) > :first-child {
+    margin-left: var(--space-2);
+  }
+
+  kbd,
+  .key-missing {
+    justify-self: start;
+    padding: 0 6px;
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    font-size: 11px;
+    line-height: 1.6;
+    white-space: nowrap;
+  }
+
+  kbd {
+    border-bottom-width: 2px;
+    background: var(--surface);
+    font-family: var(--font-mono);
+  }
+
+  .key-missing {
+    border-style: dashed;
     color: var(--muted);
   }
 
   .shortcut-change {
-    justify-self: start;
-    font-size: 11px;
+    justify-self: end;
+    padding-inline: 0;
+    font-size: 12px;
   }
 
-  .footer {
-    display: grid;
-    gap: var(--space-2);
+  .shortcut-error {
+    justify-self: end;
   }
 
-  .footer .link-button {
-    justify-self: start;
-    font-size: 11px;
+  .notice {
+    white-space: pre-line;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .switch,
+    .switch::after {
+      transition: none;
+    }
   }
 </style>

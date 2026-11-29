@@ -11,9 +11,6 @@
     "message": "Một LLM cục bộ dịch các trang trên thiết bị của bạn. Miễn phí, không cần tài khoản.",
     "description": "Extension description."
   },
-  "tagline": {
-    "message": "Bản dịch trang chạy trên thiết bị của bạn"
-  },
   "settingsLabel": {
     "message": "Cài đặt"
   },
@@ -341,9 +338,6 @@
   "restoreThisPage": {
     "message": "Khôi phục bản gốc"
   },
-  "pageStartBlocked": {
-    "message": "Việc dịch trang sẽ chờ cho đến khi mô hình PLaMo hoàn tất tải xuống và tải vào. Mở bước đăng ký để xem tiến độ."
-  },
   "pageTranslating": {
     "message": "Dịch…"
   },
@@ -401,9 +395,6 @@
   "sameLanguageHint": {
     "message": "Trang này đã được viết bằng ngôn ngữ mục tiêu."
   },
-  "displaySiteHint": {
-    "message": "Lựa chọn này sẽ được ghi nhớ cho trang web."
-  },
   "displayNowBilingual": {
     "message": "Trang web này có hiển thị chế độ xem song ngữ."
   },
@@ -445,30 +436,6 @@
   },
   "shortcutOff": {
     "message": "Tắt"
-  },
-  "shortcutTranslate": {
-    "message": "$KEY$ chuyển đổi trang hoặc khôi phục bản gốc.",
-    "placeholders": {
-      "key": {
-        "content": "$1"
-      }
-    }
-  },
-  "shortcutBilingual": {
-    "message": "$KEY$ chuyển đổi giữa chế độ thay thế và chế độ xem song ngữ, đồng thời ghi nhớ lựa chọn cho trang web này.",
-    "placeholders": {
-      "key": {
-        "content": "$1"
-      }
-    }
-  },
-  "shortcutSelection": {
-    "message": "$KEY$ chuyển đổi văn bản được chọn.",
-    "placeholders": {
-      "key": {
-        "content": "$1"
-      }
-    }
   },
   "runtimePreparing": {
     "message": "Chuẩn bị $PERCENT$%",
@@ -1074,9 +1041,6 @@
   "openPdf": {
     "message": "Dịch PDF này"
   },
-  "openPdfHint": {
-    "message": "Mở PDF trong Sakutto và dịch ngay tại chỗ, giữ nguyên bố cục trang."
-  },
   "contextTranslatePdf": {
     "message": "Dịch PDF này bằng Sakutto"
   },
@@ -1199,14 +1163,6 @@
   },
   "contextTranslateCompose": {
     "message": "Dịch nội dung đang soạn"
-  },
-  "shortcutCompose": {
-    "message": "$KEY$ dịch văn bản trong ô bạn đang gõ.",
-    "placeholders": {
-      "key": {
-        "content": "$1"
-      }
-    }
   },
   "onboardingReadyCompose": {
     "message": "Nhấn $KEY$ khi đang gõ trong ô tin nhắn để xem bản dịch và chọn có áp dụng hay không.",
@@ -1665,11 +1621,8 @@
   "gmailBannerRegion": {
     "message": "Dịch email Gmail"
   },
-  "mailBannerAccessNeeded": {
-    "message": "Dịch email cần quyền truy cập trang này."
-  },
   "mailBannerEnableForSite": {
-    "message": "Bật dịch email trên trang này"
+    "message": "Bật dịch thư"
   },
   "mailBannerPermissionDenied": {
     "message": "Dịch email cần quyền truy cập trang web email."
@@ -1753,6 +1706,32 @@
   },
   "allSitesPopupEnable": {
     "message": "Bật"
+  },
+  "translateToLanguage": {
+    "message": "Dịch sang $LANGUAGE$",
+    "placeholders": {
+      "language": {
+        "content": "$1"
+      }
+    }
+  },
+  "popupAllSites": {
+    "message": "Tất cả các trang web"
+  },
+  "popupThisSite": {
+    "message": "Trang web này"
+  },
+  "popupAlwaysTranslate": {
+    "message": "Luôn dịch"
+  },
+  "popupModelMissing": {
+    "message": "Không có mô hình dịch."
+  },
+  "popupFolderGrant": {
+    "message": "Cho phép truy cập vào thư mục mô hình"
+  },
+  "popupAllSitesHelp": {
+    "message": "Tìm hiểu thêm tại Cài đặt"
   },
   "ocrTierStandard": {
     "message": "OCR tiêu chuẩn",
