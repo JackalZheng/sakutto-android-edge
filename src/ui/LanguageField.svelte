@@ -15,17 +15,11 @@
     value: string;
     uiLanguage: string;
     onChange: (language: TargetLanguage) => void;
-    /** Reads as one line, "Translate to [select]", instead of a label above the select. */
-    sentence?: boolean;
+    /** One row: the label on the left and the chosen language as a small pill on the right. */
+    chip?: boolean;
   }
 
-  let { value, uiLanguage, onChange, sentence = false }: Props = $props();
-
-  /** Stands in for the select so the sentence can be split around it in any word order. */
-  const LANGUAGE_MARK = '\uE000';
-  const [sentenceBefore = '', sentenceAfter = ''] = t('translateToLanguage', [LANGUAGE_MARK])
-    .split(LANGUAGE_MARK)
-    .map((part) => part.trim());
+  let { value, uiLanguage, onChange, chip = false }: Props = $props();
 
   const languages = [
     ...SUPPORTED_LANGUAGES.slice(0, 1),
@@ -51,13 +45,31 @@
   {/each}
 {/snippet}
 
-{#if sentence}
-  <div class="sentence">
-    {#if sentenceBefore}<span>{sentenceBefore}</span>{/if}
-    <select {value} aria-label={t('targetLanguageLabel')} onchange={update}>
-      {@render options()}
-    </select>
-    {#if sentenceAfter}<span>{sentenceAfter}</span>{/if}
+{#if chip}
+  <div class="chip-row">
+    <span>{t('targetLanguageLabel')}</span>
+    <!-- The pill shows only the chosen language; the real select lies invisible over it. -->
+    <span class="chip">
+      <span class="chip-value">
+        {displayTargetLanguage(value, uiLanguage)}{isChromeOnlyLanguage(value)
+          ? t('chromeOnlySuffix')
+          : ''}
+      </span>
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <path d="m6 9 6 6 6-6" />
+      </svg>
+      <select {value} aria-label={t('targetLanguageLabel')} onchange={update}>
+        {@render options()}
+      </select>
+    </span>
   </div>
 {:else}
   <label class="field">
@@ -89,24 +101,58 @@
     color: var(--text);
   }
 
-  .sentence {
-    display: flex;
+  .chip-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
-    gap: var(--space-2);
-    min-height: 34px;
+    gap: var(--space-3);
+    min-height: 32px;
   }
 
-  .sentence span {
-    flex: none;
+  .chip {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    max-width: 190px;
+    min-height: 26px;
+    padding: 1px 8px 1px 10px;
+    border-radius: 999px;
+    background: var(--surface-muted);
+    font-weight: 600;
+  }
+
+  .chip:hover {
+    background: var(--hairline);
+  }
+
+  .chip:has(select:focus-visible) {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .chip-value {
+    overflow: hidden;
+    text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  .sentence select {
-    flex: 1 1 auto;
-    width: 0;
-    min-width: 0;
-    min-height: 34px;
-    padding: 4px 8px;
-    font-weight: 600;
+  .chip svg {
+    flex: none;
+    width: 12px;
+    height: 12px;
+    color: var(--muted);
+  }
+
+  .chip select {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    opacity: 0;
+    cursor: pointer;
+    appearance: none;
   }
 </style>

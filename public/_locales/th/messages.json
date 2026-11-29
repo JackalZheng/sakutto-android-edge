@@ -1707,20 +1707,6 @@
   "allSitesPopupEnable": {
     "message": "เปิดใช้งาน"
   },
-  "translateToLanguage": {
-    "message": "แปลเป็น $LANGUAGE$",
-    "placeholders": {
-      "language": {
-        "content": "$1"
-      }
-    }
-  },
-  "popupAllSites": {
-    "message": "ทุกไซต์"
-  },
-  "popupThisSite": {
-    "message": "เว็บไซต์นี้"
-  },
   "popupAlwaysTranslate": {
     "message": "แปลเสมอ"
   },

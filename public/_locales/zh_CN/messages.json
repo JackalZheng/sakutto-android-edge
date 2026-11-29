@@ -1707,20 +1707,6 @@
   "allSitesPopupEnable": {
     "message": "开启"
   },
-  "translateToLanguage": {
-    "message": "翻译为 $LANGUAGE$",
-    "placeholders": {
-      "language": {
-        "content": "$1"
-      }
-    }
-  },
-  "popupAllSites": {
-    "message": "所有站点"
-  },
-  "popupThisSite": {
-    "message": "本站"
-  },
   "popupAlwaysTranslate": {
     "message": "始终翻译"
   },

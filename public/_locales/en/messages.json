@@ -1721,20 +1721,6 @@
     "message": "Turn on",
     "description": "Button in the toolbar popup that turns on all-sites access."
   },
-  "translateToLanguage": {
-    "message": "Translate to $LANGUAGE$",
-    "placeholders": {
-      "language": {
-        "content": "$1"
-      }
-    }
-  },
-  "popupAllSites": {
-    "message": "All sites"
-  },
-  "popupThisSite": {
-    "message": "This site"
-  },
   "popupAlwaysTranslate": {
     "message": "Always translate"
   },

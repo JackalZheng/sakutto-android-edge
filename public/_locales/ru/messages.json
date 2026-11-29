@@ -1707,20 +1707,6 @@
   "allSitesPopupEnable": {
     "message": "Включить"
   },
-  "translateToLanguage": {
-    "message": "Перевести в $LANGUAGE$",
-    "placeholders": {
-      "language": {
-        "content": "$1"
-      }
-    }
-  },
-  "popupAllSites": {
-    "message": "Все сайты"
-  },
-  "popupThisSite": {
-    "message": "Этот сайт"
-  },
   "popupAlwaysTranslate": {
     "message": "Всегда переводить"
   },

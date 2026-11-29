@@ -1711,20 +1711,6 @@
   "allSitesPopupEnable": {
     "message": "Aktivieren"
   },
-  "translateToLanguage": {
-    "message": "Übersetzen in $LANGUAGE$",
-    "placeholders": {
-      "language": {
-        "content": "$1"
-      }
-    }
-  },
-  "popupAllSites": {
-    "message": "Alle Seiten"
-  },
-  "popupThisSite": {
-    "message": "Diese Seite"
-  },
   "popupAlwaysTranslate": {
     "message": "Immer übersetzen"
   },

@@ -1707,20 +1707,6 @@
   "allSitesPopupEnable": {
     "message": "Bật"
   },
-  "translateToLanguage": {
-    "message": "Dịch sang $LANGUAGE$",
-    "placeholders": {
-      "language": {
-        "content": "$1"
-      }
-    }
-  },
-  "popupAllSites": {
-    "message": "Tất cả các trang web"
-  },
-  "popupThisSite": {
-    "message": "Trang web này"
-  },
   "popupAlwaysTranslate": {
     "message": "Luôn dịch"
   },

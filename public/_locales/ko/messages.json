@@ -1707,20 +1707,6 @@
   "allSitesPopupEnable": {
     "message": "켜기"
   },
-  "translateToLanguage": {
-    "message": "$LANGUAGE$로 번역",
-    "placeholders": {
-      "language": {
-        "content": "$1"
-      }
-    }
-  },
-  "popupAllSites": {
-    "message": "모든 사이트"
-  },
-  "popupThisSite": {
-    "message": "이 사이트"
-  },
   "popupAlwaysTranslate": {
     "message": "항상 번역"
   },

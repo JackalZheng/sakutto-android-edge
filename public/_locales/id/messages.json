@@ -1707,20 +1707,6 @@
   "allSitesPopupEnable": {
     "message": "Aktifkan"
   },
-  "translateToLanguage": {
-    "message": "Terjemahkan ke $LANGUAGE$",
-    "placeholders": {
-      "language": {
-        "content": "$1"
-      }
-    }
-  },
-  "popupAllSites": {
-    "message": "Semua situs"
-  },
-  "popupThisSite": {
-    "message": "Situs ini"
-  },
   "popupAlwaysTranslate": {
     "message": "Selalu terjemahkan"
   },

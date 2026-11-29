@@ -1707,20 +1707,6 @@
   "allSitesPopupEnable": {
     "message": "開啟"
   },
-  "translateToLanguage": {
-    "message": "翻譯為 $LANGUAGE$",
-    "placeholders": {
-      "language": {
-        "content": "$1"
-      }
-    }
-  },
-  "popupAllSites": {
-    "message": "所有網站"
-  },
-  "popupThisSite": {
-    "message": "本網站"
-  },
   "popupAlwaysTranslate": {
     "message": "始終翻譯"
   },

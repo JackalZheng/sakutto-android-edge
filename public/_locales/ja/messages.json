@@ -1720,20 +1720,6 @@
     "message": "オンにする",
     "description": "Button in the toolbar popup that turns on all-sites access."
   },
-  "translateToLanguage": {
-    "message": "$LANGUAGE$ に翻訳",
-    "placeholders": {
-      "language": {
-        "content": "$1"
-      }
-    }
-  },
-  "popupAllSites": {
-    "message": "すべてのサイト"
-  },
-  "popupThisSite": {
-    "message": "このサイト"
-  },
   "popupAlwaysTranslate": {
     "message": "常に翻訳する"
   },

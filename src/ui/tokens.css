@@ -27,6 +27,9 @@
   --accent-contrast: #ffffff;
   --danger: #b42318;
   --track-off: #b7c0cb;
+  --hairline: #d3d9e1;
+  --ok: #1f9d55;
+  --warn: #b45309;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -42,5 +45,8 @@
     --accent-contrast: #062a33;
     --danger: #fda29b;
     --track-off: #3a4757;
+    --hairline: #2b3644;
+    --ok: #4ade80;
+    --warn: #fbbf24;
   }
 }

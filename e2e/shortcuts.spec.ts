@@ -214,6 +214,8 @@ test.describe('unset shortcut notice', () => {
       await simulateNeverAssignedShortcuts(extension.worker);
       const popup = await extension.context.newPage();
       await popup.goto(`chrome-extension://${extension.extensionId}/popup.html`);
+      // The list is one press away, so the popup opens short in every language.
+      await popup.getByRole('button', { name: 'Keyboard shortcuts' }).click();
       const shortcutList = popup.getByRole('region', { name: 'Keyboard shortcuts' });
       const translateRow = shortcutList
         .getByRole('listitem')
