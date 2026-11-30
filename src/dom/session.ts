@@ -3506,7 +3506,7 @@ export class PageSession {
         if (frame instanceof HTMLIFrameElement) frames.push(frame);
       }
       for (const element of root.querySelectorAll('*')) {
-        if (isOwnUi(element) || !element.shadowRoot) continue;
+        if (!element.shadowRoot || isOwnUi(element)) continue;
         gather(element.shadowRoot);
       }
     };
