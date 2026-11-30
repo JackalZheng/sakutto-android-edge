@@ -1749,7 +1749,19 @@ function proseObstacleBetween(
     if (between.baseline <= top + 0.35) continue;
     if (between.baseline >= foot - 0.35) continue;
     if (boxRight(between.box) < left + 6 || between.box.x > right - 6) continue;
-    if (between.mathRatio >= EQUATION_LINE_SHARE) return true;
+    const mathObstacle = between.mathRatio >= EQUATION_LINE_SHARE;
+    // A raised script attached to the next row can make the source boxes overlap. Splitting
+    // there leaves a lone line whose inline assignment can be mistaken for a code listing.
+    if (
+      mathObstacle &&
+      boxBottom(previous.box) > line.box.y &&
+      between.pieces.length > 0 &&
+      between.pieces.every((piece) => line.pieces.includes(piece)) &&
+      looksLikeCodeLine(line.text)
+    ) {
+      continue;
+    }
+    if (mathObstacle) return true;
     if (isEquation([between], columnLeft)) return true;
     if (/^\(\d+\)$/u.test(between.text.trim())) return true;
     if (/^(?:Precision|Recall)\s*=/iu.test(between.text.trim())) return true;
