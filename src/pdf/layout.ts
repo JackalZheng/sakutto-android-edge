@@ -16,7 +16,7 @@ import { CJK_MAJORITY, cjkRatio } from './fonts';
 // Layout deliberately keeps the Latin word counter. A CJK run inside a drawing is an artwork
 // label ("図1", "温度計"), and promoting it to prose would translate the figure. The CJK sentence
 // test lives in `hasTranslatableProse`, which the echo guards in language.ts and session.ts use.
-import { hasSourceProse } from './prose-detect';
+import { hasSourceProse, hasTranslatableProse } from './prose-detect';
 import { SEGMENT_GAP, isRotated, lineFrom, type TextLine, type TextPiece } from './lines';
 
 /** What kind of thing a block is, which decides its priority and how tightly it is fitted. */
@@ -658,7 +658,7 @@ function cut(lines: readonly TextLine[], unit: number, room: Box, column: number
   // cutting there would read each of them as an independent column of half-cells.
   if (looksLikeTable(lines)) return [{ lines: [...lines], room: roomOf(lines, room), column }];
 
-  const gutter = chooseGutter(lines, unit);
+  const gutter = chooseGutter(lines, unit) ?? chooseReferenceGutter(lines, unit);
   if (gutter !== null) {
     const left = lines.filter((line) => boxRight(line.box) <= gutter.at + 0.5);
     const right = lines.filter((line) => line.box.x >= gutter.at - 0.5);
@@ -770,6 +770,31 @@ function chooseStaggeredGutter(lines: readonly TextLine[], unit: number): { at: 
   const bestStaggered = staggered[0];
   if (!bestStaggered) return null;
   return { at: bestStaggered.at };
+}
+
+// A bibliography may wrap immediately after a short author name, e.g. "[27] G. Traving,".
+const REFERENCE_AUTHOR_LINE = /^\s*\[\d+\]\s+(?:\p{L}\.\s*)+\p{L}[\p{L}\p{M}'’–-]+[,、]\s*$/u;
+
+/** Repeated reference starts on both sides can mark a gutter despite staggered baselines. */
+function chooseReferenceGutter(lines: readonly TextLine[], unit: number): { at: number } | null {
+  // PDF extraction can put a bare array index on its own line without a math font.
+  // Require prose or the start of a bibliographic author list before using that line as evidence.
+  const references = lines.filter(
+    (line) =>
+      isReferenceLine(line.text) &&
+      line.mathRatio < EQUATION_LINE_SHARE &&
+      (hasTranslatableProse(line.text) || REFERENCE_AUTHOR_LINE.test(line.text)),
+  );
+  const minReferencesPerColumn = 2;
+  if (references.length < minReferencesPerColumn * 2) return null;
+  const gutter = chooseStaggeredGutter(lines, unit);
+  if (!gutter) return null;
+  const left = references.filter((line) => boxRight(line.box) <= gutter.at + 0.5);
+  const right = references.filter((line) => line.box.x >= gutter.at - 0.5);
+  // An in-text citation can start a wrapped prose line and look like one reference.
+  return left.length >= minReferencesPerColumn && right.length >= minReferencesPerColumn
+    ? gutter
+    : null;
 }
 
 function boxTo(room: Box, at: number, lines: readonly TextLine[]): Box {
