@@ -37,6 +37,10 @@ jobs:
         working-directory: site
         run: npm run build
 
+      - name: Test generated metadata
+        working-directory: site
+        run: npm test
+
       - name: Validate Cloudflare build
         working-directory: site
         run: npx cf build
