@@ -20,8 +20,9 @@ interface Props {
   title: string;
   description: string;
   ogAlt: string;
+  preloadHero?: boolean;
 }
-const { locale, title, description, ogAlt } = Astro.props;
+const { locale, title, description, ogAlt, preloadHero = false } = Astro.props;
 const ja = locale === "ja";
 const copy = sakuttoCopy[locale];
 const ogImage = SAKUTTO_OG_IMAGES[locale];
@@ -61,7 +62,9 @@ const privacyHref = ja ? "/privacy/" : "/en/privacy/";
         document.documentElement.dataset.theme = preference;
       })();
     </script>
-    <link rel="preload" as="image" type="image/avif" imagesrcset={HERO_AVIF_SRCSET} imagesizes={HERO_SIZES} fetchpriority="high" />
+    {preloadHero && (
+      <link rel="preload" as="image" type="image/avif" imagesrcset={HERO_AVIF_SRCSET} imagesizes={HERO_SIZES} fetchpriority="high" />
+    )}
     {/* Variable Outfit ships as inline @font-face with font-display: swap;
         the latin woff2 preload is the only font hint. No render-blocking
         stylesheet or @import is emitted by Astro's inlineStylesheets. */}
