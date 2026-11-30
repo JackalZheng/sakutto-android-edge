@@ -38,7 +38,7 @@ const story = [
       />
     </picture>
     <div class="window">
-      <div class="tabstrip" aria-hidden="true"><span><i></i>The Quiet Art of Kyoto’s Tea… <X size={12}/></span></div>
+      <div class="tabstrip" aria-hidden="true"><span><i></i>{ja ? "The Quiet Art of Kyoto’s Tea…" : "京都の茶屋に息づく、静かな…"} <X size={12}/></span></div>
       <div class="toolbar">
         <span class="tools" aria-hidden="true"><ArrowLeft/><ArrowRight/><RotateCw/></span>
         <span class="address"><LockKeyhole size={12}/> fieldnotes.travel/kyoto/tea-houses</span>
@@ -47,10 +47,12 @@ const story = [
       </div>
       <div class="sheet">
         <div class="masthead">Field Notes</div>
-        <article lang="en">
+        <article lang={ja ? "en" : "ja"}>
           {story.map(([en,jp],i) => {
             const Tag = i === 1 ? "h2" : "p";
-            return <Tag class={["kicker","headline","byline","body-copy","body-copy","body-copy"][i]} data-segment><span>{en}</span><span lang="ja" hidden>{jp}</span></Tag>;
+            const [source, translation] = ja ? [en, jp] : [jp, en];
+            const [sourceLang, translationLang] = ja ? ["en", "ja"] : ["ja", "en"];
+            return <Tag class={["kicker","headline","byline","body-copy","body-copy","body-copy"][i]} data-segment><span lang={sourceLang}>{source}</span><span lang={translationLang} hidden>{translation}</span></Tag>;
           })}
         </article>
       </div>
@@ -58,7 +60,7 @@ const story = [
         <div class="identity"><SakuttoMark size={28}/><div><strong>Sakutto</strong><small>{ja ? "端末内で動くページ翻訳" : "On-device page translation"}</small></div></div>
         <button class="translate" type="button">{ja ? "このページを翻訳" : "Translate this page"}</button>
         <progress hidden value="0" max={story.length} aria-label={ja ? "翻訳の進捗" : "Translation progress"}></progress>
-        <div class="settings"><div>{ja ? "訳先の言語" : "Target language"}<strong>日本語</strong></div>
+        <div class="settings"><div>{ja ? "訳先の言語" : "Target language"}<strong>{ja ? "日本語" : "English"}</strong></div>
           <label>{ja ? "表示" : "Display"}<select><option value="replace">{ja ? "置換表示" : "Replace original"}</option><option value="bilingual">{ja ? "対訳表示" : "Bilingual"}</option></select></label>
         </div>
       </section>
