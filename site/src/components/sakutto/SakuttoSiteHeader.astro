@@ -9,8 +9,10 @@ const { locale } = Astro.props;
 const ja = locale === "ja";
 const copy = sakuttoCopy[locale];
 const home = ja ? "/" : "/en/";
-const jaPath = "/";
-const enPath = "/en/";
+const currentPath = Astro.url.pathname;
+const pagePath = currentPath.replace(/^\/en(?=\/|$)/, "") || "/";
+const jaPath = pagePath;
+const enPath = pagePath === "/" ? "/en/" : `/en${pagePath}`;
 ---
 <header class="site-header" aria-label={ja ? "サイト" : "Site"}>
   <div class="container site-header-inner">
