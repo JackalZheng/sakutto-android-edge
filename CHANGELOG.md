@@ -6,11 +6,11 @@ Release sections are added by `pnpm release`. Each section lists commit subjects
 
 ### Improvements
 
-- **Links-heavy pages translate faster.** Empty placeholder tags that carry no text are no longer sent to the model, so pages made mostly of links need fewer output tokens and finish sooner. (#204, thanks @sabopura)
+- **Link-heavy pages translate faster.** Empty placeholder tags that carry no text are no longer sent to the model, so pages made mostly of links need fewer output tokens and finish sooner. (#204, thanks @sabopura)
 - **Fewer translations are cut off and regenerated.** The output budget now leaves room for placeholder tags and digits, so long lists of links and numbers fit in one pass. (#201, thanks @sabopura)
 - **Long pages no longer block the main thread while being scanned.** DOM scans skip work that does not apply, so long articles no longer produce main-thread tasks over 50 ms. (#202, thanks @sabopura)
 - **Less CPU work beside WebGPU.** Translation now uses one CPU thread alongside WebGPU, which cuts CPU time sharply for typical translations. (#205, thanks @sabopura)
-- **Faster model loading.** PLaMo tokenizer tables now build in about 2.0 s instead of 2.9 s when the model loads, and the tokenizer uses less memory. (#213, thanks @sabopura)
+- **Faster model loading.** The PLaMo tokenizer tables are now built more efficiently, cutting total model load time from about 2.9 s to 2.0 s, and the tokenizer uses less memory. (#213, thanks @sabopura)
 - **The model is released after the configured idle time.** Moving between tabs no longer reloads the model and restarts the idle timer, so it unloads as configured after its last use. (#215, thanks @sabopura)
 
 ### Bug Fixes
@@ -31,13 +31,12 @@ Release sections are added by `pnpm release`. Each section lists commit subjects
 - **訳文が途中で切れて作り直されることが減りました。** 出力の予算にプレースホルダータグと数字の分を確保し、リンクや数字の多い長い文章も1回で収まります。(#201、@sabopura さんの貢献)
 - **長いページの走査でメインスレッドが止まらなくなりました。** DOM の走査で不要な処理を省き、長い記事でもメインスレッドのタスクが 50 ms を超えなくなりました。(#202、@sabopura さんの貢献)
 - **WebGPU と並べて使う CPU スレッドを1本にしました。** 一般的な翻訳で CPU 時間が大きく減ります。(#205、@sabopura さんの貢献)
-- **モデルの読み込みが速くなりました。** PLaMo のトークナイザー表をモデル読み込み時に約2.0秒で構築するようになり（従来は約2.9秒）、トークナイザーのメモリ使用量も減ります。(#213、@sabopura さんの貢献)
+- **モデルの読み込みが速くなりました。** PLaMo のトークナイザー表の構築を効率化し、モデル読み込み全体の時間が約2.9秒から約2.0秒に短縮されました。トークナイザーのメモリ使用量も減ります。(#213、@sabopura さんの貢献)
 - **設定した待機時間が過ぎるとモデルを解放するようになりました。** タブを移動するたびにモデルを読み込み直して待機時間がリセットされることがなくなり、最後に使ってから設定どおりに解放されます。(#215、@sabopura さんの貢献)
 - **PDF: 図のラベルの訳文に原文の幅を確保するようにしました。** (#196、@kiyoka さんの貢献)
 - **PDF: 参考文献の段を分離し、引用符内のタイトルも翻訳するようにしました。** (#198、@kiyoka さんの貢献)
 - **PDF: 論文の擬似コードを原文の組版のまま表示するようにしました。** (#199、@kiyoka さんの貢献)
 - **PDF: 境界条件の訳文で行頭が欠けないようにしました。** (#200、@kiyoka さんの貢献)
-
 - 謝辞: このリリースに貢献してくださった @sabopura さん（#204、#201、#202、#205、#213、#215）、@kiyoka さん（#196、#198、#199、#200）、ありがとうございました。
 
 ## [1.11.0] - 2026-11-29
