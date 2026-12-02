@@ -143,6 +143,41 @@ describe('placePage', () => {
     },
   );
 
+  it('keeps the established paragraph width when nearby author boxes end above the row', () => {
+    const box = { x: 54, y: 356, width: 233, height: 64 };
+    const block = {
+      box,
+      room: box,
+      role: 'prose' as const,
+      writing: 0 as const,
+      column: 0,
+      advance: box.width,
+      lines: groupLines([
+        piece('The abstract starts below the list of authors.', 54, 365, 233, { em: 9 }),
+        piece('Its second source line reaches the same edge.', 54, 376, 232, { em: 9 }),
+      ]),
+    };
+    const authors = [
+      { x: 232, y: 271, width: 132, height: 10 },
+      { x: 249, y: 286, width: 97, height: 44 },
+      { x: 249, y: 335, width: 94, height: 10 },
+    ];
+    const rightColumn = { x: 304, y: 357, width: 211, height: 59 };
+    expect(wrapWidth(block, [...authors, rightColumn], 595)).toBe(box.width);
+    const shiftedAuthors = authors.map((author) => ({ ...author, x: author.x + 4 }));
+    const shiftedObstacles = [...shiftedAuthors, rightColumn];
+    expect(wrapWidth({ ...block, fontSize: 10, onFirstPage: true }, shiftedObstacles, 595)).toBe(
+      box.width,
+    );
+    expect(wrapWidth({ ...block, fontSize: 10 }, shiftedObstacles, 595)).toBeLessThan(box.width);
+
+    const onRow = { x: 263, y: 387, width: 70, height: 9 };
+    expect(wrapWidth(block, [...authors, rightColumn, onRow], 595)).toBe(205);
+
+    const staggeredColumn = { x: 270, y: 280, width: 250, height: 60 };
+    expect(wrapWidth(block, [...authors, rightColumn, staggeredColumn], 595)).toBe(212);
+  });
+
   it('keeps the Method heading beside a wide table label constrained by repeated cells', () => {
     const makeBlock = (
       text: string,

@@ -57,6 +57,8 @@ export interface FloatInset {
 
 export interface LayoutBlock {
   box: Box;
+  /** First-page prose can sit below author information centred within asymmetric margins. */
+  onFirstPage?: true;
   /**
    * The extent the block may grow into: its column, or the white space beside its table cell.
    * A short last line makes `box` narrower than the paragraph really was, and a translation
@@ -477,10 +479,16 @@ export function layoutPage(
     pageHeight,
     pageIndex,
   );
+  const translated = dropShadowProseBlocks(
+    mergeLabelFragments(kept, bodySize, figures, pageHeight, pageIndex, pageGutter),
+  );
+  if (pageIndex === 0) {
+    for (const block of translated) {
+      if (block.role === 'prose') block.onFirstPage = true;
+    }
+  }
   return {
-    blocks: dropShadowProseBlocks(
-      mergeLabelFragments(kept, bodySize, figures, pageHeight, pageIndex, pageGutter),
-    ),
+    blocks: translated,
     bodySize,
     lineHeight: unit,
     skipped: blocks.filter((block) => !translatable(block)),
