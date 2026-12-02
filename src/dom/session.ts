@@ -664,12 +664,16 @@ export class PageSession {
       this.bindVisibility();
     };
     this.onPageHide = () => {
+      if (this.disposed) return;
       this.stopForNavigation();
     };
     this.onPageShow = (event: PageTransitionEvent) => {
-      if (!event.persisted) return;
+      if (this.disposed || !event.persisted) return;
       this.navigating = false;
-      if (this.active) this.scheduleScan();
+      if (!this.doc.hidden) this.paused = false;
+      if (!this.active) return;
+      this.pageController = new AbortController();
+      this.resumeAfterNavigation();
     };
     this.onPopState = () => {
       if (!this.active) return;
@@ -815,7 +819,7 @@ export class PageSession {
       glossaryKey(next.glossary) !== glossaryKey(previous.glossary);
     if (languageChanged && this.active) {
       this.retranslate();
-      void this.scanThenPump();
+      if (!this.navigating) void this.scanThenPump();
     }
   }
 
@@ -1342,12 +1346,12 @@ export class PageSession {
   private scanThenPump(): Promise<void> {
     if (this.disposed) return Promise.resolve();
     return this.requestScan().finally(() => {
-      if (!this.disposed && this.active) this.pump();
+      if (!this.disposed && this.active && !this.navigating) this.pump();
     });
   }
 
   private async scanRoot(): Promise<void> {
-    if (this.disposed || !this.active) return;
+    if (this.disposed || !this.active || this.navigating) return;
     const roots: ParentNode[] = [];
     for (const document of collectDocuments(this.doc)) {
       roots.push(document);
@@ -1357,17 +1361,17 @@ export class PageSession {
     let index = 0;
     for (const root of roots) {
       for (const block of eachTranslatableBlock(root)) {
-        if (this.disposed || !this.active) return;
+        if (this.disposed || !this.active || this.navigating) return;
         this.addBlock(block, index);
         index += 1;
         if (index % SLICE_SIZE === 0) {
           if (this.hasVisibleProse()) this.pump();
           await new Promise((resolve) => setTimeout(resolve, 0));
-          if (this.disposed || !this.active) return;
+          if (this.disposed || !this.active || this.navigating) return;
         }
       }
     }
-    if (this.disposed) return;
+    if (this.disposed || !this.active || this.navigating) return;
     this.bindObservers();
     this.bindVisibility();
   }
@@ -1549,9 +1553,26 @@ export class PageSession {
 
   private stopForNavigation(): void {
     this.navigating = true;
+    if (this.scanTimer !== null) {
+      clearTimeout(this.scanTimer);
+      this.scanTimer = null;
+    }
     this.invalidatePaints();
     this.pageController?.abort();
+    this.pageController = null;
     this.queue.clear();
+    for (const item of this.live.values()) {
+      if (item.state !== 'queued') continue;
+      item.state = 'idle';
+      item.partText = [];
+      item.partFinal = [];
+      item.partError = [];
+      this.keepFinalShownParts(item);
+      if (item.model) {
+        this.revealer.forget(item.model.block);
+        item.model.block.removeAttribute('data-sakutto-pending');
+      }
+    }
     this.selection = null;
     this.selectionShown = false;
     this.clearSelectionOffer();
@@ -1559,6 +1580,22 @@ export class PageSession {
     this.overlay.hideSelectionIcon();
     this.overlay.hideOriginal();
     this.abortBatches(() => true, false);
+    this.resolveIdle();
+  }
+
+  private resumeAfterNavigation(): void {
+    this.forgetDisconnected();
+    for (const item of this.live.values()) {
+      if (item.role !== 'page' || item.state === 'done' || item.state === 'running') continue;
+      if (item.streamed && !item.translation && item.model) this.resetLive(item);
+      else if (item.model) this.revealer.forget(item.model.block);
+      this.enqueue(item, true);
+    }
+    this.publishState();
+    this.pump();
+    void this.requestScan().then(() => {
+      if (!this.disposed && this.active && !this.navigating) this.pump();
+    });
   }
 
   private allocateId(): string {
@@ -1747,8 +1784,9 @@ export class PageSession {
 
   private async runBatch(entry: InflightBatch): Promise<void> {
     const { controller, items: batch, priority } = entry;
-    const signal = this.pageController
-      ? AbortSignal.any([this.pageController.signal, controller.signal])
+    const pageSignal = this.pageController?.signal ?? null;
+    const signal = pageSignal
+      ? AbortSignal.any([pageSignal, controller.signal])
       : controller.signal;
     const token = ++this.nextBatchToken;
     for (const item of batch) item.batchToken = token;
@@ -1937,7 +1975,7 @@ export class PageSession {
       // The last `complete()` of this batch already ran inside the loop above, before this
       // time was added, so the payload has to be rewritten once the batch's cost is known.
       this.writePerf();
-      const sessionStopped = this.pageController?.signal.aborted === true;
+      const sessionStopped = pageSignal?.aborted === true;
       for (const item of batch) {
         if (item.batchToken !== token || item.state !== 'running') {
           if (item.batchToken === token) this.showSelectionFailure(item, signal);
@@ -2887,6 +2925,10 @@ export class PageSession {
     this.pace = null;
     this.invalidatePaints();
     this.abortRunning(false);
+    if (this.active && !this.navigating && !this.pageController) {
+      this.pageController = new AbortController();
+    }
+    if (this.active) this.doc.documentElement.lang = this.prefs.targetLanguage;
     const target = isPlamoOnlyTarget(this.prefs.targetLanguage)
       ? null
       : canonicalPageLanguage(this.prefs.targetLanguage);
@@ -3031,6 +3073,7 @@ export class PageSession {
         // Every piece is requested again after this abort. No mark from the interrupted
         // attempt may block the replacement partials, and no stale flush may fire later.
         this.keepFinalShownParts(item);
+        if (this.navigating && item.model) this.revealer.forget(item.model.block);
         item.model?.block.removeAttribute('data-sakutto-pending');
         if (requeue && this.active && !this.navigating) this.enqueue(item);
       }

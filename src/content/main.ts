@@ -392,6 +392,7 @@ export function contentMain(): void {
   let outlookBanner: OutlookBannerController | null = null;
   let unsubscribeSettings: (() => void) | null = null;
   let unsubscribeSiteRules: (() => void) | null = null;
+  let onPageShowStoredRefresh: ((event: PageTransitionEvent) => void) | null = null;
   let shortcutRefreshTimer = 0;
   let modelStatusRetryTimer: number | null = null;
   let invalidationToreDown = false;
@@ -425,6 +426,10 @@ export function contentMain(): void {
     window.removeEventListener('focus', scheduleShortcutRefresh);
     document.removeEventListener('visibilitychange', scheduleShortcutRefresh);
     window.removeEventListener('pageshow', onPageShowShortcutRefresh);
+    if (onPageShowStoredRefresh) {
+      window.removeEventListener('pageshow', onPageShowStoredRefresh);
+      onPageShowStoredRefresh = null;
+    }
     try {
       unsubscribeSettings?.();
     } catch {
@@ -837,6 +842,11 @@ export function contentMain(): void {
     unsubscribeSiteRules = subscribeSiteRules(() => {
       void applyStored();
     });
+    onPageShowStoredRefresh = (event: PageTransitionEvent) => {
+      if (!event.persisted || checkInvalidated()) return;
+      void applyStored();
+    };
+    window.addEventListener('pageshow', onPageShowStoredRefresh);
 
     // A status fetch can land while the offscreen host is still opening. Retry a few times
     // instead of leaving compose on "loading" until the next model-progress event; after
