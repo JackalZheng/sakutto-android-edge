@@ -138,6 +138,20 @@ const POINTER_RELEASE_WINDOW_MS = 80;
 /** Selections larger than this bound skip the already-translated check and prefetch. */
 const MAX_SELECTION_SCAN_NODES = 512;
 /**
+ * A block whose source text changes at least CHURN_THRESHOLD times within CHURN_WINDOW_MS
+ * (such as a live clock or counter) is treated as a moving widget and muted from retranslation
+ * until it stays quiet for CHURN_SETTLE_MS.
+ */
+const CHURN_WINDOW_MS = 15_000;
+const CHURN_THRESHOLD = 3;
+const CHURN_SETTLE_MS = 10_000;
+/**
+ * A page that immediately writes the original source text back after our paint (such as a
+ * DOM-owning MutationObserver) triggers a revert within this window, whereas a periodic
+ * re-render (e.g. every few seconds) stays outside it and keeps repainting from cache.
+ */
+const REVERT_WINDOW_MS = 500;
+/**
  * Defensive deduplication for duplicate native command delivery. Toggle would otherwise
  * translate and immediately restore, which looks like the shortcut doing nothing.
  */
@@ -295,6 +309,12 @@ interface Live {
   wire?: { source: string; codec: PlaceholderWire | null };
   /** What has arrived of each piece as the model wrote it, when its request left tags out. */
   partSent?: string[];
+  /** When this block's final translation was last written to the DOM. */
+  lastPaintedAt?: number;
+  /** Consecutive quick reverts back to `source` right after painting. */
+  quickReverts?: number;
+  /** True when the page repeatedly overwrote our translation with the source text. */
+  reverted?: boolean;
 }
 
 interface InflightBatch {
@@ -494,6 +514,12 @@ export class PageSession {
    * blocks is covered by those blocks, and counting it would make every page look partial.
    */
   private readonly skippedBlocks = new Map<Element, string>();
+  /** Timestamps of recent source-changing mutations per block element, for churn detection. */
+  private readonly blockChanges = new WeakMap<Element, number[]>();
+  /** Live-updating blocks muted from retranslation until they stay quiet, mapped to their timer. */
+  private readonly churningBlocks = new Map<Element, ReturnType<typeof setTimeout>>();
+  /** Finalized blocks written in the current `editDom` turn, checked for immediate page reverts. */
+  private readonly recentlyWritten = new Set<Live>();
   private applying = 0;
   /** Set when a local-server request fails, so the bar can keep the Settings hint. */
   private serverFault = false;
@@ -936,6 +962,9 @@ export class PageSession {
     for (const item of this.live.values()) this.resetLive(item);
     this.live.clear();
     this.liveByBlock.clear();
+    this.skippedBlocks.clear();
+    this.recentlyWritten.clear();
+    this.clearChurningBlocks();
     this.selection = null;
     this.selectionShown = false;
     this.pointerDown = false;
@@ -1340,7 +1369,7 @@ export class PageSession {
   }
 
   private addBlock(block: Element, index: number): void {
-    if (this.liveByBlock.has(block)) return;
+    if (this.liveByBlock.has(block) || this.churningBlocks.has(block)) return;
 
     const model = buildSegment(block);
     if (model && this.hasOwnedSlotAncestor(block, model)) return;
@@ -2793,6 +2822,8 @@ export class PageSession {
       item.streamed = true;
       this.shown.delete(model.block);
     } else {
+      item.lastPaintedAt = performance.now();
+      this.recentlyWritten.add(item);
       this.shown.set(model.block, shownAs(text, bilingual));
     }
   }
@@ -2843,6 +2874,9 @@ export class PageSession {
       item.flatten = false;
       item.attempts = 0;
       item.failures = 0;
+      item.reverted = false;
+      item.quickReverts = 0;
+      delete item.lastPaintedAt;
       item.partText = [];
       item.partFinal = [];
       item.partError = [];
@@ -2983,6 +3017,7 @@ export class PageSession {
     } finally {
       queueMicrotask(() => {
         this.applying = Math.max(0, this.applying - 1);
+        if (this.applying === 0) this.checkPostApplyReverts();
       });
     }
   }
@@ -3322,9 +3357,22 @@ export class PageSession {
     for (const record of records) {
       if (record.type === 'characterData') {
         if (this.isExpectedText(record.target)) continue;
+        const muted = this.churningAncestor(record.target);
+        if (muted) {
+          this.armChurnSettle(muted);
+          continue;
+        }
         external = true;
         const block = this.blockOf(record.target);
         if (block) stale.add(block);
+        continue;
+      }
+      const mutedTarget = this.churningAncestor(record.target);
+      if (mutedTarget) {
+        const changed =
+          [...record.addedNodes].some((node) => !this.isOwnNode(node)) ||
+          [...record.removedNodes].some((node) => !this.isOwnNode(node));
+        if (changed) this.armChurnSettle(mutedTarget);
         continue;
       }
       for (const node of record.addedNodes) {
@@ -3434,6 +3482,7 @@ export class PageSession {
         );
         return;
       }
+      if (this.noteBlockChurn(block, existing)) return;
       // X swapped this tweet's text while its request was in flight — show-more expanded
       // it or the virtual list recycled the cell. The in-flight output belongs to the old
       // source. Abort only that batch, requeue its other items, restore whatever a partial
@@ -3446,6 +3495,22 @@ export class PageSession {
       return;
     }
     if (model && model.source === existing.source) {
+      if (existing.reverted) return;
+      if (existing.state === 'done' && existing.translation.trim().length > 0) {
+        const elapsed =
+          existing.lastPaintedAt !== undefined
+            ? performance.now() - existing.lastPaintedAt
+            : Number.POSITIVE_INFINITY;
+        if (elapsed < REVERT_WINDOW_MS) {
+          existing.quickReverts = (existing.quickReverts ?? 0) + 1;
+          if (existing.quickReverts >= 2) {
+            this.markReverted(existing);
+            return;
+          }
+        } else {
+          existing.quickReverts = 0;
+        }
+      }
       // React can replace the children while keeping this block mounted. Rebind the live
       // segment to those new nodes, then put back cached output the reconciliation removed.
       // A later scan would skip this already-known block and leave the source text bare.
@@ -3458,6 +3523,7 @@ export class PageSession {
       }
       return;
     }
+    if (this.noteBlockChurn(block, existing)) return;
     const index = existing.index;
     // Dropping the old reveal reports it settled. Keep that report back until the
     // replacement is queued, or whenIdle() would see an idle page in between.
@@ -3492,6 +3558,108 @@ export class PageSession {
     this.queue.remove((item) => left.has(item));
     this.abortBatches((batch) => batch.items.some((item) => left.has(item)), true, left);
     for (const item of left) this.forgetLive(item, false);
+  }
+
+  private noteBlockChurn(block: Element, existing: Live): boolean {
+    const now = performance.now();
+    const cutoff = now - CHURN_WINDOW_MS;
+    const history = (this.blockChanges.get(block) ?? []).filter((at) => at >= cutoff);
+    history.push(now);
+    this.blockChanges.set(block, history);
+    if (history.length < CHURN_THRESHOLD) return false;
+    this.muteChurningBlock(block, existing);
+    return true;
+  }
+
+  private muteChurningBlock(block: Element, existing: Live): void {
+    if (existing.state === 'running') {
+      this.abortBatches((batch) => batch.items.includes(existing), true, new Set([existing]));
+    }
+    this.forgetLive(existing, false);
+    this.skippedBlocks.delete(block);
+    this.armChurnSettle(block);
+    this.publishState();
+  }
+
+  private armChurnSettle(block: Element): void {
+    const existing = this.churningBlocks.get(block);
+    if (existing !== undefined) clearTimeout(existing);
+    const timer = (this.doc.defaultView ?? globalThis).setTimeout(() => {
+      this.churningBlocks.delete(block);
+      if (this.active && !this.navigating && block.isConnected) this.scheduleScan();
+    }, CHURN_SETTLE_MS);
+    this.churningBlocks.set(block, timer);
+  }
+
+  private clearChurningBlocks(): void {
+    for (const timer of this.churningBlocks.values()) clearTimeout(timer);
+    this.churningBlocks.clear();
+  }
+
+  private churningAncestor(node: Node): Element | null {
+    if (this.churningBlocks.size === 0) return null;
+    const start = node instanceof Element ? node : node.parentElement;
+    for (let current: Element | null = start; current; current = current.parentElement) {
+      if (this.churningBlocks.has(current)) return current;
+    }
+    return null;
+  }
+
+  private checkPostApplyReverts(): void {
+    if (this.recentlyWritten.size === 0) return;
+    const items = [...this.recentlyWritten];
+    this.recentlyWritten.clear();
+    if (!this.active) return;
+    for (const item of items) {
+      if (item.role !== 'page' || item.state !== 'done' || item.translation.trim().length === 0) {
+        continue;
+      }
+      if (!this.ownsBlock(item) || !item.model?.block.isConnected) continue;
+      if (this.isBlockReverted(item)) this.markReverted(item);
+    }
+  }
+
+  private isBlockReverted(item: Live): boolean {
+    const model = item.model;
+    if (!model || !model.block.isConnected) return false;
+    const block = model.block;
+    const bilingual = this.prefs.display === 'bilingual' && this.keepsOriginalVisible(item);
+    if (bilingual) return block.querySelector(`:scope > ${LINE_TAG}`) === null;
+    const intact =
+      allSlots(model).every(
+        (slot) =>
+          slot.node.isConnected && this.expected.get(slot.node) === (slot.node.nodeValue ?? ''),
+      ) &&
+      item.created.every(
+        (node) => node.isConnected && this.expected.get(node) === (node.nodeValue ?? ''),
+      );
+    if (intact) return false;
+    const rebuilt = buildSegment(block);
+    return rebuilt !== null && rebuilt.source === item.source;
+  }
+
+  private markReverted(item: Live): void {
+    const block = item.model?.block;
+    if (block) {
+      this.revealer.forget(block);
+      this.shown.delete(block);
+      this.editDom(() => {
+        removeTranslationUi(block);
+        block.removeAttribute('data-sakutto-pending');
+        block.removeAttribute('data-sakutto-engine');
+        block.removeAttribute('data-sakutto-id');
+      });
+      this.skippedBlocks.set(block, block.textContent ?? '');
+    }
+    item.reverted = true;
+    item.streamed = false;
+    item.translation = '';
+    item.engine = null;
+    item.state = 'done';
+    item.partText = [];
+    item.partFinal = [];
+    item.partError = [];
+    this.publishState();
   }
 
   private forgetDisconnected(): void {
