@@ -80,13 +80,15 @@ import { typedReadiness, type TypedReadiness } from '@/shared/typed-translation'
 import { translateViaBackground } from '@/shared/translation-client';
 import { installContentPortLifecycle } from '@/shared/content-port-lifecycle';
 import {
-  CONTENT_INSTANCE_DOC_ATTR,
   claimContentExtensionInstance,
   contentExtensionId,
   contentScriptInstanceToken,
   installContentInvalidationCleanup,
+  isExtensionContextInvalidated,
   purgeForeignMailBannerHosts,
+  purgeForeignPageArtifacts,
   registerLiveContentInstanceToken,
+  releaseContentExtensionInstance,
   removeOwnedMailBannerHosts,
   unregisterLiveContentInstanceToken,
 } from '@/shared/content-instance';
@@ -369,6 +371,7 @@ export function contentMain(): void {
   const instanceToken = contentScriptInstanceToken();
   registerLiveContentInstanceToken(instanceToken);
   purgeForeignMailBannerHosts(document, instanceToken);
+  purgeForeignPageArtifacts(document, instanceToken);
   claimContentExtensionInstance(document, instanceToken);
 
   const host = pageHost(location.href) ?? '';
@@ -382,29 +385,85 @@ export function contentMain(): void {
   let shortcutsEnabled = defaultShortcutEnabled();
   let lastCommand = '';
   let lastCommandAt = 0;
+  let pageSession: PageSession | null = null;
   let compose: ComposeController | null = null;
   let captions: VideoCaptionSession | null = null;
   let gmailBanner: GmailBannerController | null = null;
   let outlookBanner: OutlookBannerController | null = null;
+  let unsubscribeSettings: (() => void) | null = null;
+  let unsubscribeSiteRules: (() => void) | null = null;
+  let shortcutRefreshTimer = 0;
+  let modelStatusRetryTimer: number | null = null;
   let invalidationToreDown = false;
   // The passive all-sites injection stays quiet on a host the reader turned off. The first
   // explicit popup or command message flips this for the life of the document.
   let explicitActivationSeen = false;
   let selectionOffersSuppressed = false;
   let pendingExistingSelectionOffer = false;
+  let onRuntimeMessage: Parameters<typeof browser.runtime.onMessage.addListener>[0] | null = null;
+  let stopPortLifecycle: (() => void) | null = null;
+  let stopInvalidationCleanup: (() => void) | null = null;
+  const checkInvalidated = (): boolean => {
+    if (invalidationToreDown) return true;
+    if (!isExtensionContextInvalidated()) return false;
+    teardownAfterInvalidation();
+    return true;
+  };
   const teardownAfterInvalidation = (): void => {
     if (invalidationToreDown) return;
     invalidationToreDown = true;
+    stopInvalidationCleanup?.();
+    stopInvalidationCleanup = null;
+    stopPortLifecycle?.();
+    stopPortLifecycle = null;
+    window.clearTimeout(shortcutRefreshTimer);
+    shortcutRefreshTimer = 0;
+    if (modelStatusRetryTimer !== null) {
+      window.clearTimeout(modelStatusRetryTimer);
+      modelStatusRetryTimer = null;
+    }
+    window.removeEventListener('focus', scheduleShortcutRefresh);
+    document.removeEventListener('visibilitychange', scheduleShortcutRefresh);
+    window.removeEventListener('pageshow', onPageShowShortcutRefresh);
+    try {
+      unsubscribeSettings?.();
+    } catch {
+      readRuntimeLastError();
+    }
+    unsubscribeSettings = null;
+    try {
+      unsubscribeSiteRules?.();
+    } catch {
+      readRuntimeLastError();
+    }
+    unsubscribeSiteRules = null;
+    if (onRuntimeMessage) {
+      try {
+        browser.runtime.onMessage.removeListener(onRuntimeMessage);
+      } catch {
+        readRuntimeLastError();
+      }
+      onRuntimeMessage = null;
+    }
+    pageCommandBridge.deliver = null;
+    pageSession?.dispose();
+    pageSession = null;
+    compose?.destroy();
+    compose = null;
+    captions?.stop();
+    captions = null;
     gmailBanner?.dispose();
     outlookBanner?.dispose();
     gmailBanner = null;
     outlookBanner = null;
+    imageTranslation?.close();
+    imageTranslation = null;
     unregisterLiveContentInstanceToken(instanceToken);
     removeOwnedMailBannerHosts(document, instanceToken);
-    document.documentElement.removeAttribute(CONTENT_INSTANCE_DOC_ATTR);
+    releaseContentExtensionInstance(document, instanceToken);
+    bridge.__sakuttoContentBridgeReady = false;
   };
-  installContentPortLifecycle();
-  installContentInvalidationCleanup(teardownAfterInvalidation);
+  stopPortLifecycle = installContentPortLifecycle();
   let modelState: ModelStatus['state'] | null = null;
   let activeModelId: ModelStatus['id'] | null = null;
   let modelRemoved = false;
@@ -412,8 +471,9 @@ export function contentMain(): void {
   let plamoReady = false;
   let modelStatusKnown = false;
   const refreshShortcuts = (): void => {
+    if (checkInvalidated()) return;
     void readShortcutState().then((state) => {
-      if (!state) return;
+      if (checkInvalidated() || !state) return;
       shortcutSnapshot = state.snapshot;
       shortcutAssigned = state.assigned;
       allSitesAccess = state.allSitesAccess === true;
@@ -422,18 +482,19 @@ export function contentMain(): void {
       );
     });
   };
-  let shortcutRefreshTimer = 0;
   const scheduleShortcutRefresh = (): void => {
+    if (checkInvalidated()) return;
     window.clearTimeout(shortcutRefreshTimer);
     shortcutRefreshTimer = window.setTimeout(refreshShortcuts, 80);
+  };
+  const onPageShowShortcutRefresh = (event: PageTransitionEvent): void => {
+    if (event.persisted) scheduleShortcutRefresh();
   };
   refreshShortcuts();
   // Keep the compose label current after a visit to the browser's shortcut editor.
   window.addEventListener('focus', scheduleShortcutRefresh);
   document.addEventListener('visibilitychange', scheduleShortcutRefresh);
-  window.addEventListener('pageshow', (event) => {
-    if (event.persisted) scheduleShortcutRefresh();
-  });
+  window.addEventListener('pageshow', onPageShowShortcutRefresh);
 
   let engineSource: Settings['engineSource'] = 'in-browser';
   const engine = {
@@ -441,11 +502,17 @@ export function contentMain(): void {
       segments: Parameters<typeof translateViaBackground>[0],
       options: Parameters<typeof translateViaBackground>[1],
     ) {
+      if (checkInvalidated()) return;
       if (__SAKUTTO_FAKE_ENGINE__ && engineSource !== 'local-server') {
         yield* fakeTranslate(segments, options);
         return;
       }
-      yield* translateViaBackground(segments, options);
+      try {
+        yield* translateViaBackground(segments, options);
+      } catch (error) {
+        if (checkInvalidated()) return;
+        throw error;
+      }
     },
   };
 
@@ -459,7 +526,7 @@ export function contentMain(): void {
     if (explicitActivationSeen) return;
     explicitActivationSeen = true;
     void sessionPromise.then((session) => {
-      if (!selectionOffersSuppressed) return;
+      if (!session || invalidationToreDown || !selectionOffersSuppressed) return;
       selectionOffersSuppressed = false;
       session.setSelectionOffersSuppressed(false);
       if (!pendingExistingSelectionOffer) return;
@@ -474,15 +541,25 @@ export function contentMain(): void {
     deliver: null,
   };
 
-  const sessionPromise = (async () => {
-    const settings = await loadSettings();
+  const sessionPromise: Promise<PageSession | null> = (async () => {
+    let settings: Settings;
+    let rule: SiteRule;
+    try {
+      settings = await loadSettings();
+      if (checkInvalidated()) return null;
+      rule = await loadSiteRule(host);
+      if (checkInvalidated()) return null;
+    } catch {
+      checkInvalidated();
+      return null;
+    }
     let liveSettings = settings;
     let popupWidthWrite = 0;
     engineSource = settings.engineSource;
-    const rule = await loadSiteRule(host);
     const readModelStatus = async (): Promise<boolean> => {
+      if (checkInvalidated()) return false;
       const status = await requestEngineStatus().catch(() => null);
-      if (!status) return false;
+      if (checkInvalidated() || !status) return false;
       modelState = status.model.state;
       activeModelId = status.model.id;
       folderNeedsUserAction = sharedFolderNeedsUserAction(status);
@@ -491,6 +568,7 @@ export function contentMain(): void {
       return true;
     };
     if (!__SAKUTTO_FAKE_ENGINE__) await readModelStatus();
+    if (checkInvalidated()) return null;
     shortcutsEnabled = settings.shortcutsEnabled;
     const session = new PageSession(document, {
       engine,
@@ -524,6 +602,7 @@ export function contentMain(): void {
         )(event),
       onPageCommand: (command) => pageCommandBridge.deliver?.(command),
     });
+    pageSession = session;
     const readiness = composeReadiness(
       settings,
       modelState ? { state: modelState } : null,
@@ -669,6 +748,7 @@ export function contentMain(): void {
     outlookBanner.start();
 
     const detected = await detectDocumentLanguage(document);
+    if (checkInvalidated()) return null;
     session.setDetectedLanguage(detected);
 
     // A selection made before this script initialized never fired `selectionchange` here.
@@ -678,11 +758,20 @@ export function contentMain(): void {
     else session.offerExistingSelection();
 
     const applyStored = async (): Promise<void> => {
+      if (checkInvalidated()) return;
       const writeId = captionDisplayWrite;
       const positionWriteId = captionPositionWrite;
       const popupWidthId = popupWidthWrite;
       const mailLanguagesId = mailLanguagesWrite;
-      const [nextSettings, nextRule] = await Promise.all([loadSettings(), loadSiteRule(host)]);
+      let nextSettings: Settings;
+      let nextRule: SiteRule;
+      try {
+        [nextSettings, nextRule] = await Promise.all([loadSettings(), loadSiteRule(host)]);
+      } catch {
+        checkInvalidated();
+        return;
+      }
+      if (checkInvalidated()) return;
       const display =
         writeId === captionDisplayWrite
           ? nextSettings.videoCaptionDisplay
@@ -742,10 +831,10 @@ export function contentMain(): void {
       );
     };
 
-    subscribeSettings(() => {
+    unsubscribeSettings = subscribeSettings(() => {
       void applyStored();
     });
-    subscribeSiteRules(() => {
+    unsubscribeSiteRules = subscribeSiteRules(() => {
       void applyStored();
     });
 
@@ -754,21 +843,26 @@ export function contentMain(): void {
     // that, show the setup/error state rather than claiming a load is still running.
     let statusRetries = 0;
     const retryModelStatus = async (): Promise<void> => {
-      if (modelStatusKnown || __SAKUTTO_FAKE_ENGINE__) return;
+      modelStatusRetryTimer = null;
+      if (checkInvalidated() || modelStatusKnown || __SAKUTTO_FAKE_ENGINE__) return;
       if (await readModelStatus()) {
         await applyStored();
         return;
       }
+      if (checkInvalidated()) return;
       statusRetries += 1;
       if (statusRetries >= 4) {
         modelStatusKnown = true;
         await applyStored();
         return;
       }
-      window.setTimeout(() => void retryModelStatus(), 500 * 2 ** (statusRetries - 1));
+      modelStatusRetryTimer = window.setTimeout(
+        () => void retryModelStatus(),
+        500 * 2 ** (statusRetries - 1),
+      );
     };
     if (!modelStatusKnown && !__SAKUTTO_FAKE_ENGINE__) {
-      window.setTimeout(() => void retryModelStatus(), 500);
+      modelStatusRetryTimer = window.setTimeout(() => void retryModelStatus(), 500);
     }
 
     if (rule.auto === 'always') {
@@ -783,10 +877,12 @@ export function contentMain(): void {
 
   /** Refresh the folder-grant gate after a model/folder transition, not on every chunk. */
   const refreshFolderGrantUi = async (): Promise<void> => {
+    if (checkInvalidated()) return;
     const status = await requestEngineStatus().catch(() => null);
-    if (!status) return;
+    if (checkInvalidated() || !status) return;
     folderNeedsUserAction = sharedFolderNeedsUserAction(status);
     const session = await sessionPromise;
+    if (!session || invalidationToreDown) return;
     session.setFolderGrantUiActive(folderNeedsUserAction);
   };
 
@@ -795,16 +891,19 @@ export function contentMain(): void {
     selection?: PageSelectionSnapshot | null,
     source?: EventTarget | null,
   ) => {
+    if (checkInvalidated()) return null;
     const now = Date.now();
     // Compose re-entry is owned by the controller so a Chrome command that found no field
     // cannot swallow the page keydown (or a second command) that does.
     if (command !== 'compose' && lastCommand === command && now - lastCommandAt < 80) {
-      return (await sessionPromise).state();
+      return (await sessionPromise)?.state() ?? null;
     }
     lastCommand = command;
     lastCommandAt = now;
     const session = await sessionPromise;
+    if (!session || checkInvalidated()) return null;
     const [liveSettings, liveRule] = await Promise.all([loadSettings(), loadSiteRule(host)]);
+    if (checkInvalidated()) return null;
     captions?.setPreferences(captionPreferencesFor(liveSettings, liveRule, host));
     // Keyboard assignment is enforced by `commands.onCommand`. This path also serves the
     // popup and context menu.
@@ -817,6 +916,7 @@ export function contentMain(): void {
       return session.state();
     }
     const armed = await armFolderCommand(command);
+    if (checkInvalidated()) return null;
     if (armed === 'deferred') {
       session.beginFolderGrantWait();
       return session.state();
@@ -830,12 +930,13 @@ export function contentMain(): void {
     return session.state();
   };
   pageCommandBridge.deliver = (command, source) => {
+    if (checkInvalidated()) return;
     const selection = command === 'selection' ? capturePageSelection(document) : null;
     void run(command, selection, source);
   };
 
-  browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
-    if (sender.id !== browser.runtime.id) return;
+  onRuntimeMessage = (message, sender, sendResponse) => {
+    if (checkInvalidated() || sender.id !== browser.runtime.id) return;
     if (isImageTranslateRequest(message)) {
       imageTranslation ??= new ImageTranslationController({
         ...(__SAKUTTO_FAKE_ENGINE__
@@ -864,6 +965,7 @@ export function contentMain(): void {
     }
     if (isFolderGrantCompleteMessage(message)) {
       void sessionPromise.then(async (session) => {
+        if (!session || invalidationToreDown) return;
         session.endFolderGrantWait();
         await refreshFolderGrantUi();
       });
@@ -872,6 +974,7 @@ export function contentMain(): void {
     if (isFolderGrantNeededMessage(message)) {
       folderNeedsUserAction = true;
       void sessionPromise.then((session) => {
+        if (!session || invalidationToreDown) return;
         session.setFolderGrantUiActive(true);
         session.beginFolderGrantWait();
       });
@@ -920,7 +1023,16 @@ export function contentMain(): void {
       if (modelReturned) modelRemoved = false;
 
       void sessionPromise.then(async (session) => {
-        const [nextSettings, nextRule] = await Promise.all([loadSettings(), loadSiteRule(host)]);
+        if (!session || checkInvalidated()) return;
+        let nextSettings: Settings;
+        let nextRule: SiteRule;
+        try {
+          [nextSettings, nextRule] = await Promise.all([loadSettings(), loadSiteRule(host)]);
+        } catch {
+          checkInvalidated();
+          return;
+        }
+        if (checkInvalidated()) return;
         const readiness = composeReadiness(nextSettings, message.status, plamoReady, true);
         compose?.setLabels(composeLabels(readiness));
         compose?.setPreferences(
@@ -940,6 +1052,7 @@ export function contentMain(): void {
           modelRemovalStopsTranslation(nextSettings.engineSource)
         ) {
           const current = await requestEngineStatus().catch(() => null);
+          if (checkInvalidated()) return;
           if (current && modelRemovalOutcome(status, current.model) === 'recovered') {
             activeModelId = current.model.id;
             modelState = current.model.state;
@@ -974,6 +1087,7 @@ export function contentMain(): void {
       // Only the popup asks for page state: this is an explicit look at the page.
       markExplicitPageActivation();
       void sessionPromise.then((session) => {
+        if (!session || invalidationToreDown) return;
         sendResponse(session.state());
       });
       return true;
@@ -984,10 +1098,15 @@ export function contentMain(): void {
     // Capture before the first await: opening a context menu can clear the selection while
     // the background arm round-trip is still running.
     const selection = message.command === 'selection' ? capturePageSelection(document) : null;
-    void sessionPromise.then(async () => {
+    void sessionPromise.then(async (session) => {
+      if (!session || invalidationToreDown) return;
       sendResponse(await run(message.command, selection));
     });
     return true;
+  };
+  browser.runtime.onMessage.addListener(onRuntimeMessage);
+  stopInvalidationCleanup = installContentInvalidationCleanup(teardownAfterInvalidation, {
+    doc: document,
   });
 }
 

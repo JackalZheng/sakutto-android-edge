@@ -1336,7 +1336,9 @@ export class ComposeController {
   private lastShortcutAt = 0;
   private lastDraftLen = 0;
   private replaceWhenReady = false;
+  private destroyed = false;
   private debounceTimer: ReturnType<typeof setTimeout> | null = null;
+  private blurTimer: ReturnType<typeof setTimeout> | null = null;
   private request: AbortController | null = null;
   private generation = 0;
   private scrollFrame = 0;
@@ -1460,13 +1462,22 @@ export class ComposeController {
   }
 
   destroy(): void {
+    if (this.destroyed) return;
+    this.destroyed = true;
     this.abort();
     this.clearDebounce();
+    if (this.blurTimer !== null) {
+      clearTimeout(this.blurTimer);
+      this.blurTimer = null;
+    }
     this.resizeObserver?.disconnect();
     this.resizeObserver = null;
     this.draftObserver?.disconnect();
     this.draftObserver = null;
-    if (this.scrollFrame !== 0) this.doc.defaultView?.cancelAnimationFrame(this.scrollFrame);
+    if (this.scrollFrame !== 0) {
+      this.doc.defaultView?.cancelAnimationFrame(this.scrollFrame);
+      this.scrollFrame = 0;
+    }
     this.overlay.destroy();
     for (const doc of this.boundDocs) {
       doc.removeEventListener('focusin', this.onFocusIn, true);
@@ -1557,9 +1568,13 @@ export class ComposeController {
   }
 
   private handleBlur(event: Event): void {
+    if (this.destroyed) return;
     const next = event instanceof FocusEvent ? event.relatedTarget : null;
     if (next instanceof Node && this.overlay.contains(next)) return;
-    window.setTimeout(() => {
+    if (this.blurTimer !== null) clearTimeout(this.blurTimer);
+    this.blurTimer = setTimeout(() => {
+      this.blurTimer = null;
+      if (this.destroyed) return;
       this.syncIcon();
     }, 50);
   }

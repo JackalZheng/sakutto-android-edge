@@ -1181,14 +1181,26 @@ export class PageOverlay {
   }
 
   destroy(): void {
-    if (this.statusTimer !== null) clearTimeout(this.statusTimer);
-    if (this.copyTimer !== null) clearTimeout(this.copyTimer);
+    if (this.statusTimer !== null) {
+      clearTimeout(this.statusTimer);
+      this.statusTimer = null;
+    }
+    if (this.copyTimer !== null) {
+      clearTimeout(this.copyTimer);
+      this.copyTimer = null;
+    }
     if (this.resizing) this.stopResize(this.resizing.pointerId, this.resizing.capture);
+    this.popHost.removeEventListener('wheel', this.onPopWheel);
+    this.onClose = null;
+    this.onSelectionIcon = null;
+    this.onFolderEnable = undefined;
+    this.returnFocus = null;
     this.style.remove();
     this.tipHost.remove();
     this.popHost.remove();
     this.iconHost.remove();
     this.status.remove();
+    this.folderEnableHost.remove();
     this.reservePage(false);
     this.bar.remove();
   }
