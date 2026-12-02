@@ -51,6 +51,7 @@ import {
   type PlainTextBreakMap,
 } from '@/shared/plain-text-line-breaks';
 import { canonicalPageLanguage, isAlreadyTargetLanguage, languageOf } from './detect';
+import { FrameWindowListener } from './frame-windows';
 import {
   collectDocuments,
   collectShadowRoots,
@@ -423,7 +424,9 @@ export class PageSession {
   private readonly pageKey: ((event: KeyboardEvent) => boolean) | undefined;
   private readonly bilingualKey: ((event: KeyboardEvent) => boolean) | undefined;
   private readonly onPageCommand: ((command: PageCommandName) => void) | undefined;
-  private readonly keyWindows = new Set<Window>();
+  private readonly keyWindows = new FrameWindowListener('keydown', (event) => {
+    this.onKeyDown(event);
+  });
   private grantPending = false;
   private eagerOnce = true;
   private lastRateAt = 0;
@@ -770,9 +773,7 @@ export class PageSession {
       glossaryKey(next.glossary) !== glossaryKey(previous.glossary);
     if (languageChanged && this.active) {
       this.retranslate();
-      void this.requestScan().then(() => {
-        if (this.active) this.pump();
-      });
+      void this.scanThenPump();
     }
   }
 
@@ -889,8 +890,12 @@ export class PageSession {
     this.alignTargetLanguage();
     this.doc.documentElement.lang = this.prefs.targetLanguage;
     this.publishState();
-    await this.requestScan();
-    this.pump();
+    try {
+      await this.requestScan();
+    } finally {
+      // A scan that throws partway still queued the blocks it reached.
+      this.pump();
+    }
   }
 
   restore(): void {
@@ -1244,7 +1249,7 @@ export class PageSession {
     this.doc.removeEventListener('visibilitychange', this.onVisibility);
     this.doc.removeEventListener('scroll', this.onScroll, { capture: true });
     this.doc.defaultView?.removeEventListener('scroll', this.onScroll);
-    this.unbindKeys();
+    this.keyWindows.clear();
     this.doc.defaultView?.removeEventListener('pagehide', this.onPageHide);
     this.doc.defaultView?.removeEventListener('pageshow', this.onPageShow);
     this.doc.defaultView?.removeEventListener('popstate', this.onPopState);
@@ -1262,6 +1267,17 @@ export class PageSession {
     return run.finally(() => {
       this.pendingScans -= 1;
       this.resolveIdle();
+    });
+  }
+
+  /**
+   * A scan that throws partway has still queued the blocks it reached. Waiting for it to
+   * succeed before sending them left a page at "translating 66 / 144" for good. The error
+   * still reaches the console through the returned promise.
+   */
+  private scanThenPump(): Promise<void> {
+    return this.requestScan().finally(() => {
+      if (this.active) this.pump();
     });
   }
 
@@ -2851,7 +2867,7 @@ export class PageSession {
   private abortBatches(
     match: (batch: InflightBatch) => boolean,
     requeue: boolean,
-    except?: Live,
+    except: ReadonlySet<Live> = new Set(),
   ): void {
     let released = false;
     for (const batch of [...this.inflightBatches]) {
@@ -2860,11 +2876,12 @@ export class PageSession {
       this.releaseBatch(batch);
       released = true;
       for (const item of batch.items) {
-        if (item === except) {
-          // Its owner drops this item because its source changed mid-flight. Clearing it
-          // here stops `pump()` from starting a second request for the old source before
-          // the caller can forget it. Invalidating the token makes every chunk the still-open
-          // request sends a no-op, so a stale final cannot repaint the newer page text.
+        if (except.has(item)) {
+          // Its owner drops this item because its source changed mid-flight or its document
+          // left the page. Clearing it here stops `pump()` from starting a second request
+          // for the old source before the caller can forget it. Invalidating the token makes
+          // every chunk the still-open request sends a no-op, so a stale final cannot repaint
+          // the newer page text.
           item.state = 'idle';
           item.batchToken = -1;
           item.partText = [];
@@ -3359,7 +3376,7 @@ export class PageSession {
       // it or the virtual list recycled the cell. The in-flight output belongs to the old
       // source. Abort only that batch, requeue its other items, restore whatever a partial
       // replace paint overwrote, then enqueue the changed source from a clean segment.
-      this.abortBatches((batch) => batch.items.includes(existing), true, existing);
+      this.abortBatches((batch) => batch.items.includes(existing), true, new Set([existing]));
       this.restorePaintedSource(existing);
       this.forgetLive(existing, false);
       this.addBlock(block, existing.index);
@@ -3390,9 +3407,29 @@ export class PageSession {
         // or its final would overwrite the newer text (or be written into a detached node
         // and leave untranslated prose behind). The replacement is queued above; the
         // excepted item stays out of it while the request's other blocks are retried.
-        this.abortBatches((batch) => batch.items.includes(existing), true, existing);
+        this.abortBatches((batch) => batch.items.includes(existing), true, new Set([existing]));
       }
     });
+  }
+
+  /**
+   * A frame that navigates takes its document out of the page, yet every element in it stays
+   * `isConnected`. Its blocks would keep their place in the progress and be translated for
+   * nobody, and in Firefox the old document's `defaultView` is the frame's next window, which
+   * throws SecurityError on every style read once it shows another origin.
+   */
+  private forgetLeftDocuments(shown: ReadonlySet<Document>): void {
+    for (const block of [...this.skippedBlocks.keys()]) {
+      if (!shown.has(block.ownerDocument)) this.skippedBlocks.delete(block);
+    }
+    const left = new Set<Live>();
+    for (const [block, item] of this.liveByBlock) {
+      if (!shown.has(block.ownerDocument)) left.add(item);
+    }
+    if (left.size === 0) return;
+    this.queue.remove((item) => left.has(item));
+    this.abortBatches((batch) => batch.items.some((item) => left.has(item)), true, left);
+    for (const item of left) this.forgetLive(item, false);
   }
 
   private forgetDisconnected(): void {
@@ -3412,9 +3449,7 @@ export class PageSession {
     if (this.scanTimer !== null) return;
     this.scanTimer = setTimeout(() => {
       this.scanTimer = null;
-      void this.requestScan().then(() => {
-        if (this.active) this.pump();
-      });
+      void this.scanThenPump();
     }, this.debounceMs);
   }
 
@@ -3426,6 +3461,7 @@ export class PageSession {
    */
   private bindObservers(): void {
     const documents = collectDocuments(this.doc);
+    this.forgetLeftDocuments(new Set(documents));
     const roots = new Set<Node>();
     for (const document of documents) {
       roots.add(document.body ?? document.documentElement);
@@ -3450,34 +3486,12 @@ export class PageSession {
       }
     }
 
-    this.bindKeys();
+    this.keyWindows.sync(documents);
     for (const document of documents) this.bindPointerRoot(document);
     for (const document of documents) {
       for (const shadow of collectShadowRoots(document)) this.bindPointerRoot(shadow);
     }
     this.watchFrames();
-  }
-
-  private bindKeys(): void {
-    const live = new Set<Window>();
-    for (const document of collectDocuments(this.doc)) {
-      const view = document.defaultView;
-      if (!view) continue;
-      live.add(view);
-      if (this.keyWindows.has(view)) continue;
-      view.addEventListener('keydown', this.onKeyDown, true);
-      this.keyWindows.add(view);
-    }
-    for (const view of this.keyWindows) {
-      if (live.has(view)) continue;
-      view.removeEventListener('keydown', this.onKeyDown, true);
-      this.keyWindows.delete(view);
-    }
-  }
-
-  private unbindKeys(): void {
-    for (const view of this.keyWindows) view.removeEventListener('keydown', this.onKeyDown, true);
-    this.keyWindows.clear();
   }
 
   private invalidatePaints(): void {

@@ -31,6 +31,7 @@ import {
   type TypedReadiness,
 } from '@/shared/typed-translation';
 import { collectDocuments, focusedEditableField } from './blocks';
+import { FrameWindowListener } from './frame-windows';
 import {
   collapseComposeCaret,
   composeEditableRoot,
@@ -1312,7 +1313,10 @@ export class ComposeController {
   private readonly onFollowSettings: (() => void) | undefined;
   private readonly onFreePoint: ((point: ComposeFreePoint | null) => void) | undefined;
   private readonly boundDocs = new Set<Document>();
-  private readonly boundWindows = new Set<Window>();
+  // Window capture runs before a page that stopPropagation()s on its editor.
+  private readonly keyWindows = new FrameWindowListener('keydown', (event) => {
+    this.onKeyDown(event);
+  });
   private prefs: ComposePreferences;
   private labels: ComposeLabels;
   private field: Element | null = null;
@@ -1473,22 +1477,15 @@ export class ComposeController {
       doc.removeEventListener('compositionend', this.onCompositionEnd, true);
     }
     this.boundDocs.clear();
-    for (const view of this.boundWindows) {
-      view.removeEventListener('keydown', this.onKeyDown, true);
-    }
-    this.boundWindows.clear();
+    this.keyWindows.clear();
     this.doc.defaultView?.removeEventListener('scroll', this.onScroll, true);
     this.doc.defaultView?.removeEventListener('resize', this.onScroll);
   }
 
   private bindDocuments(): void {
-    for (const doc of collectDocuments(this.doc)) {
-      const view = doc.defaultView;
-      if (view && !this.boundWindows.has(view)) {
-        // Window capture runs before a page that stopPropagation()s on its editor.
-        view.addEventListener('keydown', this.onKeyDown, true);
-        this.boundWindows.add(view);
-      }
+    const documents = collectDocuments(this.doc);
+    this.keyWindows.sync(documents);
+    for (const doc of documents) {
       if (this.boundDocs.has(doc)) continue;
       doc.addEventListener('focusin', this.onFocusIn, true);
       doc.addEventListener('focusout', this.onFocusOut, true);
