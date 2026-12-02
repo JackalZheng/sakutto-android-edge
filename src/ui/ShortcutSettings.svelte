@@ -121,7 +121,8 @@
 <style>
   .bindings {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    /* The name keeps room for its longest word; the switch label wraps before the two overlap. */
+    grid-template-columns: minmax(min-content, 1fr) auto;
     column-gap: var(--space-3);
     row-gap: var(--space-2);
     margin-bottom: var(--space-3);
