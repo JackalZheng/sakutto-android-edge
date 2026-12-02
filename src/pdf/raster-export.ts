@@ -1,3 +1,5 @@
+import { groupScriptRuns, paintedScriptLines, SCRIPT_OFFSETS, SCRIPT_SCALE } from './inline-script';
+
 /**
  * Composites the page the reader actually shows into one bitmap for export.
  *
@@ -93,10 +95,15 @@ function paintCover(
     const family = computed?.fontFamily || 'sans-serif';
     const weight = computed?.fontWeight || '400';
     const fontStyle = computed?.fontStyle || 'normal';
-    const font = fontStyle + ' ' + weight + ' ' + size.toFixed(3) + 'px ' + family;
-    context.font = font;
-    // An unusable family list is ignored by canvas; keep the cover readable in that case.
-    if (!context.font) context.font = weight + ' ' + size.toFixed(3) + 'px sans-serif';
+    const fontAt = (fontSize: number): string => {
+      const pixels = `${fontSize.toFixed(3)}px`;
+      // Canvas silently keeps its previous font if a font shorthand is invalid.
+      context.font = `${pixels} sans-serif`;
+      context.font = `${fontStyle} ${weight} ${pixels} sans-serif`;
+      context.font = `${fontStyle} ${weight} ${pixels} ${family}`;
+      return context.font;
+    };
+    const font = fontAt(size);
 
     const lineCss = Math.max(1, px(computed?.lineHeight) ?? sizeCss * 1.2);
     const lineHeight = lineCss * factor;
@@ -120,6 +127,9 @@ function paintCover(
     context.textAlign = canvasAlign;
     context.textBaseline = 'alphabetic';
     context.fillStyle = computed?.color || '#111111';
+    const scripts = rtl ? undefined : paintedScriptLines.get(node);
+    const scriptFont = scripts ? fontAt(size * SCRIPT_SCALE) : font;
+    context.font = font;
 
     for (const [index, line] of lines.entries()) {
       if (line.length === 0) continue;
@@ -127,7 +137,33 @@ function paintCover(
       if (baseline - ascent > height) break;
       const lineX =
         hasCutout && index < indentedLines && canvasAlign === 'left' ? textX + cutX : textX;
-      context.fillText(line, lineX, baseline);
+      const runs = scripts?.[index];
+      if (!runs?.some((run) => run.script)) {
+        context.fillText(line, lineX, baseline);
+        continue;
+      }
+      const groups = groupScriptRuns(runs).map((group) => {
+        const pieces = group.map((run) => {
+          const runFont = run.script ? scriptFont : font;
+          context.font = runFont;
+          return { ...run, font: runFont, width: context.measureText(run.text).width };
+        });
+        return { pieces, width: Math.max(...pieces.map((piece) => piece.width)) };
+      });
+      const lineWidth = groups.reduce((sum, group) => sum + group.width, 0);
+      let cursor =
+        lineX - lineWidth * (canvasAlign === 'center' ? 0.5 : canvasAlign === 'right' ? 1 : 0);
+      context.textAlign = 'left';
+      for (const group of groups) {
+        for (const piece of group.pieces) {
+          context.font = piece.font;
+          const offset = piece.script ? SCRIPT_OFFSETS[piece.script.position] * size : 0;
+          context.fillText(piece.text, cursor, baseline + offset);
+        }
+        cursor += group.width;
+      }
+      context.font = font;
+      context.textAlign = canvasAlign;
     }
   }
 

@@ -122,29 +122,33 @@ export async function extractPage(
 ): Promise<ExtractedPage> {
   const viewport = page.getViewport({ scale: 1 });
   const content = await page.getTextContent();
-  const traits = await readFontTraits(page, content);
+  const fonts = await readFonts(page, content);
   const pieces: TextPiece[] = [];
 
   for (const item of content.items) {
     if (!('str' in item)) continue;
-    if (item.str.length === 0) continue;
+    const font = fonts.get(item.fontName);
+    const extension = font?.legacyMathExtension ? CMEX_FALLBACK.get(item.str) : undefined;
+    const text = normalizeGlyphRun(extension?.text ?? item.str);
+    if (text.length === 0) continue;
     const placed = placeTextItem(item, viewport);
-    const font = traits.get(item.fontName) ?? {
-      family: 'serif',
-      bold: false,
-      italic: false,
-      math: false,
-    };
+    // This font draws its large glyphs below their PDF origin. Use the nearby text
+    // baseline so an extensible parenthesis stays on its own equation's row.
+    if (extension && placed.orientation === 0 && placed.displayed === 0) {
+      const shift = placed.size * extension.baselineOffset;
+      placed.baseline += shift;
+      placed.box.y += shift;
+    }
 
     pieces.push({
-      text: normalizeGlyphRun(item.str),
+      text,
       box: placed.box,
       baseline: placed.baseline,
       fontName: item.fontName,
-      family: font.family,
-      bold: font.bold,
-      italic: font.italic,
-      math: font.math,
+      family: font?.traits.family ?? 'serif',
+      bold: font?.traits.bold ?? false,
+      italic: font?.traits.italic ?? false,
+      math: font?.traits.math ?? false,
       orientation: placed.orientation,
       size: placed.size,
       displayed: placed.displayed,
@@ -211,6 +215,7 @@ export function normalizeGlyphRun(text: string): string {
     '\ufb06': 'st',
   };
   return text
+    .replaceAll('\0', '')
     .normalize('NFC')
     .replace(/[\ufb00-\ufb06]/gu, (character) => LIGATURES[character] ?? character)
     .replace(/[\u00ad\u200b\u2060]/gu, '')
@@ -295,19 +300,30 @@ function orientationOf(a: number, b: number, matrix?: readonly number[]): number
   return normalized < 135 ? 90 : normalized < 225 ? 180 : 270;
 }
 
+// Raw OMX codes exposed by PDF.js when a CMEX font lacks Unicode mappings.
+// https://tug.org/fontname/texmext.html
+const CMEX_FALLBACK = new Map([
+  ['\0', { text: '(', baselineOffset: 0.8 }],
+  ['\x01', { text: ')', baselineOffset: 0.8 }],
+  ['L', { text: '⨁', baselineOffset: 0.75 }],
+  // The raw summation already groups with its surrounding line at the original baseline.
+  ['P', { text: '∑', baselineOffset: 0 }],
+]);
+
+interface ExtractedFont {
+  traits: FontTraits;
+  legacyMathExtension: boolean;
+}
+
 /**
- * Font names, once the page's fonts are resolved.
- *
- * The text content only knows pdf.js's internal aliases (`g_d0_f2`), and its `styles` map
- * reports one generic family per alias with no weight or slant. The real name — which carries
- * both — only exists on the font object, and that object is resolved during rendering, so the
- * operator list is built first to force it. That costs one parse of the page's content stream,
- * which is the same work the first render does and is cached with it.
+ * The text content only knows PDF.js's internal aliases (`g_d0_f2`). The embedded names
+ * identify font traits and legacy encodings. The operator list resolves these names and
+ * is reused by the first render.
  */
-async function readFontTraits(
+async function readFonts(
   page: PdfPage,
   content: PdfTextContent,
-): Promise<Map<string, FontTraits>> {
+): Promise<Map<string, ExtractedFont>> {
   const names = new Set<string>();
   const samples = new Map<string, string>();
   for (const item of content.items) {
@@ -319,7 +335,7 @@ async function readFontTraits(
 
   if (names.size > 0) await page.getOperatorList().catch(() => null);
 
-  const traits = new Map<string, FontTraits>();
+  const fonts = new Map<string, ExtractedFont>();
   for (const name of names) {
     let fontName = name;
     try {
@@ -328,12 +344,12 @@ async function readFontTraits(
     } catch {
       // The font was not resolved; the alias is all there is, and it carries no traits.
     }
-    traits.set(
-      name,
-      traitsOfStyle(content.styles[name]?.fontFamily, fontName, samples.get(name) ?? ''),
-    );
+    fonts.set(name, {
+      traits: traitsOfStyle(content.styles[name]?.fontFamily, fontName, samples.get(name) ?? ''),
+      legacyMathExtension: /^(?:[a-z]{6}\+)?cmex(?:[7-9]|10)(?:-regular)?$/iu.test(fontName),
+    });
   }
-  return traits;
+  return fonts;
 }
 
 interface PdfRenderOptions {

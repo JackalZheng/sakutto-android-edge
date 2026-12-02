@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MAX_OCR_DIMENSION, MAX_OCR_PIXELS } from '@/engine/offscreen/protocol';
 import { renderPage, type PdfPage } from '@/pdf/extract';
+import { paintedScriptLines, scriptLineNodes, wrapScriptRuns } from '@/pdf/inline-script';
 import { rasterizeStage } from '@/pdf/raster-export';
 
 afterEach(() => {
@@ -10,6 +11,78 @@ afterEach(() => {
 });
 
 describe('rasterizeStage translation layers', () => {
+  it('paints the DOM script stack with smaller fallback fonts and shared horizontal positions', () => {
+    const stage = document.createElement('div');
+    const cover = document.createElement('div');
+    cover.className = 'sakutto-cover';
+    cover.style.cssText = 'left:5px;top:10px;width:90px;height:36px';
+    stage.append(cover);
+
+    const runs = wrapScriptRuns(
+      'Xi, j∗  next',
+      ['Xi, j∗', 'next'],
+      [
+        { start: 1, end: 5, position: 'sub' },
+        { start: 5, end: 6, position: 'super', stacked: true },
+      ],
+    );
+    if (!runs?.[0]) throw new Error('Missing inline scripts');
+    cover.append(...scriptLineNodes(runs[0]), '\nnext');
+    paintedScriptLines.set(cover, runs);
+    const stack = cover.querySelector('span');
+    expect(stack?.style.display).toBe('inline-grid');
+    expect(stack?.querySelector('sub')?.textContent).toBe('i, j');
+    expect(stack?.querySelector('sup')?.textContent).toBe('∗');
+
+    vi.stubGlobal('getComputedStyle', () => ({
+      fontSize: '10px',
+      fontFamily: 'invalid-family',
+      lineHeight: '12px',
+    }));
+    // Like a canvas, retain the current value when a font shorthand is rejected.
+    let font = '10px serif';
+    const measure = vi.fn((text: string) => ({
+      width: text.length * (font.includes('7.000px') ? 3.5 : 5),
+      fontBoundingBoxAscent: 8,
+      fontBoundingBoxDescent: 2,
+    }));
+    const draw = vi.fn<(text: string, x: number, y: number, font: string) => void>();
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      get font() {
+        return font;
+      },
+      set font(value: string) {
+        if (!value.includes('invalid-family')) font = value;
+      },
+      save: vi.fn(),
+      restore: vi.fn(),
+      translate: vi.fn(),
+      beginPath: vi.fn(),
+      rect: vi.fn(),
+      clip: vi.fn(),
+      drawImage: vi.fn(),
+      fillRect: vi.fn(),
+      measureText: measure,
+      fillText: (text: string, x: number, y: number) => draw(text, x, y, font),
+    } as unknown as CanvasRenderingContext2D);
+
+    rasterizeStage({
+      stage,
+      base: document.createElement('canvas'),
+      pageWidth: 100,
+      pageHeight: 100,
+      pixelRatio: 1,
+      viewerScale: 1,
+    });
+
+    expect(draw.mock.calls).toEqual([
+      ['X', 0, 9, 'normal 400 10.000px sans-serif'],
+      ['i, j', 5, 10.8, 'normal 400 7.000px sans-serif'],
+      ['∗', 5, 5.8, 'normal 400 7.000px sans-serif'],
+      ['next', 0, 21, 'normal 400 10.000px sans-serif'],
+    ]);
+  });
+
   it('paints both backgrounds before drawing text in overlapping covers', () => {
     const draw = vi.fn<(pass: 'background' | 'text', value: number | string) => void>();
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({

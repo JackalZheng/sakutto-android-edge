@@ -25,6 +25,7 @@ import { coverStyle, READER_STYLE, TextMeasurer } from './render';
 import { extractPage, renderPage, type ExtractedPage, type PdfDocument } from './extract';
 import { pngBytesFromDataUrl, type ExportPage } from './export';
 import { rasterizeStage } from './raster-export';
+import { paintedScriptLines, scriptLineNodes, wrapScriptRuns } from './inline-script';
 import type { TextLine } from './lines';
 import { PdfSession, traitsOf, type BlockState, type PdfEngine } from './session';
 
@@ -1459,17 +1460,24 @@ export class PdfReader {
     node.dataset.figureLabel = block.singleLine === true ? 'true' : 'false';
     const indentedLines = !verticalWriting(block) ? (fit.indentedLines ?? 0) : 0;
     const indentPx = !verticalWriting(block) ? (fit.indentWidth ?? 0) * scale : 0;
-    if (indentedLines > 0 && indentPx > 0 && block.floatInset) {
+    const scriptLines =
+      state.scripts?.length && !verticalWriting(block)
+        ? wrapScriptRuns(state.translation, visible, state.scripts)
+        : null;
+    if (scriptLines) paintedScriptLines.set(node, scriptLines);
+    else paintedScriptLines.delete(node);
+    if (scriptLines || (indentedLines > 0 && indentPx > 0 && block.floatInset)) {
       const nodes: Node[] = [];
       visible.forEach((lineText, index) => {
         if (index > 0) nodes.push(document.createTextNode('\n'));
-        if (index < indentedLines) {
+        if (index < indentedLines && indentPx > 0 && block.floatInset) {
           const spacer = document.createElement('span');
           spacer.style.display = 'inline-block';
           spacer.style.width = `${indentPx.toFixed(2)}px`;
           nodes.push(spacer);
         }
-        nodes.push(document.createTextNode(lineText));
+        const scripts = scriptLines?.[index];
+        nodes.push(...(scripts ? scriptLineNodes(scripts) : [document.createTextNode(lineText)]));
       });
       node.replaceChildren(...nodes);
     } else {

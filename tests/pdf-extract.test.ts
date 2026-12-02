@@ -171,6 +171,50 @@ function columnItems(): ReturnType<typeof item>[] {
   return BODY_LINES.map((text, index) => item(text, 50, 520 - index * 14, 180, 10));
 }
 
+it.each(['ABCDEF+CMEX10', 'CMEX7', 'CMEX8', 'ABCDEF+CMEX9-Regular'])(
+  'restores raw %s glyphs on the surrounding equation baseline',
+  async (fontName) => {
+    const cmex = (text: string, x: number, f: number, width: number) => ({
+      ...item(text, x, f, width, 10),
+      fontName: 'F2',
+    });
+    const page = fakePage(
+      [
+        item('The sum ', 45, 500, 41, 10),
+        cmex('L', 86, 507.5, 11),
+        cmex('\0', 97, 508, 4),
+        item('L', 101, 500, 7, 10),
+        cmex('\x01', 108, 508, 4),
+        item(' is defined below.', 112, 500, 80, 10),
+      ],
+      { width: 400, height: 600 },
+    );
+    page.commonObjs.get = (name) => ({ name: name === 'F2' ? fontName : 'CMR10' });
+    const result = await extractPage(page, 0);
+    expect(result.lines.map((line) => line.text)).toEqual(['The sum ⨁(L) is defined below.']);
+  },
+);
+
+it('restores the legacy CMEX summation without shifting it or changing a Latin P', async () => {
+  const page = fakePage(
+    [
+      { ...item('P', 45, 500, 11, 10), fontName: 'F2' },
+      item('x', 56, 500, 7, 10),
+      item('P', 70, 500, 7, 10),
+    ],
+    { width: 400, height: 600 },
+  );
+  page.commonObjs.get = (name) => ({ name: name === 'F2' ? 'ABCDEF+CMEX10' : 'CMR10' });
+
+  const result = await extractPage(page, 0);
+  expect(result.lines).toHaveLength(1);
+  expect(result.lines[0]?.pieces).toMatchObject([
+    { text: '∑', baseline: 100, box: { x: 45, y: 90 } },
+    { text: 'x', baseline: 100 },
+    { text: 'P', baseline: 100 },
+  ]);
+});
+
 describe('extractPage CJK body fonts', () => {
   it('does not mark WenQuanYi Micro Hei Japanese body as a listing', async () => {
     const items = [
@@ -248,6 +292,7 @@ describe('glyph run normalization', () => {
     expect(normalizeGlyphRun('e\ufb03cient\u00a0model')).toBe('efficient model');
     expect(normalizeGlyphRun('instruc\u00adtion')).toBe('instruction');
     expect(normalizeGlyphRun('caf\u00e9')).toBe('café');
+    expect(normalizeGlyphRun('q ∈ P\0 }')).toBe('q ∈ P }');
   });
 });
 

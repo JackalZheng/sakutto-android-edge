@@ -164,6 +164,40 @@ describe('PdfSession stream handling', () => {
     },
   );
 
+  it('restores title math scripts at their offsets in the full reference', async () => {
+    const lines = [
+      lineFrom([
+        piece('[2] A. Example, “A guide to Λ', 40, 100, 140),
+        piece('F', 180, 102, 4, { math: true, em: 7 }),
+        piece('(', 184, 100, 4),
+        piece('L', 188, 100, 6, { math: true }),
+        piece('),” Journal of Examples, 2026.', 194, 100, 140),
+      ]),
+    ];
+    const layout = layoutOf(lines[0]!.text);
+    layout.blocks[0]!.lines = lines;
+    const requests: string[] = [];
+    const session = sessionOf(
+      engineOf(async function* (segments) {
+        for (const segment of segments) {
+          requests.push(segment.text);
+          yield { id: segment.id, final: '「<i0> の手引き」' };
+        }
+      }),
+    );
+    session.addPage(0, layout);
+    await waitFor(() => session.pageBlocks(0).some(isPdfBlockSettled));
+
+    expect(requests).toEqual(['A guide to <i0>']);
+    const translation = '[2] A. Example, “ΛF(L) の手引き,” Journal of Examples, 2026.';
+    const scriptStart = translation.indexOf('ΛF') + 1;
+    expect(session.pageBlocks(0)[0]).toMatchObject({
+      state: 'done',
+      translation,
+      scripts: [{ start: scriptStart, end: scriptStart + 1, position: 'sub' }],
+    });
+  });
+
   it('treats an error chunk as a failed block, not as a translation', async () => {
     const engine = engineOf(async function* (segments) {
       const id = segments[0]?.id ?? 'b1';

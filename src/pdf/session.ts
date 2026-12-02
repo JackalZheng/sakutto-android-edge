@@ -10,7 +10,7 @@ import type { Formality } from '@/shared/settings';
 import { pageRates, type ThroughputSample } from '@/dom/throughput';
 import { translationConcurrencyFor } from '@/dom/priority';
 import type { FitResult } from './fit';
-import type { AnyBlockRole, LayoutBlock, PageLayout } from './layout';
+import { verticalWriting, type AnyBlockRole, type LayoutBlock, type PageLayout } from './layout';
 import {
   drawnBox,
   exceedsPage,
@@ -28,7 +28,8 @@ import {
   translationRepeatsSource,
   unwrapReferenceTitle,
 } from './language';
-import { protectInlineMath, restoreInlineMath, shouldSkipInlineMath } from './protect';
+import { protectInlineMath, restoreInlineMathWithScripts, shouldSkipInlineMath } from './protect';
+import { inlineScriptAtoms, RTL_SCRIPT_TARGETS, type InlineScriptRange } from './inline-script';
 import { isNoiseBlockText } from './prose-detect';
 
 /** What the reader shows about how fast the document is being translated. */
@@ -42,6 +43,7 @@ export interface BlockState {
   block: LayoutBlock;
   state: 'idle' | 'queued' | 'running' | 'done' | 'failed';
   translation: string;
+  scripts?: InlineScriptRange[];
   engine: EngineKind | null;
   /** The layout the renderer draws, once a translation exists. */
   fit: FitResult | null;
@@ -667,6 +669,7 @@ export class PdfSession {
 
   private failBlock(state: BlockState): void {
     state.translation = '';
+    delete state.scripts;
     state.fit = null;
     state.paint = false;
     state.overflow = false;
@@ -677,6 +680,7 @@ export class PdfSession {
   /** Leave the source typesetting: same-language text, or a sentence that is mostly formula. */
   private keepOriginal(state: BlockState): void {
     state.translation = '';
+    delete state.scripts;
     state.fit = null;
     state.paint = false;
     state.overflow = false;
@@ -770,12 +774,13 @@ export class PdfSession {
           reference && translatedText.length > 0
             ? reference.before + translatedText + reference.after
             : translatedText;
-        const restored = restoreInlineMath(withMetadata, protectedText.slots);
+        const restored = restoreInlineMathWithScripts(withMetadata, protectedText.slots);
         if (restored === null) {
           // A partial delta may simply be missing the tag that arrives in a later chunk. Never
           // paint a translation with a hole in it, but only a failed final is a real failure.
           if (isFinal) restoreFailed = true;
           state.translation = '';
+          delete state.scripts;
           state.fit = null;
           state.paint = false;
           state.overflow = false;
@@ -784,7 +789,16 @@ export class PdfSession {
         // The model kept every placeholder in the finished text: any earlier partial miss
         // was a streaming artefact, not a reason to retranslate this block.
         if (isFinal) restoreFailed = false;
-        state.translation = restored;
+        state.translation = restored.text;
+        if (
+          restored.scripts.length &&
+          !verticalWriting(state.block) &&
+          !RTL_SCRIPT_TARGETS.has(this.target)
+        ) {
+          state.scripts = restored.scripts;
+        } else {
+          delete state.scripts;
+        }
         this.layout(state, job.page);
         this.noteOutput(chunk.final ?? chunk.textDelta ?? '', 1);
         this.scheduleNotify();
@@ -857,15 +871,22 @@ export class PdfSession {
     const pageWidth = this.pageWidths.get(page) ?? 0;
     const measureAt = (text: string, size: number) => this.measure(text, size, traitsOf(block));
     const pageHeight = this.pageHeights.get(page) ?? 0;
-    const fit = fitTranslation(
+    const atoms = state.scripts ? inlineScriptAtoms(state.translation, state.scripts) : null;
+    let fit = fitTranslation(
       block,
-      state.translation,
+      atoms?.text ?? state.translation,
       targetScript(this.target),
-      measureAt,
+      atoms ? (text, size) => measureAt(atoms.expand(text), size) : measureAt,
       obstacles,
       pageWidth,
       pageHeight,
     );
+    if (atoms) {
+      const lines = fit.lines.map(atoms.expand);
+      fit = fit.fits
+        ? { ...fit, lines }
+        : { ...fit, lines, visibleLines: fit.visibleLines.map(atoms.expand) };
+    }
     state.fit = fit;
     const tooWide = lineOverflows(fit, fit.width, (text) => measureAt(text, fit.fontSize));
     const drawn = fit.fits && !tooWide ? drawnBox(block, fit, fit.width, pageWidth) : null;
