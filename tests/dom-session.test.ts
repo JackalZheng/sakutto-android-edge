@@ -7647,3 +7647,71 @@ describe('community board comments', () => {
     }
   });
 });
+
+describe('an empty answer for one piece of a block', () => {
+  /** Answers `EN:` + the text, or nothing for the pieces `empty` picks. */
+  function emptyFor(empty: (text: string) => boolean): PageEngine {
+    return engineOf(async function* (segments) {
+      for (const segment of segments) {
+        const answer = empty(segment.text) ? '' : `EN:${segment.text}`;
+        yield { id: segment.id, final: answer, engine: 'plamo' as const };
+      }
+    });
+  }
+
+  it.each([
+    [
+      'a board comment pre',
+      '<div class="message"><div class="text"><pre id="body">%s</pre></div></div>',
+    ],
+    [
+      'an X post body',
+      '<article><div><div id="body" lang="ko" dir="auto" class="css-146c3p1 whitespace-pre-wrap"><span>%s</span></div></div></article>',
+    ],
+  ])('keeps the source of a line of %s whose answer is empty', async (_name, html) => {
+    document.documentElement.lang = 'ko';
+    const lines = ['첫 번째 줄입니다.', '두 번째 줄입니다.', '세 번째 줄입니다.'];
+    document.body.innerHTML = html.replace('%s', lines.join('\n'));
+    const session = start(
+      document,
+      emptyFor((text) => text === lines[1]),
+      { targetLanguage: 'en', auto: 'always' },
+    );
+
+    await session.translate();
+    await session.whenIdle();
+
+    expect(document.querySelector('#body')?.textContent).toBe(
+      `EN:${lines[0]}\n${lines[1]}\nEN:${lines[2]}`,
+    );
+  });
+
+  it('keeps the source sentences of a piece of a long paragraph whose answer is empty', async () => {
+    document.documentElement.lang = 'en';
+    const sentences = Array.from(
+      { length: 14 },
+      (_, index) =>
+        `Sentence ${String(index)} talks about rivers, stations and the long summer trains that cross the valley.`,
+    );
+    document.body.innerHTML = `<p id="long">${sentences.join(' ')}</p>`;
+    const pieces: string[] = [];
+    const session = start(
+      document,
+      engineOf(async function* (segments) {
+        for (const segment of segments) {
+          pieces.push(segment.text);
+          const answer = segment.text.includes('Sentence 0 ') ? '' : `EN:${segment.text}`;
+          yield { id: segment.id, final: answer, engine: 'plamo' as const };
+        }
+      }),
+    );
+
+    await session.translate();
+    await session.whenIdle();
+
+    expect(pieces.length).toBeGreaterThan(1);
+    const text = document.querySelector('#long')?.textContent ?? '';
+    expect(text.startsWith(sentences[0] ?? '')).toBe(true);
+    expect(text).toContain(`EN:${pieces[1] ?? ''}`);
+  });
+});

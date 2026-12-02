@@ -2051,17 +2051,18 @@ export class PageSession {
 
   private complete(item: Live): void {
     if (item.role === 'page' && !this.active) return;
+    const parts = partsWithSourceForEmpty(item);
     let translated: string;
-    if (item.linePieces && item.partText.length > 0) {
+    if (item.linePieces && parts.length > 0) {
       // One request per source line: put the original breaks back rather than gluing
       // the answers into one paragraph. Blank lines live in `lineBreak`, not in a part.
-      translated = joinLinePieces(item, item.partText);
+      translated = joinLinePieces(item, parts);
     } else {
       const joined = joinTranslatedSentences(
-        item.partText.map((part) => part.trim()).filter((part) => part.length > 0),
+        parts.map((part) => part.trim()).filter((part) => part.length > 0),
         this.prefs.targetLanguage,
       );
-      translated = joined.length > 0 ? joined : item.partText.join('');
+      translated = joined.length > 0 ? joined : parts.join('');
     }
     if (item.role === 'selection' && item.plainBreakMap) {
       translated = applyPlainTextLineBreaks(
@@ -3866,6 +3867,31 @@ function expandSource(item: Live): { id: string; text: string }[] {
   }
   if (pieces.length <= 1) return [{ id: item.id, text: source }];
   return pieces.map((text, index) => ({ id: `${item.id}#${String(index)}`, text }));
+}
+
+/**
+ * The answers of a finished page block, with its source in place of a piece that came back
+ * empty. An empty answer is not a translation: a block whose whole answer is empty is not
+ * painted and keeps its source, and a piece of a longer block keeps its own source the same
+ * way, as `settleFailed` does for a piece that never finished. Joined without it, the piece
+ * vanished under the translation painted over the whole block: a line of a line-by-line body
+ * went blank, and the sentences of one piece of a long paragraph went missing. When every
+ * piece is empty the parts are left as they are, so the block keeps its source unpainted.
+ */
+function partsWithSourceForEmpty(item: Live): readonly string[] {
+  const parts = item.partText;
+  if (item.role !== 'page' || parts.length < 2) return parts;
+  const empty = parts.map((part) => part.trim().length === 0);
+  if (!empty.includes(true) || empty.every(Boolean)) return parts;
+  const pieces = expandSource(item);
+  if (pieces.length !== parts.length) return parts;
+  const wire = wireOf(item);
+  return parts.map((part, index) => {
+    if (empty[index] !== true) return part;
+    // The source of the piece, with the tags its request left out.
+    const piece = pieces[index]?.text ?? '';
+    return wire?.expand(piece, wirePiece(item, index, true)) ?? piece;
+  });
 }
 
 /** Rebuilds one translated line per request, with the source's own break bytes. */
