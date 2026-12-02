@@ -27,7 +27,7 @@ import {
   isInvisibleRunawayOutput,
   sanitizeTranslationInput,
 } from '../text/sanitize';
-import { budgetTokens, completionTokenBudget, estimateTokens } from '../text/tokens';
+import { completionTokenBudget, estimateTokens, expectedCompletionTokens } from '../text/tokens';
 import type {
   IdentifiedEngine,
   TranslateOptions,
@@ -64,6 +64,11 @@ interface PieceOutput {
 }
 
 type DeltaSink = (delta: string, restart?: boolean) => void;
+
+/** Prompt template, language tags and a short glossary, beside the text of a piece. */
+const PIECE_PROMPT_OVERHEAD_TOKENS = 64;
+/** Smallest piece allowed when sizing to the context window (e.g. CJK into Burmese on 1024 tokens). */
+const MIN_PIECE_CHARS = 24;
 
 /** Where a job writes its chunks. */
 type ChunkSink = Pick<ChunkStream<TranslationChunk>, 'push'>;
@@ -277,7 +282,10 @@ export class InBrowserEngine implements IdentifiedEngine {
     if (this.runtime.parallel <= 1 || item.kind !== 'single') return [whole];
     const { segment } = item;
     if (segment.text.trim().length === 0) return [whole];
-    const pieces = chunkForTranslation(pageOriginal(segment), this.config.pieceChars);
+    const pieces = chunkForTranslation(
+      pageOriginal(segment),
+      this.pieceChars(pageOriginal(segment), options.tgt),
+    );
     if (pieces.length <= 1) return [whole];
 
     const failed = pieces.map(() => false);
@@ -339,7 +347,10 @@ export class InBrowserEngine implements IdentifiedEngine {
       return;
     }
 
-    const pieces = chunkForTranslation(pageOriginal(segment), this.config.pieceChars);
+    const pieces = chunkForTranslation(
+      pageOriginal(segment),
+      this.pieceChars(pageOriginal(segment), options.tgt),
+    );
     if (pieces.length <= 1) {
       const fallback = pageOriginal(segment);
       const output = await this.completeRecover(fallback, options, signal, (delta, restart) =>
@@ -570,12 +581,22 @@ export class InBrowserEngine implements IdentifiedEngine {
       return await this.complete(text, options, signal, onDelta);
     } catch (error) {
       if (signal.aborted || isAbortError(error) || !isOversized(error)) throw error;
+      const trimmedLength = text.trim().length;
+      const targetChunkChars = Math.min(
+        160,
+        this.config.maxChunkChars,
+        this.pieceChars(text, options.tgt),
+      );
+      const maxChunkChars =
+        targetChunkChars < trimmedLength
+          ? targetChunkChars
+          : Math.max(MIN_PIECE_CHARS, Math.floor(trimmedLength / 2));
       const smaller = splitForTranslation(text, {
-        sentenceThreshold: Math.min(80, this.config.sentenceThreshold),
-        maxChunkChars: Math.min(160, this.config.maxChunkChars),
+        sentenceThreshold: Math.min(80, this.config.sentenceThreshold, maxChunkChars - 1),
+        maxChunkChars,
       }).filter((piece) => piece.trim().length > 0);
       const unchanged = smaller.length <= 1 && (smaller[0] ?? '') === text.trim();
-      if (unchanged) return { text };
+      if (unchanged) return { text, error: true };
 
       const parts: string[] = [];
       let failed = false;
@@ -657,9 +678,11 @@ export class InBrowserEngine implements IdentifiedEngine {
       ...(options.context ? { context: options.context } : {}),
     };
     const prompt = buildTranslationPrompt(promptInput);
-    const available = this.contextTokens - (await this.tokenCount(prompt, 'prompt')) - 8;
+    const available = this.contextTokens - (await this.tokenCount(prompt)) - 8;
 
-    if (available < 16) {
+    // The second test is for a language whose translation takes many times the tokens of
+    // its source: generating until the context is full only to throw the text away.
+    if (available < 16 || expectedCompletionTokens(source, tgt) > available) {
       throw new EngineError('invalid-input', 'The segment does not fit in the context window.');
     }
 
@@ -669,7 +692,7 @@ export class InBrowserEngine implements IdentifiedEngine {
     let output = '';
     let streamed = false;
     const maxTokens = Math.min(
-      completionTokenBudget(source, await this.tokenCount(source, 'source')),
+      completionTokenBudget(source, await this.countedTokens(source), tgt),
       available,
     );
     const skipGpu =
@@ -757,17 +780,37 @@ export class InBrowserEngine implements IdentifiedEngine {
     return this.recoverBroken(text, prompt, maxTokens, signal, onDelta, streamed);
   }
 
-  private async tokenCount(text: string, purpose: 'prompt' | 'source'): Promise<number> {
+  /**
+   * The longest piece of this text whose prompt and translation fit one sequence. English and
+   * Japanese fit at the configured length. A script the tokenizer spells out, or a target
+   * language that takes many tokens, gets shorter pieces: sixteen Telugu paragraphs of 600
+   * characters asked for more than the whole context between them and their requests failed.
+   */
+  private pieceChars(text: string, tgt: string): number {
+    const limit = this.config.pieceChars;
+    if (text.length <= MIN_PIECE_CHARS) return limit;
+    const target = plamoPromptTargetLanguage(tgt);
+    const perCharacter =
+      (estimateTokens(text) + expectedCompletionTokens(text, target)) / text.length;
+    const fits = Math.floor((this.contextTokens - PIECE_PROMPT_OVERHEAD_TOKENS) / perCharacter);
+    return Math.max(MIN_PIECE_CHARS, Math.min(limit, fits));
+  }
+
+  /** The tokenizer's count, when the runtime has a tokenizer. */
+  private async countedTokens(text: string): Promise<number | undefined> {
     const tokenize = this.runtime.tokenize;
-    if (tokenize) {
-      try {
-        const counted = await tokenize(text);
-        if (Number.isFinite(counted) && counted >= 1) return Math.ceil(counted);
-      } catch {
-        // Heuristic below.
-      }
+    if (!tokenize) return undefined;
+    try {
+      const counted = await tokenize(text);
+      if (Number.isFinite(counted) && counted >= 1) return Math.ceil(counted);
+    } catch {
+      // The character count stands in.
     }
-    return purpose === 'source' ? budgetTokens(text) : estimateTokens(text);
+    return undefined;
+  }
+
+  private async tokenCount(text: string): Promise<number> {
+    return (await this.countedTokens(text)) ?? estimateTokens(text);
   }
 
   private isBroken(source: string, output: string, hitMaxTokens: boolean): boolean {
@@ -838,7 +881,7 @@ export class InBrowserEngine implements IdentifiedEngine {
       ...(glossary.length > 0 ? { glossary } : {}),
       ...(options.context ? { context: options.context } : {}),
     });
-    const available = this.contextTokens - (await this.tokenCount(prompt, 'prompt')) - 8;
+    const available = this.contextTokens - (await this.tokenCount(prompt)) - 8;
     if (available < 16) return { text: original, error: true };
 
     let recovered = '';
@@ -846,7 +889,7 @@ export class InBrowserEngine implements IdentifiedEngine {
       const result = await this.runtime.complete({
         prompt,
         maxTokens: Math.min(
-          completionTokenBudget(aggressive, await this.tokenCount(aggressive, 'source')),
+          completionTokenBudget(aggressive, await this.countedTokens(aggressive), tgt),
           available,
         ),
         signal,
