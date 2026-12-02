@@ -102,6 +102,9 @@ describe('PdfSession stream handling', () => {
     ['AIシステムの設計手法,', 'AIシステムの設計手法'],
     ['「AIシステムの設計手法」、', 'AIシステムの設計手法'],
     ['AIシステムの設計手法。', 'AIシステムの設計手法'],
+    ['分析対象としての「AI」。', '分析対象としての「AI」。'],
+    ['分析対象としての「AI」...', '分析対象としての「AI」...'],
+    ['「AI」と「機械学習」。', '「AI」と「機械学習」。'],
   ])(
     'reassembles a translated reference title without redundant enclosing quotes: %s',
     async (modelOutput, expectedTitle) => {

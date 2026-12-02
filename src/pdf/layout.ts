@@ -17,6 +17,7 @@ import { CJK_MAJORITY, cjkRatio } from './fonts';
 // label ("図1", "温度計"), and promoting it to prose would translate the figure. The CJK sentence
 // test lives in `hasTranslatableProse`, which the echo guards in language.ts and session.ts use.
 import { hasSourceProse, hasTranslatableProse } from './prose-detect';
+import { hasReferenceAuthors } from './reference-authors';
 import { SEGMENT_GAP, isRotated, lineFrom, type TextLine, type TextPiece } from './lines';
 
 /** What kind of thing a block is, which decides its priority and how tightly it is fitted. */
@@ -789,7 +790,10 @@ function chooseStaggeredGutter(lines: readonly TextLine[], unit: number): { at: 
 }
 
 // A bibliography may wrap immediately after a short author name, e.g. "[27] G. Traving,".
-const REFERENCE_AUTHOR_LINE = /^\s*\[\d+\]\s+(?:\p{L}\.\s*)+\p{L}[\p{L}\p{M}'’–-]+[,、]\s*$/u;
+function isReferenceAuthorLine(text: string): boolean {
+  const authors = /^\s*\[\d+\]\s+(.+)[,、]\s*$/u.exec(text)?.[1];
+  return authors !== undefined && hasReferenceAuthors(authors);
+}
 
 /** Repeated reference starts on both sides can mark a gutter despite staggered baselines. */
 function chooseReferenceGutter(lines: readonly TextLine[], unit: number): { at: number } | null {
@@ -799,7 +803,7 @@ function chooseReferenceGutter(lines: readonly TextLine[], unit: number): { at: 
     (line) =>
       isReferenceLine(line.text) &&
       line.mathRatio < EQUATION_LINE_SHARE &&
-      (hasTranslatableProse(line.text) || REFERENCE_AUTHOR_LINE.test(line.text)),
+      (hasTranslatableProse(line.text) || isReferenceAuthorLine(line.text)),
   );
   const minReferencesPerColumn = 2;
   if (references.length < minReferencesPerColumn * 2) return null;

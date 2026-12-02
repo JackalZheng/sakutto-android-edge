@@ -92,6 +92,17 @@ describe('translationEchoesSource', () => {
     expect(translationEchoesSource(source, `${prefix}${suffix}`, 'ja')).toBe(true);
   });
 
+  it('compares reference titles when the author conjunction in the output changes', () => {
+    const source =
+      '[2] A. Example and B. Writer, “Software engineering,” Journal of Examples, 2026.';
+    const changedAuthors = source.replace(' and ', ' および ');
+    expect(translationRepeatsSource(source, changedAuthors)).toBe(true);
+    expect(translationEchoesSource(source, changedAuthors, 'ja')).toBe(true);
+    const translated = changedAuthors.replace('Software engineering', 'ソフトウェア工学');
+    expect(translationRepeatsSource(source, translated)).toBe(false);
+    expect(translationEchoesSource(source, translated, 'ja')).toBe(false);
+  });
+
   it('does not call a short label, row, header or notation an echo', () => {
     for (const source of ['Data quality', '48', '1.9 s', 'INTRODUCTION', 'α = β']) {
       expect(translationEchoesSource(source, source, 'ja'), source).toBe(false);

@@ -1,6 +1,7 @@
 import { canonicalLanguage } from '@/shared/languages';
 import { contradictsScript, inferLanguage } from '@/dom/detect';
 import type { LayoutBlock } from './layout';
+import { hasReferenceAuthors } from './reference-authors';
 
 const ENGLISH_WORD =
   /\b(?:the|and|of|to|in|for|with|that|this|from|are|was|were|have|has|not|but|as|on|by|an|or|be|at|it|is)\b/giu;
@@ -90,25 +91,8 @@ const TITLE_QUOTE_PAIRS = new Map([
   ['“', '”'],
   ['「', '」'],
 ]);
-const SURNAME = String.raw`\p{Sk}*\p{Lu}[\p{L}\p{M}\p{Pd}\p{Sk}'’]*`;
-const AUTHOR_NAME = new RegExp(
-  String.raw`^(?:\p{Sk}*\p{L}\.(?:\p{Pd}\p{Lu}\.)*\s*){1,5}(?:\p{Ll}+\s+){0,3}${SURNAME}(?:\s+(?:\p{Ll}+\s+){0,3}${SURNAME}){0,4}$`,
-  'u',
-);
 const BIBLIOGRAPHIC_DETAIL = /\b(?:vol|no|pp?)\.|\b(?:doi|arxiv):/iu;
 const REFERENCE_YEAR = /(?:^|[,、;]\s*)(?:in\s+)?(?:[A-Z][a-z]{2,8}\.\s+)?(?:18|19|20|21)\d{2}\b/u;
-
-function hasReferenceAuthors(text: string): boolean {
-  const authors = text
-    .trim()
-    .replace(/(?<=\p{L})-\s+(?=\p{Ll})/gu, '-')
-    .replace(/\s+(?=\p{Sk}+\p{Ll})/gu, '')
-    .replace(/(?:,\s*|\s+)et al\.$/u, '');
-  if (/^\p{Pd}{2,}$/u.test(authors)) return true; // Repeated authors in a numbered bibliography.
-  return authors
-    .split(/\s*,\s*(?:and\s+)?|\s+and\s+/u)
-    .every((author) => AUTHOR_NAME.test(author.trim()));
-}
 
 function isReferenceTitleEnd(text: string, end: number): boolean {
   const suffix = text.slice(end + 1);
@@ -174,8 +158,10 @@ export function splitQuotedReferenceTitle(
 function removeEnclosingTitleQuotes(translation: string): string {
   const opening = translation[0];
   const closing = opening === undefined ? undefined : TITLE_QUOTE_PAIRS.get(opening);
-  if (!closing || translation.length < 2 || !translation.endsWith(closing)) return translation;
-  const inside = translation.slice(1, -1);
+  if (!closing) return translation;
+  const quoted = translation.replace(/[,、，.。]+$/u, '');
+  if (quoted.length < 2 || !quoted.endsWith(closing)) return translation;
+  const inside = quoted.slice(1, -1);
   // Straight quotes have no direction. Inner straight quotes make the outer pair ambiguous.
   if (opening === closing) return inside.includes(opening) ? translation : inside.trim();
 
@@ -190,11 +176,10 @@ function removeEnclosingTitleQuotes(translation: string): string {
 
 /** The source supplies the delimiter after its title; preserve meaningful title punctuation. */
 export function unwrapReferenceTitle(translation: string, sourceTitle: string): string {
-  let title = translation.trim().replace(/(["”」])[,、，.。]+$/u, '$1');
-  title = removeEnclosingTitleQuotes(title)
+  const title = removeEnclosingTitleQuotes(translation.trim())
     .replace(/[,、，]+$/u, '')
     .trimEnd();
-  if (/[.。…]$/u.test(sourceTitle) || /\p{L}\.\p{L}\.$/u.test(title)) return title;
+  if (/[.。…]$/u.test(sourceTitle) || /(?:\p{L}\.\p{L}\.|["”」][.。])$/u.test(title)) return title;
   return title.replace(/(?<!\.)[.。]$/u, '').trimEnd();
 }
 
@@ -208,8 +193,8 @@ function echoTextPair(source: string, output: string): [string, string] {
   if (end >= from.before.length && output.startsWith(from.before) && output.endsWith(from.after)) {
     return [from.title, output.slice(from.before.length, end).trim()];
   }
-  const to = splitQuotedReferenceTitle(output);
-  if (!to || from.number !== to.number) return [source, output];
+  const to = splitQuotedReferenceTitle(output, from.number);
+  if (!to) return [source, output];
   return [from.title, to.title];
 }
 

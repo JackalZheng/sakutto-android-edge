@@ -689,7 +689,10 @@ describe('layoutPage', () => {
     expect(references[1]?.text).toContain('[4]');
   });
 
-  it('keeps reference columns when the shorter column starts entries with only authors', () => {
+  it.each([
+    ['G. Author,', 'A. B. Researcher,'],
+    ['J.-P. Dupont,', 'A. de Roux,'],
+  ])('keeps reference columns with short author lines such as %s and %s', (first, second) => {
     const reference = (
       number: number,
       x: number,
@@ -708,8 +711,8 @@ describe('layoutPage', () => {
       ...Array.from({ length: 7 }, (_, index) =>
         reference(index + 1, 53, 100 + index * 37, 'left'),
       ).flat(),
-      ...reference(24, 312, 101, 'right', 'G. Author,'),
-      ...reference(25, 312, 138, 'right', 'A. B. Researcher,'),
+      ...reference(24, 312, 101, 'right', first),
+      ...reference(25, 312, 138, 'right', second),
     ]);
     const layout = layoutPage(lines, undefined, { width: 612, height: 792, index: 4 });
     const references = layout.blocks.filter((block) => /^\[\d+\]/u.test(block.text));
