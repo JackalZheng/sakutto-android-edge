@@ -386,7 +386,7 @@ export function layoutPage(
   if (blocks.length === 0) {
     return empty();
   }
-  absorbDisplayEquationFragments(blocks);
+  absorbDisplayEquationFragments(blocks, clean);
 
   // A figure's labels — axis ticks, a legend, the words inside a diagram — are set much smaller
   // than the body. They are not prose and they must not be replaced: a translated label sits on
@@ -3492,6 +3492,64 @@ const EQUATION_MAX_PROSE_CHARS = 16;
 const EQUATION_OPERATOR = /[=∈≈≤≥≠+−×÷⊙∑∏∫√±∞∂∇]/u;
 
 const EQUATION_CASE_WORD = /^(?:otherwise|if|for|when|where|else)\.?$/iu;
+const DISPLAY_LIMIT_OPERATORS = /^(?:[∑∏∫]\s*)+$/u;
+const DISPLAY_EQUATION_NUMBER = /^\((?:[a-z]\.)?\d+(?:\.\d+)*[a-z]?\)$/iu;
+const OPERAND_INDEX = /^[\p{L}\p{N},′'−+-]{1,4}$/u;
+
+/**
+ * A display operator can sit on its own raised baseline. PDF extraction then sees the
+ * indexed variables to its right as an independent line, even when the fonts carry no
+ * math metadata. Confirm the equation number on the variables' baseline before keeping
+ * that fragment in its original typesetting.
+ */
+function isNumberedDisplayOperand(
+  block: LayoutBlock,
+  operators: readonly TextLine[],
+  numbers: readonly TextLine[],
+): boolean {
+  if (block.writing !== 0 || operators.length === 0 || numbers.length === 0) return false;
+  return block.lines.some((line) => {
+    const em = line.height;
+    const isVariable = (piece: TextPiece) =>
+      (piece.math || piece.italic) &&
+      /^\p{L}$/u.test(piece.text.trim()) &&
+      Math.abs(piece.baseline - line.baseline) <= em * 0.1;
+    const isIndex = (piece: TextPiece) => {
+      const shift = Math.abs(piece.baseline - line.baseline);
+      return (
+        piece.size <= em * 0.85 &&
+        shift >= em * 0.12 &&
+        shift <= em * 0.65 &&
+        OPERAND_INDEX.test(piece.text.trim())
+      );
+    };
+    if (!line.pieces.some(isVariable) || !line.pieces.some(isIndex)) return false;
+    if (
+      !block.lines.every((part) =>
+        part.pieces.every((piece) => isVariable(piece) || isIndex(piece)),
+      )
+    )
+      return false;
+    return (
+      operators.some((operator) => {
+        const rise = line.baseline - operator.baseline;
+        const gap = line.box.x - boxRight(operator.box);
+        return (
+          operator.box.x < line.box.x &&
+          rise >= em * 0.4 &&
+          rise <= em * 1.2 &&
+          gap >= -em * 0.25 &&
+          gap <= em
+        );
+      }) &&
+      numbers.some(
+        (number) =>
+          number.box.x >= boxRight(line.box) + em * 2 &&
+          Math.abs(number.baseline - line.baseline) <= em * 0.15,
+      )
+    );
+  });
+}
 
 /**
  * Promotes tiny math fragments sitting beside a confirmed display equation to `equation`.
@@ -3501,15 +3559,24 @@ const EQUATION_CASE_WORD = /^(?:otherwise|if|for|when|where|else)\.?$/iu;
  * `EQUATION_LINE_SHARE`. Leaving them as `prose` paints translated text over the equation or
  * drops an overflow marker onto it.
  */
-function absorbDisplayEquationFragments(blocks: LayoutBlock[]): void {
+function absorbDisplayEquationFragments(blocks: LayoutBlock[], lines: readonly TextLine[]): void {
   const equations = blocks.filter((block) => block.role === 'equation');
-  if (equations.length === 0) return;
+  const operators = lines.filter((line) => DISPLAY_LIMIT_OPERATORS.test(line.text.trim()));
+  const numbers =
+    operators.length > 0
+      ? lines.filter((line) => DISPLAY_EQUATION_NUMBER.test(line.text.trim()))
+      : [];
+  if (equations.length === 0 && numbers.length === 0) return;
   for (const block of blocks) {
     if (block.role === 'equation' || SKIP_ROLES.has(block.role)) continue;
     const text = block.text.trim();
     if (text.length === 0 || text.length > 16) continue;
     const words = text.match(/\p{L}{3,}/gu) ?? [];
     if (words.length >= 2) continue;
+    if (isNumberedDisplayOperand(block, operators, numbers)) {
+      block.role = 'equation';
+      continue;
+    }
     const hasMath = block.lines.some((line) => line.mathRatio > 0);
     const hasOp = EQUATION_OPERATOR.test(text);
     const isCaseWord = EQUATION_CASE_WORD.test(text);
