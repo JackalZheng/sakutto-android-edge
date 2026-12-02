@@ -599,10 +599,11 @@ const BAR_STYLE = `
   box-sizing: border-box;
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   justify-content: space-between;
-  gap: 12px;
-  height: 40px;
-  padding: 0 12px;
+  gap: 4px 12px;
+  min-height: 40px;
+  padding: 4px 12px;
   border-bottom: 1px solid #d5dde6;
   background: #ffffff;
   color: #18202d;
@@ -846,7 +847,6 @@ export class PageOverlay {
     this.bar.style.top = '0';
     this.bar.style.left = '0';
     this.bar.style.right = '0';
-    this.bar.style.height = '40px';
     const shadow = attachUiShadow(this.bar);
     const style = doc.createElement('style');
     style.textContent = BAR_STYLE;
@@ -873,6 +873,13 @@ export class PageOverlay {
     row.append(this.barText, actions);
     shadow.append(style, row);
     doc.documentElement.append(this.bar);
+    // A long message or a narrow window wraps the bar onto more lines; the page padding
+    // follows its real height so nothing on the page hides under it.
+    const view = doc.defaultView;
+    if (view && typeof view.ResizeObserver === 'function') {
+      this.barObserver = new view.ResizeObserver(() => this.fitPageToBar());
+      this.barObserver.observe(this.bar);
+    }
     this.setPopupTextScale(TRANSLATION_POPUP_SIZE_DEFAULT);
     this.setPopupWidth(0);
   }
@@ -882,6 +889,9 @@ export class PageOverlay {
   private pagePadding: string | null = null;
 
   private pageShift = 0;
+  /** The page's own top padding before the bar reserved room, in px. */
+  private pageBase = 0;
+  private barObserver: ResizeObserver | null = null;
 
   private reservePage(active: boolean): void {
     const root = this.doc.documentElement;
@@ -889,10 +899,8 @@ export class PageOverlay {
     if (active) {
       if (this.pagePadding !== null) return;
       this.pagePadding = root.style.paddingTop;
-      const before = readPadding(root);
-      root.style.paddingTop = paddingWithBar(before);
-      this.pageShift = Math.max(0, readPadding(root) - before);
-      if (view && view.scrollY > 0 && this.pageShift > 0) view.scrollBy?.(0, this.pageShift);
+      this.pageBase = readPadding(root);
+      this.fitPageToBar();
       return;
     }
     if (this.pagePadding === null) return;
@@ -901,6 +909,19 @@ export class PageOverlay {
     this.pagePadding = null;
     this.pageShift = 0;
     if (view && shift > 0 && view.scrollY > 0) view.scrollBy?.(0, -shift);
+  }
+
+  /** Pads the page by the bar's current height while the bar is shown. */
+  private fitPageToBar(): void {
+    if (this.pagePadding === null) return;
+    const root = this.doc.documentElement;
+    const view = this.doc.defaultView;
+    const height = Math.max(BAR_HEIGHT_PX, Math.ceil(this.bar.getBoundingClientRect().height));
+    root.style.paddingTop = paddingWithBar(this.pageBase, height);
+    const shift = Math.max(0, readPadding(root) - this.pageBase);
+    const delta = shift - this.pageShift;
+    this.pageShift = shift;
+    if (view && view.scrollY > 0 && delta !== 0) view.scrollBy?.(0, delta);
   }
 
   setBarActions(actions: { onOriginal: () => void; onAlways: () => void }): void {
@@ -1201,6 +1222,8 @@ export class PageOverlay {
     this.iconHost.remove();
     this.status.remove();
     this.folderEnableHost.remove();
+    this.barObserver?.disconnect();
+    this.barObserver = null;
     this.reservePage(false);
     this.bar.remove();
   }
@@ -1554,7 +1577,7 @@ function readPadding(root: HTMLElement): number {
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
-function paddingWithBar(currentPx: number): string {
-  if (currentPx <= 0) return `${String(BAR_HEIGHT_PX)}px`;
-  return `calc(${String(currentPx)}px + ${String(BAR_HEIGHT_PX)}px)`;
+function paddingWithBar(currentPx: number, barPx: number): string {
+  if (currentPx <= 0) return `${String(barPx)}px`;
+  return `calc(${String(currentPx)}px + ${String(barPx)}px)`;
 }

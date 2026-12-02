@@ -4942,6 +4942,56 @@ describe('page translation corrections', () => {
     vi.mocked(document.defaultView!.getComputedStyle).mockRestore();
   });
 
+  it('pads the page by the bar height when the bar wraps onto more lines', async () => {
+    document.documentElement.lang = 'en';
+    document.documentElement.style.paddingTop = '';
+    document.body.innerHTML = '<p>Hello world</p>';
+    const view = document.defaultView as Window & { ResizeObserver?: unknown };
+    const previous = view.ResizeObserver;
+    let notify: () => void = () => undefined;
+    view.ResizeObserver = class {
+      constructor(callback: () => void) {
+        notify = callback;
+      }
+      observe(): void {}
+      disconnect(): void {}
+    };
+    let barHeight = 64;
+    const rect = vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockImplementation(function (this: HTMLElement) {
+        return this.localName === 'sakutto-bar'
+          ? new DOMRect(0, 0, 390, barHeight)
+          : new DOMRect(0, 0, 0, 0);
+      });
+    try {
+      const session = start(
+        document,
+        immediate((text) => `訳:${text}`),
+      );
+
+      await session.translate();
+      await session.whenIdle();
+      expect(document.documentElement.style.paddingTop).toBe('64px');
+
+      barHeight = 88;
+      notify();
+      expect(document.documentElement.style.paddingTop).toBe('88px');
+
+      barHeight = 20;
+      notify();
+      expect(document.documentElement.style.paddingTop).toBe('40px');
+
+      session.restore();
+      expect(document.documentElement.style.paddingTop).toBe('');
+      notify();
+      expect(document.documentElement.style.paddingTop).toBe('');
+    } finally {
+      rect.mockRestore();
+      view.ResizeObserver = previous;
+    }
+  });
+
   it('does not remember the site until access is granted', async () => {
     document.documentElement.lang = 'en';
     document.body.innerHTML = '<p>Hello world</p>';
