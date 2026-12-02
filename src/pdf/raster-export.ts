@@ -1,4 +1,5 @@
 import { groupScriptRuns, paintedScriptLines, SCRIPT_OFFSETS, SCRIPT_SCALE } from './inline-script';
+import { rasterizeTableBackground } from './table-background';
 
 /**
  * Composites the page the reader actually shows into one bitmap for export.
@@ -84,6 +85,7 @@ function paintCover(
   if (layer === 'background') {
     context.fillStyle = PDF_PAPER_COLOR;
     context.fillRect(0, 0, width, height);
+    rasterizeTableBackground(context, node, factor);
     context.restore();
     return;
   }

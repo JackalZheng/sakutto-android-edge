@@ -88,6 +88,8 @@ export interface LayoutBlock {
    * never a wrapped paragraph painted over the artwork around it.
    */
   singleLine?: boolean | undefined;
+  /** The layout separated this block as a cell of a detected table. */
+  tableCell?: true;
   /** Right edge of the space confirmed by an aligned table row, in page points. */
   tableCellRight?: number | undefined;
   /**
@@ -1263,6 +1265,7 @@ function appendRegionBlocks(
     column: number,
     columnLeft: number,
     fragments = false,
+    tableCell = false,
   ) => {
     for (const run of splitAtFigures(lines, figures)) {
       const block = buildBlock(
@@ -1276,6 +1279,7 @@ function appendRegionBlocks(
         pageIndex,
       );
       if (!block) continue;
+      if (tableCell && (block.role === 'label' || block.role === 'cell')) block.tableCell = true;
       const first = run[0];
       const tableCellRight = first && run.length === 1 ? tableCellRights.get(first) : undefined;
       if (
@@ -1432,7 +1436,7 @@ function appendRegionBlocks(
           );
       if (previous && next && starts) {
         splitLongProse();
-        emit(current, room, blockColumn, columnLeft, currentFragments);
+        emit(current, room, blockColumn, columnLeft, currentFragments, isTable);
         current = [];
         currentFragments = false;
       }
@@ -1441,7 +1445,7 @@ function appendRegionBlocks(
     }
 
     splitLongProse();
-    emit(current, room, blockColumn, columnLeft, currentFragments);
+    emit(current, room, blockColumn, columnLeft, currentFragments, isTable);
   }
 }
 

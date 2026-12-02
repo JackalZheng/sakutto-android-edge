@@ -30,12 +30,53 @@ export interface FigureAreas {
   rasters?: Box[];
   /** Thin painted paths that can bound a detected table cell. */
   verticalRules?: Box[];
+  /** Solid PDF fills and rules that can be replayed under translated table cells. */
+  tableDecorations?: TableDecoration[];
+}
+
+export interface TableDecoration {
+  box: Box;
+  color: string;
+  kind: 'fill' | 'rule';
 }
 
 /** A 2D affine transform in pdf.js's `[a, b, c, d, e, f]` order. */
 type Matrix = readonly [number, number, number, number, number, number];
 
 const IDENTITY: Matrix = [1, 0, 0, 1, 0, 0];
+
+interface DecorationStyle {
+  fill: { color: string; light: boolean } | null;
+  stroke: string | null;
+  lineWidth: number;
+  dashed: boolean;
+  supported: boolean;
+}
+
+const DEFAULT_DECORATION_STYLE: DecorationStyle = {
+  fill: { color: 'rgb(0 0 0)', light: false },
+  stroke: 'rgb(0 0 0)',
+  lineWidth: 1,
+  dashed: false,
+  supported: true,
+};
+
+function solidRGB(value: unknown): DecorationStyle['fill'] {
+  if (!Array.isArray(value) && !(value instanceof Uint8ClampedArray)) return null;
+  const [r, g, b]: unknown[] = [...value];
+  if (
+    typeof r !== 'number' ||
+    typeof g !== 'number' ||
+    typeof b !== 'number' ||
+    ![r, g, b].every((channel) => Number.isInteger(channel) && channel >= 0 && channel <= 255)
+  ) {
+    return null;
+  }
+  return {
+    color: `rgb(${r} ${g} ${b})`,
+    light: 0.2126 * r + 0.7152 * g + 0.0722 * b >= 140,
+  };
+}
 
 function multiply(left: Matrix, right: Matrix): Matrix {
   return [
@@ -102,6 +143,7 @@ export function figureAreas(
   pageHeight: number,
   pageWidth = 0,
   lines: readonly TextLine[] = [],
+  viewportTransform?: number[],
 ): FigureAreas {
   if (!operators || !ops) return { images: [] };
 
@@ -109,8 +151,11 @@ export function figureAreas(
   const paths: Box[] = [];
   const verticalRules: Box[] = [];
   const forms: Box[] = [];
-  const stack: Matrix[] = [];
+  const tableDecorations: TableDecoration[] = [];
+  const viewport = toMatrix(viewportTransform);
+  const stack: { ctm: Matrix; style: DecorationStyle }[] = [];
   let ctm: Matrix = IDENTITY;
+  let style = DEFAULT_DECORATION_STYLE;
 
   const save = ops.save;
   const restore = ops.restore;
@@ -148,15 +193,50 @@ export function figureAreas(
   // several operators before one paint, so the pending pieces are committed together only
   // when a paint operator arrives, and discarded when the path is used as a clip.
   let pendingPaths: Box[] = [];
-  const commitPaths = () => {
+  let pendingDecoration: { box: Box; sizeX: number; sizeY: number; rectangle: boolean } | null =
+    null;
+  let pathCount = 0;
+  const discardPaths = () => {
+    pendingPaths = [];
+    pendingDecoration = null;
+    pathCount = 0;
+  };
+  const commitPaths = (operation: number) => {
     for (const box of pendingPaths) {
       if (box.width >= MIN_PATH_SIZE && box.height >= MIN_PATH_SIZE) paths.push(box);
       if (box.width <= 1 && box.height >= 4) verticalRules.push(box);
     }
-    pendingPaths = [];
-  };
-  const discardPaths = () => {
-    pendingPaths = [];
+    if (style.supported && pathCount === 1 && pendingDecoration !== null) {
+      const { box, sizeX, sizeY, rectangle } = pendingDecoration;
+      if (
+        rectangle &&
+        style.fill !== null &&
+        (operation === ops.fill || operation === ops.eoFill) &&
+        box.width > 0 &&
+        box.height > 0
+      ) {
+        // TeX can draw a rule as a narrow rectangle with the default black fill.
+        const short = Math.min(box.width, box.height);
+        const long = Math.max(box.width, box.height);
+        if (short <= 3 && long >= Math.max(4, short * 3)) {
+          tableDecorations.push({ box, color: style.fill.color, kind: 'rule' });
+        } else if (style.fill.light && box.width >= 3) {
+          // The reader's black text needs a light background.
+          tableDecorations.push({ box, color: style.fill.color, kind: 'fill' });
+        }
+      }
+      if (!rectangle && style.stroke !== null && !style.dashed && operation === ops.stroke) {
+        const horizontal = box.height === 0;
+        const thickness = style.lineWidth * (horizontal ? sizeY : sizeX);
+        if (thickness > 0 && thickness <= 3 && Math.max(box.width, box.height) >= 4) {
+          const rule = horizontal
+            ? { ...box, y: box.y - thickness / 2, height: thickness }
+            : { ...box, x: box.x - thickness / 2, width: thickness };
+          tableDecorations.push({ box: rule, color: style.stroke, kind: 'rule' });
+        }
+      }
+    }
+    discardPaths();
   };
 
   const codes = new Set(
@@ -179,8 +259,56 @@ export function figureAreas(
   for (let index = 0; index < operators.fnArray.length; index += 1) {
     const fn = operators.fnArray[index];
     if (fn === undefined) continue;
+    const args = operators.argsArray[index];
+    if (viewport !== null) {
+      if (fn === ops.setFillRGBColor) style = { ...style, fill: solidRGB(args) };
+      if (fn === ops.setStrokeRGBColor) style = { ...style, stroke: solidRGB(args)?.color ?? null };
+      if (fn === ops.setLineWidth && typeof args?.[0] === 'number') {
+        style = { ...style, lineWidth: args[0] };
+      }
+      if (fn === ops.setDash)
+        style = { ...style, dashed: Boolean((args?.[0] as number[] | undefined)?.length) };
+      // PDF.js normally emits RGB for solid colors. Other color operators must not reuse it.
+      if (
+        fn === ops.setFillGray ||
+        fn === ops.setFillCMYKColor ||
+        fn === ops.setFillColor ||
+        fn === ops.setFillColorN ||
+        fn === ops.setFillColorSpace ||
+        fn === ops.setFillTransparent
+      ) {
+        style = { ...style, fill: null };
+      }
+      if (
+        fn === ops.setStrokeGray ||
+        fn === ops.setStrokeCMYKColor ||
+        fn === ops.setStrokeColor ||
+        fn === ops.setStrokeColorN ||
+        fn === ops.setStrokeColorSpace ||
+        fn === ops.setStrokeTransparent
+      ) {
+        style = { ...style, stroke: null };
+      }
+      if (fn === ops.setGState || fn === ops.beginGroup) {
+        style = { ...style, supported: false };
+      }
+      if (fn === clip || fn === eoClip) {
+        const box = pendingDecoration?.box;
+        // A single rectangle that covers the viewport cannot hide any decoration on the page.
+        const coversPage =
+          pendingDecoration?.rectangle === true &&
+          box !== undefined &&
+          pathCount === 1 &&
+          pageWidth > 0 &&
+          box.x <= 0.01 &&
+          box.y <= 0.01 &&
+          boxRight(box) >= pageWidth - 0.01 &&
+          box.y + box.height >= pageHeight - 0.01;
+        if (!coversPage) style = { ...style, supported: false };
+      }
+    }
     if (paintCodes.has(fn)) {
-      commitPaths();
+      commitPaths(fn);
       continue;
     }
     if (clipCodes.has(fn)) {
@@ -190,11 +318,13 @@ export function figureAreas(
     if (!codes.has(fn)) continue;
 
     if (fn === save) {
-      stack.push(ctm);
+      stack.push({ ctm, style });
       continue;
     }
     if (fn === restore) {
-      ctm = stack.pop() ?? IDENTITY;
+      const previous = stack.pop();
+      ctm = previous?.ctm ?? IDENTITY;
+      style = previous?.style ?? DEFAULT_DECORATION_STYLE;
       continue;
     }
     if (fn === transform) {
@@ -206,7 +336,8 @@ export function figureAreas(
       // A form XObject starts its own graphics state. Its matrix is part of that state, and
       // its bbox is the one place the page states where the drawing is, rather than leaving
       // it to be inferred from a cluster of paths.
-      stack.push(ctm);
+      stack.push({ ctm, style });
+      style = { ...style, supported: false };
       const matrix = toMatrix(operators.argsArray[index]?.[0]);
       if (matrix) ctm = multiply(ctm, matrix);
       const bbox = formBounds(operators.argsArray[index]?.[1], ctm);
@@ -216,15 +347,41 @@ export function figureAreas(
       continue;
     }
     if (fn === formEnd) {
-      ctm = stack.pop() ?? IDENTITY;
+      const previous = stack.pop();
+      ctm = previous?.ctm ?? IDENTITY;
+      style = previous?.style ?? DEFAULT_DECORATION_STYLE;
       continue;
+    }
+    if (viewport !== null && style.supported && (fn === constructPath || fn === rectangle)) {
+      pathCount += 1;
+      const matrix = multiply(viewport, ctm);
+      // The bounds of a skewed or slanted stroke would be the wrong shape to replay.
+      if (pathCount === 1 && Math.abs(matrix[1]) < 1e-7 && Math.abs(matrix[2]) < 1e-7) {
+        const commands = args?.[0];
+        const isRect =
+          fn === rectangle ||
+          (Array.isArray(commands) && commands.length === 1 && commands[0] === rectangle);
+        const isLine =
+          fn === constructPath &&
+          Array.isArray(commands) &&
+          commands.length === 2 &&
+          commands[0] === ops.moveTo &&
+          commands[1] === ops.lineTo;
+        const bounds = fn === rectangle ? rectangleBounds(args, matrix) : pathBounds(args, matrix);
+        if (bounds && (isRect || (isLine && (bounds.width === 0 || bounds.height === 0)))) {
+          pendingDecoration = {
+            box: bounds,
+            sizeX: Math.abs(matrix[0]),
+            sizeY: Math.abs(matrix[3]),
+            rectangle: isRect,
+          };
+        }
+      }
     }
     if (fn === rectangle || fn === constructPath) {
       const bounds = fn === rectangle ? rectangleBounds : pathBounds;
-      const rect = bounds(operators.argsArray[index], ctm);
-      if (rect) {
-        pendingPaths.push(flip(rect, pageHeight));
-      }
+      const rect = bounds(args, ctm);
+      if (rect) pendingPaths.push(flip(rect, pageHeight));
       continue;
     }
 
@@ -247,6 +404,7 @@ export function figureAreas(
   return {
     images: [...rasterPictures, ...mergeContained(clusters)],
     rasters: rasterPictures,
+    ...(tableDecorations.length > 0 ? { tableDecorations } : {}),
     ...(verticalRules.length > 0 ? { verticalRules } : {}),
   };
 }

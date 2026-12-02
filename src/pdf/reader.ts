@@ -19,13 +19,14 @@ import {
   type PageLayout,
 } from './layout';
 import { layoutPage } from './layout';
-import { withoutPageBackground } from './figures';
+import { withoutPageBackground, type TableDecoration } from './figures';
 import { COVER_PAD_TOP_EM, HINTING_PAD_PX, coverPaintLayout, drawnBox } from './place';
 import { coverStyle, READER_STYLE, TextMeasurer } from './render';
 import { extractPage, renderPage, type ExtractedPage, type PdfDocument } from './extract';
 import { pngBytesFromDataUrl, type ExportPage } from './export';
 import { rasterizeStage } from './raster-export';
 import { paintedScriptLines, scriptLineNodes, wrapScriptRuns } from './inline-script';
+import { paintTableBackground } from './table-background';
 import type { TextLine } from './lines';
 import { PdfSession, traitsOf, type BlockState, type PdfEngine } from './session';
 
@@ -1054,6 +1055,7 @@ export class PdfReader {
         // A new page brings new unpainted prose, so the coverage sweep starts over for it.
         this.coverageSweepPass = 0;
         const element = this.pageElements.get(next);
+        if (element) element.tableDecorations = extracted.figures.tableDecorations ?? [];
         const runOcr =
           this.ocr !== null &&
           shouldRunPdfOcr(extracted.lines, extracted.figures, extracted.width, extracted.height);
@@ -1491,6 +1493,14 @@ export class PdfReader {
       block.align,
       scriptOf(this.target),
     );
+    paintTableBackground(
+      node,
+      cover.background,
+      block.tableCell === true && block.writing === 0 ? (element.tableDecorations ?? []) : [],
+      box,
+      scale,
+      block.fontSize,
+    );
     if (indentedLines > 0 && indentPx > 0 && block.floatInset) {
       const cutX = indentPx.toFixed(2);
       const cutY = Math.max(
@@ -1851,6 +1861,7 @@ interface PageElement {
   translatedStage: HTMLElement;
   originalCanvas: HTMLCanvasElement;
   canvas: HTMLCanvasElement;
+  tableDecorations?: TableDecoration[];
   /** Transparent glyphs a reader can select; the visible text is a canvas or a cover. */
   text: HTMLElement;
   layer: HTMLElement;

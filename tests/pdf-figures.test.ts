@@ -30,6 +30,15 @@ const OPS = {
   endPath: 14,
   paintFormXObjectBegin: 15,
   paintFormXObjectEnd: 16,
+  setFillRGBColor: 17,
+  setLineWidth: 18,
+  moveTo: 19,
+  lineTo: 20,
+  setFillGray: 21,
+  setStrokeGray: 22,
+  setFillTransparent: 23,
+  setStrokeTransparent: 24,
+  setStrokeRGBColor: 25,
 };
 
 function path(x: number, y: number, width: number, height: number): unknown[] {
@@ -104,6 +113,143 @@ describe('figure cluster caps', () => {
     expect(
       figureAreas({ fnArray: unpainted, argsArray: unpaintedArgs }, OPS, 800, 600).images,
     ).toEqual([]);
+  });
+
+  it('records table fills and straight rules in paint order and skips clipped paths', () => {
+    const areas = figureAreas(
+      {
+        fnArray: [
+          OPS.setFillRGBColor,
+          OPS.rectangle,
+          OPS.fill,
+          OPS.setLineWidth,
+          OPS.constructPath,
+          OPS.stroke,
+          OPS.rectangle,
+          OPS.clip,
+          OPS.endPath,
+          OPS.rectangle,
+          OPS.fill,
+        ],
+        argsArray: [
+          [224, 238, 240],
+          [50, 600, 100, 10],
+          [],
+          [0.5],
+          [
+            [OPS.moveTo, OPS.lineTo],
+            [50, 600, 150, 600],
+          ],
+          [],
+          [50, 590, 100, 10],
+          [],
+          [],
+          [50, 590, 100, 10],
+          [],
+        ],
+      },
+      OPS,
+      800,
+      600,
+      [],
+      [1, 0, 0, -1, 0, 800],
+    );
+    expect(areas.tableDecorations).toEqual([
+      { box: { x: 50, y: 190, width: 100, height: 10 }, color: 'rgb(224 238 240)', kind: 'fill' },
+      { box: { x: 50, y: 199.75, width: 100, height: 0.5 }, color: 'rgb(0 0 0)', kind: 'rule' },
+    ]);
+  });
+
+  it.each([
+    [OPS.setFillGray, [0], OPS.setStrokeTransparent, []],
+    [OPS.setFillTransparent, [], OPS.setStrokeGray, [0]],
+  ])(
+    'clears stale fill and stroke colors, then recovers on restore and RGB',
+    (fill, fillArgs, stroke, strokeArgs) => {
+      const rectangle = [50, 600, 100, 10];
+      const line = [
+        [OPS.moveTo, OPS.lineTo],
+        [50, 600, 150, 600],
+      ];
+      const operations: [number, unknown[]][] = [
+        [OPS.setFillRGBColor, [224, 238, 240]],
+        [OPS.setStrokeRGBColor, [0, 0, 0]],
+        [OPS.save, []],
+        [fill, fillArgs],
+        [OPS.rectangle, rectangle],
+        [OPS.fill, []],
+        [OPS.constructPath, line],
+        [OPS.stroke, []],
+        [stroke, strokeArgs],
+        [OPS.constructPath, line],
+        [OPS.stroke, []],
+        [OPS.setStrokeRGBColor, [32, 64, 96]],
+        [OPS.constructPath, line],
+        [OPS.stroke, []],
+        [OPS.restore, []],
+        [OPS.rectangle, rectangle],
+        [OPS.fill, []],
+        [OPS.constructPath, line],
+        [OPS.stroke, []],
+      ];
+      const areas = figureAreas(
+        {
+          fnArray: operations.map(([op]) => op),
+          argsArray: operations.map(([, args]) => args),
+        },
+        OPS,
+        800,
+        600,
+        [],
+        [1, 0, 0, -1, 0, 800],
+      );
+      expect(areas.tableDecorations?.map(({ color, kind }) => [kind, color])).toEqual([
+        ['rule', 'rgb(0 0 0)'],
+        ['rule', 'rgb(32 64 96)'],
+        ['fill', 'rgb(224 238 240)'],
+        ['rule', 'rgb(0 0 0)'],
+      ]);
+    },
+  );
+
+  it('keeps thin filled rules after a full-page clip and skips dark cell fills', () => {
+    const areas = figureAreas(
+      {
+        fnArray: [
+          OPS.rectangle,
+          OPS.clip,
+          OPS.endPath,
+          OPS.constructPath,
+          OPS.fill,
+          OPS.setFillRGBColor,
+          OPS.rectangle,
+          OPS.fill,
+          OPS.rectangle,
+          OPS.fill,
+        ],
+        argsArray: [
+          [0, 0, 600, 800],
+          [],
+          [],
+          [[OPS.rectangle], [50, 600, 100, 1], [50, 600, 150, 601]],
+          [],
+          [16, 16, 16],
+          [150, 585, 1.5, 15],
+          [],
+          [50, 585, 100, 15],
+          [],
+        ],
+      },
+      OPS,
+      800,
+      600,
+      [],
+      [1, 0, 0, -1, 0, 800],
+    );
+    expect(areas.tableDecorations).toEqual([
+      { box: { x: 50, y: 199, width: 100, height: 1 }, color: 'rgb(0 0 0)', kind: 'rule' },
+      { box: { x: 150, y: 200, width: 1.5, height: 15 }, color: 'rgb(16 16 16)', kind: 'rule' },
+    ]);
   });
 
   it('uses a transformed Form XObject bbox as a figure candidate', () => {
