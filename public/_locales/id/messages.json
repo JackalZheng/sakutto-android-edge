@@ -21,10 +21,10 @@
     "message": "nada Jepang"
   },
   "formalityPolite": {
-    "message": "Polite (です・ます)"
+    "message": "Sopan (です・ます)"
   },
   "formalityPlain": {
-    "message": "Plain (だ・である)"
+    "message": "Biasa (だ・である)"
   },
   "displayLabel": {
     "message": "Gaya baca"
@@ -134,7 +134,7 @@
     "message": "Belum ada laporan WebGPU."
   },
   "paceLabel": {
-    "message": "Look-ahead"
+    "message": "Terjemahan di muka"
   },
   "paceFast": {
     "message": "Lihat lebih jauh ke depan"
@@ -143,10 +143,10 @@
     "message": "Terlihat terlebih dahulu"
   },
   "paceHelp": {
-    "message": "Menerjemahkan paragraf tepat sebelum muncul di layar. \"Look ahead further\" meng-prefetch lebih banyak teks di bawah lipatan, sehingga teksnya sudah siap saat Anda menggulir. Untuk bahasa yang didukung PLaMo, setiap baris berasal dari PLaMo; draf Chrome tidak pernah digunakan."
+    "message": "Menerjemahkan paragraf tepat sebelum muncul di layar. \"Lihat lebih jauh ke depan\" meng-prefetch lebih banyak teks di bawah lipatan, sehingga teksnya sudah siap saat Anda menggulir. Untuk bahasa yang didukung PLaMo, setiap baris berasal dari PLaMo; draf Chrome tidak pernah digunakan."
   },
   "paceHelpFirefox": {
-    "message": "Menerjemahkan paragraf tepat sebelum muncul di layar. \"Look ahead further\" meng-prefetch lebih banyak teks di bawah lipatan, sehingga teksnya sudah siap saat Anda menggulir. Untuk bahasa yang didukung PLaMo, setiap baris berasal dari PLaMo."
+    "message": "Menerjemahkan paragraf tepat sebelum muncul di layar. \"Lihat lebih jauh ke depan\" meng-prefetch lebih banyak teks di bawah lipatan, sehingga teksnya sudah siap saat Anda menggulir. Untuk bahasa yang didukung PLaMo, setiap baris berasal dari PLaMo."
   },
   "pageRate": {
     "message": "$TOKENS$ tok/s · $SEGMENTS$ seg/s",
@@ -211,7 +211,7 @@
     "message": "Berat model tidak dibundel. Model tersebut diunduh dari repositori resmi Hugging Face ketika belum tersimpan di perangkat ini."
   },
   "openOnboarding": {
-    "message": "Onboarding terbuka"
+    "message": "Buka panduan awal"
   },
   "machineTranslationNotice": {
     "message": "Terjemahan merupakan terjemahan mesin yang dihasilkan oleh PLaMo."
@@ -250,10 +250,10 @@
     "message": "Simpan di peramban ini"
   },
   "onboardingStoreFolder": {
-    "message": "Use a shared model folder (Chromium browsers)"
+    "message": "Gunakan folder model bersama (peramban Chromium)"
   },
   "onboardingStoreFolderHelp": {
-    "message": "For people who use Chrome, Edge, or another Chromium browser: one model copy is shared between them."
+    "message": "Untuk pengguna Chrome, Edge, atau peramban Chromium lain: satu salinan model dipakai bersama oleh semuanya."
   },
   "onboardingStartFailed": {
     "message": "Setup tidak dapat dimulai. Silakan coba lagi."
@@ -505,7 +505,7 @@
     "message": " (PLaMo)"
   },
   "onboardingStartNotice": {
-    "message": "Menekan \"Agree to the license and start\" berarti Anda menyetujui seluruh Lisensi Komunitas PLaMo."
+    "message": "Menekan \"Setuju dengan lisensi dan mulai\" berarti Anda menyetujui seluruh Lisensi Komunitas PLaMo."
   },
   "onboardingCommercialHeading": {
     "message": "Ketentuan penggunaan PLaMo"
@@ -538,7 +538,7 @@
     "message": "Jika Anda berusia di bawah 18 tahun atau tidak cukup muda untuk menandatangani kontrak sendiri, persetujuan orang tua atau wali diperlukan."
   },
   "onboardingConsentSentence": {
-    "message": "Menekan \"Agree to the license and start\" berarti Anda menyetujui PLaMo Community License."
+    "message": "Menekan \"Setuju dengan lisensi dan mulai\" berarti Anda menyetujui PLaMo Community License."
   },
   "onboardingOtherLicenses": {
     "message": "Informasi lisensi lainnya"
@@ -590,7 +590,7 @@
     }
   },
   "onboardingReadyContext": {
-    "message": "Klik kanan pada halaman dan pilih \"Translate this page\". Untuk teks yang dipilih, pilih \"Translate the selected text\"."
+    "message": "Klik kanan pada halaman dan pilih \"Terjemahkan halaman ini\". Untuk teks yang dipilih, pilih \"Terjemahkan teks yang dipilih\"."
   },
   "onboardingTry": {
     "message": "Coba halaman contoh"
@@ -736,10 +736,10 @@
     "message": "Setelah menekan Mulai, dialog folder terbuka di Documents. Buat atau pilih Documents/Sakutto, atau pilih folder yang sudah ada jika browser lain sudah memiliki modelnya. Folder lain yang dapat Anda tulisi juga dapat digunakan."
   },
   "modelFolderChoose": {
-    "message": "Choose model folder"
+    "message": "Pilih folder model"
   },
   "modelFolderUsing": {
-    "message": "Using the folder $NAME$.",
+    "message": "Menggunakan folder $NAME$.",
     "placeholders": {
       "name": {
         "content": "$1"
@@ -747,25 +747,25 @@
     }
   },
   "modelFolderPermissionNeeded": {
-    "message": "Sakutto needs permission to read the shared model folder."
+    "message": "Sakutto memerlukan izin untuk membaca folder model bersama."
   },
   "modelFolderPermissionPresent": {
-    "message": "The model is already in the folder. Allow access to use it."
+    "message": "Model sudah ada di folder. Izinkan akses untuk menggunakannya."
   },
   "modelFolderPermissionGrant": {
-    "message": "Allow folder access"
+    "message": "Izinkan akses folder"
   },
   "modelFolderPermissionPage": {
-    "message": "Sakutto opens a grant tab. In Edge, choose “Ask every time I access” (equivalent to Chrome’s “Allow on every visit”; despite the name, no later prompts); in Chrome, choose “Allow on every visit”."
+    "message": "Sakutto membuka tab pemberian izin. Di Edge, pilih “Ask every time I access” (equivalent to Chrome’s “Allow on every visit”; despite the name, no later prompts); di Chrome, pilih “Izinkan pada setiap kunjungan”."
   },
   "modelFolderPersistentHint": {
     "message": "Saat peramban meminta, pilih “Izinkan pada setiap kunjungan” di Chrome atau “Ask every time I access” di Edge (Chrome Jepang: 「サイトアクセス時は常に許可」, Edge Jepang: 「アクセスするたびに確認する」; equivalent to Chrome’s “Allow on every visit”; despite the name, no later prompts). Setelah mulai ulang, tidak perlu klik lagi."
   },
   "modelFolderPickFailed": {
-    "message": "The folder could not be selected."
+    "message": "Folder tidak dapat dipilih."
   },
   "modelFolderIntegrityFailed": {
-    "message": "The file $FILE$ is not the official PLaMo model, so Sakutto will not use it.",
+    "message": "File $FILE$ bukan model PLaMo resmi, jadi Sakutto tidak akan menggunakannya.",
     "placeholders": {
       "file": {
         "content": "$1"
@@ -781,28 +781,28 @@
     }
   },
   "modelFolderEnableTabTitle": {
-    "message": "Keep folder access after restart"
+    "message": "Pertahankan akses folder setelah mulai ulang"
   },
   "modelFolderEnableTabBody": {
-    "message": "In Edge, choose “Ask every time I access” (equivalent to Chrome’s “Allow on every visit”; despite the name, no later prompts). In Chrome, choose “Allow on every visit” (Japanese Chrome: 「サイトアクセス時は常に許可」, Japanese Edge: 「アクセスするたびに確認する」). Either persistent choice keeps this folder allowed after restarts with no extra clicks."
+    "message": "Di Edge, pilih “Ask every time I access” (equivalent to Chrome’s “Allow on every visit”; despite the name, no later prompts). Di Chrome, pilih “Izinkan pada setiap kunjungan” (Chrome berbahasa Jepang: 「サイトアクセス時は常に許可」, Edge berbahasa Jepang: 「アクセスするたびに確認する」). Dengan salah satu pilihan permanen ini, folder tetap diizinkan setelah mulai ulang tanpa klik tambahan."
   },
   "modelFolderEnableTabHint": {
-    "message": "A this-time-only choice lasts only until a restart. Return here to grant access again. Translation still works from the browser copy."
+    "message": "Izin hanya untuk kali ini berlaku sampai mulai ulang berikutnya. Kembali ke sini untuk memberi akses lagi. Terjemahan tetap berjalan dengan salinan di peramban."
   },
   "modelFolderEnableTabDone": {
-    "message": "Folder access is ready. This tab closes automatically."
+    "message": "Akses folder sudah siap. Tab ini akan tertutup otomatis."
   },
   "modelFolderEnableOneClick": {
-    "message": "Enable Sakutto"
+    "message": "Aktifkan Sakutto"
   },
   "modelFolderBenefitsLead": {
-    "message": "A shared folder means:"
+    "message": "Dengan folder bersama:"
   },
   "modelFolderBenefitShare": {
-    "message": "Other profiles and other Chromium browsers can use it right away, with no extra download."
+    "message": "Profil lain dan peramban Chromium lain bisa langsung memakainya tanpa unduhan tambahan."
   },
   "modelFolderBenefitSpace": {
-    "message": "One copy on disk, so you save space ($SIZE$).",
+    "message": "Hanya satu salinan di disk, jadi menghemat ruang ($SIZE$).",
     "placeholders": {
       "size": {
         "content": "$1"
@@ -810,7 +810,7 @@
     }
   },
   "modelFolderBenefitKeep": {
-    "message": "The file stays if you clear this browser's data. Pick the same folder again and you skip the download."
+    "message": "File tetap ada meskipun Anda menghapus data peramban ini. Pilih folder yang sama lagi dan Anda tidak perlu mengunduh ulang."
   },
   "highQualityOffer": {
     "message": "Anda bisa mencoba model dengan akurasi lebih tinggi (2B, sekitar 1,81 GB). Kecepatannya bergantung pada perangkat ini."
@@ -915,7 +915,7 @@
     "message": "Berlaku untuk"
   },
   "listSeparator": {
-    "message": ","
+    "message": ", "
   },
   "openTyped": {
     "message": "Terjemahkan teks yang diketik"
@@ -978,7 +978,7 @@
     "message": "Hentikan"
   },
   "typedClear": {
-    "message": "Jelas"
+    "message": "Hapus"
   },
   "typedCopy": {
     "message": "Salin"
@@ -1319,7 +1319,7 @@
     "message": "Seret untuk memindahkan bilah ke mana saja"
   },
   "engineFirefoxSingleThread": {
-    "message": "Firefox extension pages cannot use wasm threads, so CPU translation uses one thread."
+    "message": "Halaman ekstensi Firefox tidak dapat memakai thread wasm, jadi terjemahan CPU memakai satu thread."
   },
   "engineLinuxWebGpuHintUnsupported": {
     "message": "Chrome di Linux sering kali perlu mengaktifkan WebGPU di chrome://flags/#enable-unsafe-webgpu dan fitur Vulkan, lalu memulai ulang Chrome. Sementara itu, terjemahan menggunakan CPU."
@@ -1409,13 +1409,13 @@
     "message": "Lisensi model lain yang Anda muat di server itu adalah tanggung jawab Anda. Bobot PLaMo tetap di bawah PLaMo Community License."
   },
   "localServerParallelLabel": {
-    "message": "Concurrent requests"
+    "message": "Permintaan bersamaan"
   },
   "localServerParallelHelp": {
-    "message": "How many completions the server may run at once (1–16). The page keeps extra requests ready so a finished slot is not left idle."
+    "message": "Berapa banyak completion yang boleh dijalankan server sekaligus (1–16). Bawaannya 8. Halaman menyiapkan permintaan tambahan agar slot yang selesai tidak menganggur."
   },
   "localServerTestOkUnlisted": {
-    "message": "Connected. Completions work. The server listed no models — keep the model name you typed; it was not verified from /v1/models."
+    "message": "Terhubung. Completions berfungsi. Server tidak mencantumkan model apa pun — nama model yang Anda ketik tetap dipakai; nama itu tidak diverifikasi dari /v1/models."
   },
   "localServerExperimental": {
     "message": "Eksperimental: akurasi terjemahan tidak dijamin. Hasil dapat berbeda dari mesin bawaan, termasuk salah terjemah."
@@ -1634,7 +1634,7 @@
     "message": "Saat aktif, pesan Gmail yang dibuka dan ditulis dalam bahasa lain menampilkan spanduk kecil di atas isinya. Pesan hanya diterjemahkan setelah Anda mengklik. Sakutto memerlukan akses ke mail.google.com; berikan dari popup atau daftar situs."
   },
   "gmailBannerTranslated": {
-    "message": "Translated: $SOURCE$ → $TARGET$",
+    "message": "Diterjemahkan: $SOURCE$ → $TARGET$",
     "placeholders": {
       "source": {
         "content": "$1"
@@ -1645,13 +1645,13 @@
     }
   },
   "gmailBannerShowTranslation": {
-    "message": "Show translation"
+    "message": "Tampilkan terjemahan"
   },
   "gmailBannerMenu": {
-    "message": "Translation settings"
+    "message": "Pengaturan terjemahan"
   },
   "gmailBannerTranslateNow": {
-    "message": "Translate $LANG$",
+    "message": "Terjemahkan dari $LANG$",
     "placeholders": {
       "lang": {
         "content": "$1"
@@ -1659,7 +1659,7 @@
     }
   },
   "gmailBannerAlwaysTranslate": {
-    "message": "Always translate $LANG$",
+    "message": "Selalu terjemahkan dari $LANG$",
     "placeholders": {
       "lang": {
         "content": "$1"
@@ -1667,7 +1667,7 @@
     }
   },
   "gmailBannerNeverTranslate": {
-    "message": "Never translate $LANG$",
+    "message": "Jangan pernah terjemahkan dari $LANG$",
     "placeholders": {
       "lang": {
         "content": "$1"
@@ -1675,22 +1675,22 @@
     }
   },
   "settingsGmailAutoLangs": {
-    "message": "Always translate these languages"
+    "message": "Selalu terjemahkan bahasa ini"
   },
   "settingsGmailNeverLangs": {
-    "message": "Never translate these languages"
+    "message": "Jangan pernah terjemahkan bahasa ini"
   },
   "settingsGmailNoAutoLangs": {
-    "message": "No languages set to always translate."
+    "message": "Belum ada bahasa yang selalu diterjemahkan."
   },
   "settingsGmailNoNeverLangs": {
-    "message": "No languages set to never translate."
+    "message": "Belum ada bahasa yang tidak pernah diterjemahkan."
   },
   "settingsGmailClearLangs": {
-    "message": "Clear"
+    "message": "Hapus semua"
   },
   "settingsGmailRemoveLang": {
-    "message": "Remove"
+    "message": "Hapus"
   },
   "allSitesSetting": {
     "message": "Buat Sakutto siap digunakan begitu halaman dibuka (disarankan)"

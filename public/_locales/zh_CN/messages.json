@@ -21,10 +21,10 @@
     "message": "日语语调"
   },
   "formalityPolite": {
-    "message": "Polite (です・ます)"
+    "message": "敬体 (です・ます)"
   },
   "formalityPlain": {
-    "message": "Plain (だ・である)"
+    "message": "常体 (だ・である)"
   },
   "displayLabel": {
     "message": "阅读风格"
@@ -143,10 +143,10 @@
     "message": "可见第一"
   },
   "paceHelp": {
-    "message": "在段落滚动显示之前直接翻译。“Look ahead further”会在折叠线以下预加载更多内容，因此在滚动时文本就已准备就绪。对于 PLaMo 支持的语言，每一行均来自 PLaMo；Chrome 的草案绝不会被使用。"
+    "message": "在段落滚动显示之前直接翻译。“展望更远的未来”会在折叠线以下预加载更多内容，因此在滚动时文本就已准备就绪。对于 PLaMo 支持的语言，每一行均来自 PLaMo；Chrome 的草案绝不会被使用。"
   },
   "paceHelpFirefox": {
-    "message": "在段落滚动显示之前直接翻译。“Look ahead further”会在折叠线以下预加载更多内容，因此在滚动时文本就已准备就绪。对于 PLaMo 支持的语言，每一行均来自 PLaMo。"
+    "message": "在段落滚动显示之前直接翻译。“展望更远的未来”会在折叠线以下预加载更多内容，因此在滚动时文本就已准备就绪。对于 PLaMo 支持的语言，每一行均来自 PLaMo。"
   },
   "pageRate": {
     "message": "$TOKENS$ tok/s · $SEGMENTS$ seg/s",
@@ -211,7 +211,7 @@
     "message": "模型权重不会被打包。如果这些权重尚未存储在该设备上，则会从 Hugging Face 官方仓库下载。"
   },
   "openOnboarding": {
-    "message": "开放式入职"
+    "message": "打开入门引导"
   },
   "machineTranslationNotice": {
     "message": "译文是由 PLaMo 生成的机器翻译。"
@@ -250,10 +250,10 @@
     "message": "保存在此浏览器中"
   },
   "onboardingStoreFolder": {
-    "message": "Use a shared model folder (Chromium browsers)"
+    "message": "使用共享模型文件夹（Chromium 浏览器）"
   },
   "onboardingStoreFolderHelp": {
-    "message": "For people who use Chrome, Edge, or another Chromium browser: one model copy is shared between them."
+    "message": "适合使用 Chrome、Edge 或其他 Chromium 浏览器的用户：这些浏览器共用同一份模型。"
   },
   "onboardingStartFailed": {
     "message": "无法启动设置。请重试。"
@@ -408,7 +408,7 @@
     "message": "此处的语言和阅读风格遵循网站规范。当网站没有自定义选项时，将使用上述设置。"
   },
   "alwaysTranslateSite": {
-    "message": "请始终翻译本站"
+    "message": "始终翻译此网站"
   },
   "shortcutHeading": {
     "message": "键盘快捷键"
@@ -590,7 +590,7 @@
     }
   },
   "onboardingReadyContext": {
-    "message": "右键单击页面并选择“翻译此页面”。对于选定的文本，选择“翻译选定文本”。"
+    "message": "右键单击页面并选择“翻译此页面”。对于选定的文本，选择“翻译所选文本”。"
   },
   "onboardingTry": {
     "message": "试用示例页面"
@@ -736,10 +736,10 @@
     "message": "点击开始后，文件夹选择对话框会在“文档”中打开。请创建或选择“文档/Sakutto”；如果其他浏览器已有模型，请选择现有的文件夹。也可以选择任何有写入权限的文件夹。"
   },
   "modelFolderChoose": {
-    "message": "Choose model folder"
+    "message": "选择模型文件夹"
   },
   "modelFolderUsing": {
-    "message": "Using the folder $NAME$.",
+    "message": "正在使用文件夹 $NAME$。",
     "placeholders": {
       "name": {
         "content": "$1"
@@ -747,25 +747,25 @@
     }
   },
   "modelFolderPermissionNeeded": {
-    "message": "Sakutto needs permission to read the shared model folder."
+    "message": "Sakutto 需要读取共享模型文件夹的权限。"
   },
   "modelFolderPermissionPresent": {
-    "message": "The model is already in the folder. Allow access to use it."
+    "message": "模型已在文件夹中。允许访问即可使用。"
   },
   "modelFolderPermissionGrant": {
-    "message": "Allow folder access"
+    "message": "允许访问文件夹"
   },
   "modelFolderPermissionPage": {
-    "message": "Sakutto opens a grant tab. In Edge, choose “Ask every time I access” (equivalent to Chrome’s “Allow on every visit”; despite the name, no later prompts); in Chrome, choose “Allow on every visit”."
+    "message": "Sakutto 会打开一个授权标签页。在 Edge 中请选择“Ask every time I access”（equivalent to Chrome’s “Allow on every visit”; despite the name, no later prompts）；在 Chrome 中请选择“每次访问时都允许”。"
   },
   "modelFolderPersistentHint": {
     "message": "当浏览器询问时，请在 Chrome 中选择“每次访问时都允许”，在 Edge 中选择“Ask every time I access”（日文 Chrome：「サイトアクセス時は常に許可」，日文 Edge：「アクセスするたびに確認する」; equivalent to Chrome’s “Allow on every visit”; despite the name, no later prompts）。重启后无需再次点击。"
   },
   "modelFolderPickFailed": {
-    "message": "The folder could not be selected."
+    "message": "无法选择该文件夹。"
   },
   "modelFolderIntegrityFailed": {
-    "message": "The file $FILE$ is not the official PLaMo model, so Sakutto will not use it.",
+    "message": "文件 $FILE$ 不是官方 PLaMo 模型，因此 Sakutto 不会使用它。",
     "placeholders": {
       "file": {
         "content": "$1"
@@ -781,28 +781,28 @@
     }
   },
   "modelFolderEnableTabTitle": {
-    "message": "Keep folder access after restart"
+    "message": "重启后仍保留文件夹访问权限"
   },
   "modelFolderEnableTabBody": {
-    "message": "In Edge, choose “Ask every time I access” (equivalent to Chrome’s “Allow on every visit”; despite the name, no later prompts). In Chrome, choose “Allow on every visit” (Japanese Chrome: 「サイトアクセス時は常に許可」, Japanese Edge: 「アクセスするたびに確認する」). Either persistent choice keeps this folder allowed after restarts with no extra clicks."
+    "message": "在 Edge 中请选择“Ask every time I access”（equivalent to Chrome’s “Allow on every visit”; despite the name, no later prompts）。在 Chrome 中请选择“每次访问时都允许”（日文 Chrome：「サイトアクセス時は常に許可」，日文 Edge：「アクセスするたびに確認する」）。选择其中任一长期选项后，重启后此文件夹仍保持允许，无需额外点击。"
   },
   "modelFolderEnableTabHint": {
-    "message": "A this-time-only choice lasts only until a restart. Return here to grant access again. Translation still works from the browser copy."
+    "message": "仅限本次的授权只在重启前有效。重启后请回到这里再次授权。翻译仍会使用浏览器中的副本继续进行。"
   },
   "modelFolderEnableTabDone": {
-    "message": "Folder access is ready. This tab closes automatically."
+    "message": "文件夹访问已就绪。此标签页会自动关闭。"
   },
   "modelFolderEnableOneClick": {
-    "message": "Enable Sakutto"
+    "message": "启用 Sakutto"
   },
   "modelFolderBenefitsLead": {
-    "message": "A shared folder means:"
+    "message": "使用共享文件夹："
   },
   "modelFolderBenefitShare": {
-    "message": "Other profiles and other Chromium browsers can use it right away, with no extra download."
+    "message": "其他个人资料和其他 Chromium 浏览器可以直接使用，无需再次下载。"
   },
   "modelFolderBenefitSpace": {
-    "message": "One copy on disk, so you save space ($SIZE$).",
+    "message": "磁盘上只有一份，节省空间（$SIZE$）。",
     "placeholders": {
       "size": {
         "content": "$1"
@@ -810,7 +810,7 @@
     }
   },
   "modelFolderBenefitKeep": {
-    "message": "The file stays if you clear this browser's data. Pick the same folder again and you skip the download."
+    "message": "清除此浏览器的数据后文件仍会保留。再次选择同一个文件夹即可免去下载。"
   },
   "highQualityOffer": {
     "message": "你可以尝试精度更高的模型（2B，约 1.81 GB）。速度取决于这款设备。"
@@ -915,10 +915,10 @@
     "message": "适用于"
   },
   "listSeparator": {
-    "message": ","
+    "message": "、"
   },
   "openTyped": {
-    "message": "翻译打字文本"
+    "message": "翻译输入的文本"
   },
   "typedLead": {
     "message": "输入或粘贴文本，并使用页面翻译所采用的相同 PLaMo 模型进行翻译。该文本不会离开本设备。"
@@ -978,7 +978,7 @@
     "message": "停止"
   },
   "typedClear": {
-    "message": "清晰"
+    "message": "清除"
   },
   "typedCopy": {
     "message": "复制"
@@ -1319,7 +1319,7 @@
     "message": "拖动即可把栏放到任意位置"
   },
   "engineFirefoxSingleThread": {
-    "message": "Firefox extension pages cannot use wasm threads, so CPU translation uses one thread."
+    "message": "Firefox 的扩展页面无法使用 wasm 线程，因此 CPU 翻译只使用一个线程。"
   },
   "engineLinuxWebGpuHintUnsupported": {
     "message": "Linux 上的 Chrome 通常需要在 chrome://flags/#enable-unsafe-webgpu 中启用 WebGPU 和 Vulkan 功能，然后重启 Chrome。在此期间将使用 CPU 翻译。"
@@ -1328,7 +1328,7 @@
     "message": "WebGPU 已启用，但未找到可用的 GPU 适配器。GPU 翻译需要 shader-f16，请检查驱动和 Vulkan 支持，例如在 chrome://gpu 中查看。在此期间将使用 CPU 翻译。"
   },
   "tierCpu1": {
-    "message": "CPU (1 thread)"
+    "message": "CPU (1 线程)"
   },
   "runtimeLocalServer": {
     "message": "本地服务器（实验性）"
@@ -1409,13 +1409,13 @@
     "message": "你在该服务器上加载的其他模型的许可由你负责。PLaMo 权重仍适用 PLaMo Community License。"
   },
   "localServerParallelLabel": {
-    "message": "Concurrent requests"
+    "message": "并发请求数"
   },
   "localServerParallelHelp": {
-    "message": "How many completions the server may run at once (1–16). The page keeps extra requests ready so a finished slot is not left idle."
+    "message": "服务器可同时运行的补全数（1–16）。默认值为 8。页面会预先准备额外的请求，避免空出的槽位闲置。"
   },
   "localServerTestOkUnlisted": {
-    "message": "Connected. Completions work. The server listed no models — keep the model name you typed; it was not verified from /v1/models."
+    "message": "已连接。Completions 可以使用。服务器没有列出任何模型，将沿用你输入的模型名称；该名称未经 /v1/models 验证。"
   },
   "localServerExperimental": {
     "message": "实验性功能：不保证翻译准确。结果可能与内置引擎不同，并可能出现误译。"
@@ -1634,7 +1634,7 @@
     "message": "开启后，打开用其他语言撰写的 Gmail 邮件时，正文上方会显示一个小提示。只有点击后才会翻译邮件。Sakutto 需要访问 mail.google.com 的权限；请在弹出窗口或网站列表中授予。"
   },
   "gmailBannerTranslated": {
-    "message": "Translated: $SOURCE$ → $TARGET$",
+    "message": "已翻译：$SOURCE$ → $TARGET$",
     "placeholders": {
       "source": {
         "content": "$1"
@@ -1645,13 +1645,13 @@
     }
   },
   "gmailBannerShowTranslation": {
-    "message": "Show translation"
+    "message": "显示译文"
   },
   "gmailBannerMenu": {
-    "message": "Translation settings"
+    "message": "翻译设置"
   },
   "gmailBannerTranslateNow": {
-    "message": "Translate $LANG$",
+    "message": "翻译$LANG$",
     "placeholders": {
       "lang": {
         "content": "$1"
@@ -1659,7 +1659,7 @@
     }
   },
   "gmailBannerAlwaysTranslate": {
-    "message": "Always translate $LANG$",
+    "message": "一律翻译$LANG$",
     "placeholders": {
       "lang": {
         "content": "$1"
@@ -1667,7 +1667,7 @@
     }
   },
   "gmailBannerNeverTranslate": {
-    "message": "Never translate $LANG$",
+    "message": "一律不翻译$LANG$",
     "placeholders": {
       "lang": {
         "content": "$1"
@@ -1675,22 +1675,22 @@
     }
   },
   "settingsGmailAutoLangs": {
-    "message": "Always translate these languages"
+    "message": "一律翻译这些语言"
   },
   "settingsGmailNeverLangs": {
-    "message": "Never translate these languages"
+    "message": "一律不翻译这些语言"
   },
   "settingsGmailNoAutoLangs": {
-    "message": "No languages set to always translate."
+    "message": "尚未设置一律翻译的语言。"
   },
   "settingsGmailNoNeverLangs": {
-    "message": "No languages set to never translate."
+    "message": "尚未设置一律不翻译的语言。"
   },
   "settingsGmailClearLangs": {
-    "message": "Clear"
+    "message": "清空"
   },
   "settingsGmailRemoveLang": {
-    "message": "Remove"
+    "message": "移除"
   },
   "allSitesSetting": {
     "message": "让 Sakutto 在页面打开后立即可用（推荐）"

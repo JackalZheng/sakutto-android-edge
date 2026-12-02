@@ -250,10 +250,10 @@
     "message": "Salvar neste navegador"
   },
   "onboardingStoreFolder": {
-    "message": "Use a shared model folder (Chromium browsers)"
+    "message": "Usar uma pasta compartilhada para o modelo (navegadores Chromium)"
   },
   "onboardingStoreFolderHelp": {
-    "message": "For people who use Chrome, Edge, or another Chromium browser: one model copy is shared between them."
+    "message": "Para quem usa Chrome, Edge ou outro navegador Chromium: uma única cópia do modelo é compartilhada entre eles."
   },
   "onboardingStartFailed": {
     "message": "Não foi possível iniciar a preparação. Tente novamente."
@@ -660,7 +660,7 @@
     "message": "Com uma pasta compartilhada, isso remove o modelo apenas deste navegador. O arquivo permanece na pasta compartilhada. Para excluir o arquivo em si, remova-o no Explorer ou no Finder."
   },
   "modelFolderBravePermissionHint": {
-    "message": "No Brave, o acesso à pasta pode ser perdido depois que você fecha a aba de permissão ou reinicia o navegador. Quando o navegador perguntar, escolha Permitir em cada visita (Chrome em japonês: 「サイトアクセス時は常に許可」). Se este aviso continuar aparecendo depois de você permitir o acesso, volte aqui e permita novamente. Se o seletor de pasta compartilhada não aparecer, defina brave://flags/#file-system-access-api como Enabled."
+    "message": "No Brave, o acesso à pasta pode ser perdido depois que você fecha a aba de permissão ou reinicia o navegador. Quando o navegador perguntar, escolha Permitir em todos os acessos (Chrome em japonês: 「サイトアクセス時は常に許可」). Se este aviso continuar aparecendo depois de você permitir o acesso, volte aqui e permita novamente. Se o seletor de pasta compartilhada não aparecer, defina brave://flags/#file-system-access-api como Enabled."
   },
   "modelSelectionFallback": {
     "message": "O modelo selecionado não está neste dispositivo, então o Sakutto passou a um instalado."
@@ -736,10 +736,10 @@
     "message": "Depois de pressionar Iniciar, uma caixa de diálogo de pastas abre em Documentos. Crie ou escolha Documentos/Sakutto, ou escolha a pasta existente se outro navegador já tiver os modelos. Qualquer pasta em que você possa gravar também funciona."
   },
   "modelFolderChoose": {
-    "message": "Choose model folder"
+    "message": "Escolher pasta do modelo"
   },
   "modelFolderUsing": {
-    "message": "Using the folder $NAME$.",
+    "message": "Usando a pasta $NAME$.",
     "placeholders": {
       "name": {
         "content": "$1"
@@ -747,25 +747,25 @@
     }
   },
   "modelFolderPermissionNeeded": {
-    "message": "Sakutto needs permission to read the shared model folder."
+    "message": "O Sakutto precisa de permissão para ler a pasta compartilhada do modelo."
   },
   "modelFolderPermissionPresent": {
-    "message": "The model is already in the folder. Allow access to use it."
+    "message": "O modelo já está na pasta. Permita o acesso para usá-lo."
   },
   "modelFolderPermissionGrant": {
-    "message": "Allow folder access"
+    "message": "Permitir acesso à pasta"
   },
   "modelFolderPermissionPage": {
-    "message": "Sakutto opens a grant tab. In Edge, choose “Ask every time I access” (equivalent to Chrome’s “Allow on every visit”; despite the name, no later prompts); in Chrome, choose “Allow on every visit”."
+    "message": "O Sakutto abre uma aba de permissão. No Edge, escolha “Ask every time I access” (equivalent to Chrome’s “Allow on every visit”; despite the name, no later prompts); no Chrome, escolha “Permitir em todos os acessos”."
   },
   "modelFolderPersistentHint": {
-    "message": "Quando o navegador pedir, escolha “Permitir em todas as visitas” no Chrome ou “Ask every time I access” no Edge (Chrome japonês: 「サイトアクセス時は常に許可」, Edge japonês: 「アクセスするたびに確認する」; equivalent to Chrome’s “Allow on every visit”; despite the name, no later prompts). Depois de reiniciar, não serão necessários mais cliques."
+    "message": "Quando o navegador pedir, escolha “Permitir em todos os acessos” no Chrome ou “Ask every time I access” no Edge (Chrome japonês: 「サイトアクセス時は常に許可」, Edge japonês: 「アクセスするたびに確認する」; equivalent to Chrome’s “Allow on every visit”; despite the name, no later prompts). Depois de reiniciar, não serão necessários mais cliques."
   },
   "modelFolderPickFailed": {
-    "message": "The folder could not be selected."
+    "message": "Não foi possível selecionar a pasta."
   },
   "modelFolderIntegrityFailed": {
-    "message": "The file $FILE$ is not the official PLaMo model, so Sakutto will not use it.",
+    "message": "O arquivo $FILE$ não é o modelo oficial do PLaMo, então o Sakutto não vai usá-lo.",
     "placeholders": {
       "file": {
         "content": "$1"
@@ -781,28 +781,28 @@
     }
   },
   "modelFolderEnableTabTitle": {
-    "message": "Keep folder access after restart"
+    "message": "Manter o acesso à pasta após reiniciar"
   },
   "modelFolderEnableTabBody": {
-    "message": "In Edge, choose “Ask every time I access” (equivalent to Chrome’s “Allow on every visit”; despite the name, no later prompts). In Chrome, choose “Allow on every visit” (Japanese Chrome: 「サイトアクセス時は常に許可」, Japanese Edge: 「アクセスするたびに確認する」). Either persistent choice keeps this folder allowed after restarts with no extra clicks."
+    "message": "No Edge, escolha “Ask every time I access” (equivalent to Chrome’s “Allow on every visit”; despite the name, no later prompts). No Chrome, escolha “Permitir em todos os acessos” (Chrome em japonês: 「サイトアクセス時は常に許可」, Edge em japonês: 「アクセスするたびに確認する」). Com qualquer uma dessas opções permanentes, a pasta continua permitida depois de reiniciar, sem cliques extras."
   },
   "modelFolderEnableTabHint": {
-    "message": "A this-time-only choice lasts only until a restart. Return here to grant access again. Translation still works from the browser copy."
+    "message": "Uma permissão só desta vez vale apenas até reiniciar. Volte aqui para permitir o acesso de novo. A tradução continua funcionando com a cópia do navegador."
   },
   "modelFolderEnableTabDone": {
-    "message": "Folder access is ready. This tab closes automatically."
+    "message": "O acesso à pasta está pronto. Esta aba fecha automaticamente."
   },
   "modelFolderEnableOneClick": {
-    "message": "Enable Sakutto"
+    "message": "Ativar o Sakutto"
   },
   "modelFolderBenefitsLead": {
-    "message": "A shared folder means:"
+    "message": "Com uma pasta compartilhada:"
   },
   "modelFolderBenefitShare": {
-    "message": "Other profiles and other Chromium browsers can use it right away, with no extra download."
+    "message": "Outros perfis e outros navegadores Chromium podem usá-lo na hora, sem baixar de novo."
   },
   "modelFolderBenefitSpace": {
-    "message": "One copy on disk, so you save space ($SIZE$).",
+    "message": "Uma só cópia no disco, então você economiza espaço ($SIZE$).",
     "placeholders": {
       "size": {
         "content": "$1"
@@ -810,7 +810,7 @@
     }
   },
   "modelFolderBenefitKeep": {
-    "message": "The file stays if you clear this browser's data. Pick the same folder again and you skip the download."
+    "message": "O arquivo continua lá se você limpar os dados deste navegador. Escolha a mesma pasta de novo e não precisa baixar outra vez."
   },
   "highQualityOffer": {
     "message": "Você pode experimentar o modelo de maior precisão (2B, cerca de 1.81 GB). A velocidade depende deste dispositivo."
@@ -1319,7 +1319,7 @@
     "message": "Arraste para mover a barra para qualquer lugar"
   },
   "engineFirefoxSingleThread": {
-    "message": "Firefox extension pages cannot use wasm threads, so CPU translation uses one thread."
+    "message": "As páginas de extensão do Firefox não podem usar threads wasm, então a tradução por CPU usa uma única thread."
   },
   "engineLinuxWebGpuHintUnsupported": {
     "message": "O Chrome no Linux muitas vezes precisa que o WebGPU seja ativado em chrome://flags/#enable-unsafe-webgpu e que o recurso Vulkan seja habilitado, seguido de uma reinicialização do Chrome. Enquanto isso, a tradução usa a CPU."
@@ -1409,13 +1409,13 @@
     "message": "Outros modelos que você carregar nesse servidor são da sua responsabilidade de licença. Os pesos do PLaMo continuam sob a PLaMo Community License."
   },
   "localServerParallelLabel": {
-    "message": "Concurrent requests"
+    "message": "Requisições simultâneas"
   },
   "localServerParallelHelp": {
-    "message": "How many completions the server may run at once (1–16). The page keeps extra requests ready so a finished slot is not left idle."
+    "message": "Quantas completions o servidor pode executar ao mesmo tempo (1–16). O padrão é 8. A página deixa requisições extras prontas para que um slot liberado não fique ocioso."
   },
   "localServerTestOkUnlisted": {
-    "message": "Connected. Completions work. The server listed no models — keep the model name you typed; it was not verified from /v1/models."
+    "message": "Conectado. As completions funcionam. O servidor não listou nenhum modelo: o nome de modelo digitado é mantido; ele não foi verificado em /v1/models."
   },
   "localServerExperimental": {
     "message": "Experimental: a precisão da tradução não é garantida. O resultado pode diferir do mecanismo integrado, inclusive com erros de tradução."
@@ -1634,7 +1634,7 @@
     "message": "Quando ativado, uma mensagem do Gmail aberta escrita em outro idioma mostra um pequeno aviso acima do corpo. A mensagem só é traduzida depois do clique. O Sakutto precisa de acesso a mail.google.com; conceda-o no popup ou na lista de sites."
   },
   "gmailBannerTranslated": {
-    "message": "Translated: $SOURCE$ → $TARGET$",
+    "message": "Traduzido: $SOURCE$ → $TARGET$",
     "placeholders": {
       "source": {
         "content": "$1"
@@ -1645,13 +1645,13 @@
     }
   },
   "gmailBannerShowTranslation": {
-    "message": "Show translation"
+    "message": "Mostrar tradução"
   },
   "gmailBannerMenu": {
-    "message": "Translation settings"
+    "message": "Configurações de tradução"
   },
   "gmailBannerTranslateNow": {
-    "message": "Translate $LANG$",
+    "message": "Traduzir do $LANG$",
     "placeholders": {
       "lang": {
         "content": "$1"
@@ -1659,7 +1659,7 @@
     }
   },
   "gmailBannerAlwaysTranslate": {
-    "message": "Always translate $LANG$",
+    "message": "Sempre traduzir do $LANG$",
     "placeholders": {
       "lang": {
         "content": "$1"
@@ -1667,7 +1667,7 @@
     }
   },
   "gmailBannerNeverTranslate": {
-    "message": "Never translate $LANG$",
+    "message": "Nunca traduzir do $LANG$",
     "placeholders": {
       "lang": {
         "content": "$1"
@@ -1675,22 +1675,22 @@
     }
   },
   "settingsGmailAutoLangs": {
-    "message": "Always translate these languages"
+    "message": "Sempre traduzir estes idiomas"
   },
   "settingsGmailNeverLangs": {
-    "message": "Never translate these languages"
+    "message": "Nunca traduzir estes idiomas"
   },
   "settingsGmailNoAutoLangs": {
-    "message": "No languages set to always translate."
+    "message": "Nenhum idioma definido para sempre traduzir."
   },
   "settingsGmailNoNeverLangs": {
-    "message": "No languages set to never translate."
+    "message": "Nenhum idioma definido para nunca traduzir."
   },
   "settingsGmailClearLangs": {
-    "message": "Clear"
+    "message": "Limpar"
   },
   "settingsGmailRemoveLang": {
-    "message": "Remove"
+    "message": "Remover"
   },
   "allSitesSetting": {
     "message": "Deixar o Sakutto pronto assim que uma página abrir (recomendado)"

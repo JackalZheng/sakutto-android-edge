@@ -21,10 +21,10 @@
     "message": "Nhạc giao điệu Nhật Bản"
   },
   "formalityPolite": {
-    "message": "Polite (です・ます)"
+    "message": "Lịch sự (です・ます)"
   },
   "formalityPlain": {
-    "message": "Plain (だ・である)"
+    "message": "Thông thường (だ・である)"
   },
   "displayLabel": {
     "message": "Phong cách đọc"
@@ -143,10 +143,10 @@
     "message": "Xem thấy trước"
   },
   "paceHelp": {
-    "message": "Dịch các đoạn văn ngay trước khi chúng cuộn vào màn hình. \"Look ahead further\" sẽ tải sớm thêm nội dung dưới gờ, giúp văn bản sẵn sàng ngay khi bạn cuộn trang. Đối với các ngôn ngữ mà PLaMo hỗ trợ, mọi dòng chữ đều đến từ PLaMo; bản thảo của Chrome không bao giờ được sử dụng."
+    "message": "Dịch các đoạn văn ngay trước khi chúng cuộn vào màn hình. \"Hãy nhìn xa hơn\" sẽ tải sớm thêm nội dung dưới gờ, giúp văn bản sẵn sàng ngay khi bạn cuộn trang. Đối với các ngôn ngữ mà PLaMo hỗ trợ, mọi dòng chữ đều đến từ PLaMo; bản thảo của Chrome không bao giờ được sử dụng."
   },
   "paceHelpFirefox": {
-    "message": "Dịch các đoạn văn ngay trước khi chúng cuộn vào màn hình. \"Look ahead further\" sẽ tải sớm thêm nội dung dưới gờ, giúp văn bản sẵn sàng ngay khi bạn cuộn trang. Đối với các ngôn ngữ mà PLaMo hỗ trợ, mọi dòng chữ đều đến từ PLaMo."
+    "message": "Dịch các đoạn văn ngay trước khi chúng cuộn vào màn hình. \"Hãy nhìn xa hơn\" sẽ tải sớm thêm nội dung dưới gờ, giúp văn bản sẵn sàng ngay khi bạn cuộn trang. Đối với các ngôn ngữ mà PLaMo hỗ trợ, mọi dòng chữ đều đến từ PLaMo."
   },
   "pageRate": {
     "message": "$TOKENS$ tok/s · $SEGMENTS$ seg/s",
@@ -211,7 +211,7 @@
     "message": "Các trọng số mô hình không được gộp lại. Chúng được tải xuống từ kho lưu trữ chính thức của Hugging Face khi chưa được lưu trữ trên thiết bị này."
   },
   "openOnboarding": {
-    "message": "Kết nối mở"
+    "message": "Mở hướng dẫn bắt đầu"
   },
   "machineTranslationNotice": {
     "message": "Các bản dịch là bản dịch máy được tạo bởi PLaMo."
@@ -250,10 +250,10 @@
     "message": "Lưu trong trình duyệt này"
   },
   "onboardingStoreFolder": {
-    "message": "Use a shared model folder (Chromium browsers)"
+    "message": "Dùng thư mục mô hình chia sẻ (trình duyệt Chromium)"
   },
   "onboardingStoreFolderHelp": {
-    "message": "For people who use Chrome, Edge, or another Chromium browser: one model copy is shared between them."
+    "message": "Dành cho người dùng Chrome, Edge hoặc trình duyệt Chromium khác: các trình duyệt dùng chung một bản mô hình."
   },
   "onboardingStartFailed": {
     "message": "Không thể khởi động thiết lập. Vui lòng thử lại."
@@ -590,7 +590,7 @@
     }
   },
   "onboardingReadyContext": {
-    "message": "Nhấp chuột phải vào trang và chọn \"Translate this page\". Đối với văn bản đã chọn, hãy chọn \"Translate the selected text\"."
+    "message": "Nhấp chuột phải vào trang và chọn \"Dịch trang này\". Đối với văn bản đã chọn, hãy chọn \"Dịch văn bản đã chọn\"."
   },
   "onboardingTry": {
     "message": "Thử trang mẫu"
@@ -736,10 +736,10 @@
     "message": "Sau khi nhấn Bắt đầu, hộp thoại chọn thư mục sẽ mở trong Documents. Hãy tạo hoặc chọn Documents/Sakutto, hoặc chọn thư mục hiện có nếu trình duyệt khác đã có mô hình. Bạn cũng có thể dùng bất kỳ thư mục nào có quyền ghi."
   },
   "modelFolderChoose": {
-    "message": "Choose model folder"
+    "message": "Chọn thư mục mô hình"
   },
   "modelFolderUsing": {
-    "message": "Using the folder $NAME$.",
+    "message": "Đang dùng thư mục $NAME$.",
     "placeholders": {
       "name": {
         "content": "$1"
@@ -747,25 +747,25 @@
     }
   },
   "modelFolderPermissionNeeded": {
-    "message": "Sakutto needs permission to read the shared model folder."
+    "message": "Sakutto cần quyền đọc thư mục mô hình chia sẻ."
   },
   "modelFolderPermissionPresent": {
-    "message": "The model is already in the folder. Allow access to use it."
+    "message": "Mô hình đã có trong thư mục. Hãy cho phép truy cập để dùng."
   },
   "modelFolderPermissionGrant": {
-    "message": "Allow folder access"
+    "message": "Cho phép truy cập thư mục"
   },
   "modelFolderPermissionPage": {
-    "message": "Sakutto opens a grant tab. In Edge, choose “Ask every time I access” (equivalent to Chrome’s “Allow on every visit”; despite the name, no later prompts); in Chrome, choose “Allow on every visit”."
+    "message": "Sakutto sẽ mở một thẻ cấp quyền. Trong Edge, hãy chọn “Ask every time I access” (equivalent to Chrome’s “Allow on every visit”; despite the name, no later prompts); trong Chrome, hãy chọn “Cho phép mỗi lần truy cập”."
   },
   "modelFolderPersistentHint": {
     "message": "Khi trình duyệt hỏi, hãy chọn “Cho phép mỗi lần truy cập” trong Chrome hoặc “Ask every time I access” trong Edge (Chrome tiếng Nhật: 「サイトアクセス時は常に許可」, Edge tiếng Nhật: 「アクセスするたびに確認する」; equivalent to Chrome’s “Allow on every visit”; despite the name, no later prompts). Sau khi khởi động lại, không cần nhấp thêm."
   },
   "modelFolderPickFailed": {
-    "message": "The folder could not be selected."
+    "message": "Không chọn được thư mục."
   },
   "modelFolderIntegrityFailed": {
-    "message": "The file $FILE$ is not the official PLaMo model, so Sakutto will not use it.",
+    "message": "Tệp $FILE$ không phải mô hình PLaMo chính thức, nên Sakutto sẽ không dùng.",
     "placeholders": {
       "file": {
         "content": "$1"
@@ -781,28 +781,28 @@
     }
   },
   "modelFolderEnableTabTitle": {
-    "message": "Keep folder access after restart"
+    "message": "Giữ quyền truy cập thư mục sau khi khởi động lại"
   },
   "modelFolderEnableTabBody": {
-    "message": "In Edge, choose “Ask every time I access” (equivalent to Chrome’s “Allow on every visit”; despite the name, no later prompts). In Chrome, choose “Allow on every visit” (Japanese Chrome: 「サイトアクセス時は常に許可」, Japanese Edge: 「アクセスするたびに確認する」). Either persistent choice keeps this folder allowed after restarts with no extra clicks."
+    "message": "Trong Edge, hãy chọn “Ask every time I access” (equivalent to Chrome’s “Allow on every visit”; despite the name, no later prompts). Trong Chrome, hãy chọn “Cho phép mỗi lần truy cập” (Chrome tiếng Nhật: 「サイトアクセス時は常に許可」, Edge tiếng Nhật: 「アクセスするたびに確認する」). Với một trong hai lựa chọn lâu dài này, thư mục vẫn được cho phép sau khi khởi động lại mà không cần bấm thêm."
   },
   "modelFolderEnableTabHint": {
-    "message": "A this-time-only choice lasts only until a restart. Return here to grant access again. Translation still works from the browser copy."
+    "message": "Quyền chỉ cấp cho lần này chỉ có hiệu lực đến khi khởi động lại. Hãy quay lại đây để cấp quyền lần nữa. Việc dịch vẫn hoạt động bằng bản sao trong trình duyệt."
   },
   "modelFolderEnableTabDone": {
-    "message": "Folder access is ready. This tab closes automatically."
+    "message": "Quyền truy cập thư mục đã sẵn sàng. Thẻ này sẽ tự đóng."
   },
   "modelFolderEnableOneClick": {
-    "message": "Enable Sakutto"
+    "message": "Bật Sakutto"
   },
   "modelFolderBenefitsLead": {
-    "message": "A shared folder means:"
+    "message": "Khi dùng thư mục chia sẻ:"
   },
   "modelFolderBenefitShare": {
-    "message": "Other profiles and other Chromium browsers can use it right away, with no extra download."
+    "message": "Hồ sơ khác và trình duyệt Chromium khác có thể dùng ngay, không cần tải thêm."
   },
   "modelFolderBenefitSpace": {
-    "message": "One copy on disk, so you save space ($SIZE$).",
+    "message": "Chỉ một bản trên ổ đĩa, nên tiết kiệm dung lượng ($SIZE$).",
     "placeholders": {
       "size": {
         "content": "$1"
@@ -810,7 +810,7 @@
     }
   },
   "modelFolderBenefitKeep": {
-    "message": "The file stays if you clear this browser's data. Pick the same folder again and you skip the download."
+    "message": "Tệp vẫn còn khi bạn xóa dữ liệu của trình duyệt này. Chọn lại cùng thư mục là không cần tải lại."
   },
   "highQualityOffer": {
     "message": "Bạn có thể dùng thử mô hình có độ chính xác cao hơn (2B, khoảng 1,81 GB). Tốc độ tùy thuộc vào thiết bị này."
@@ -915,10 +915,10 @@
     "message": "Áp dụng cho"
   },
   "listSeparator": {
-    "message": ","
+    "message": ", "
   },
   "openTyped": {
-    "message": "Dịch văn bản đánh văn"
+    "message": "Dịch văn bản đã nhập"
   },
   "typedLead": {
     "message": "Nhập hoặc dán văn bản và dịch nó bằng cùng một mô hình PLaMo mà bản dịch trang sử dụng. Không có gì rời khỏi thiết bị này."
@@ -978,7 +978,7 @@
     "message": "Dừng lại"
   },
   "typedClear": {
-    "message": "Rõ ràng"
+    "message": "Xóa"
   },
   "typedCopy": {
     "message": "Sao chép"
@@ -1319,7 +1319,7 @@
     "message": "Kéo để đặt thanh ở bất kỳ đâu"
   },
   "engineFirefoxSingleThread": {
-    "message": "Firefox extension pages cannot use wasm threads, so CPU translation uses one thread."
+    "message": "Trang tiện ích của Firefox không dùng được luồng wasm, nên dịch bằng CPU chỉ dùng một luồng."
   },
   "engineLinuxWebGpuHintUnsupported": {
     "message": "Chrome trên Linux thường cần bật WebGPU tại chrome://flags/#enable-unsafe-webgpu và tính năng Vulkan, sau đó khởi động lại Chrome. Trong lúc đó, bản dịch sẽ dùng CPU."
@@ -1328,7 +1328,7 @@
     "message": "WebGPU đã được bật nhưng không tìm thấy bộ điều hợp GPU nào dùng được. Bản dịch bằng GPU cần shader-f16; hãy kiểm tra trình điều khiển và hỗ trợ Vulkan, ví dụ tại chrome://gpu. Trong lúc đó, bản dịch sẽ dùng CPU."
   },
   "tierCpu1": {
-    "message": "CPU (1 thread)"
+    "message": "CPU (1 luồng)"
   },
   "runtimeLocalServer": {
     "message": "Máy chủ cục bộ (thử nghiệm)"
@@ -1409,13 +1409,13 @@
     "message": "Giấy phép các mô hình khác trên máy chủ đó là trách nhiệm của bạn. Trọng số PLaMo vẫn theo PLaMo Community License."
   },
   "localServerParallelLabel": {
-    "message": "Concurrent requests"
+    "message": "Số yêu cầu đồng thời"
   },
   "localServerParallelHelp": {
-    "message": "How many completions the server may run at once (1–16). The page keeps extra requests ready so a finished slot is not left idle."
+    "message": "Số completion mà máy chủ có thể chạy cùng lúc (1–16). Mặc định là 8. Trang luôn chuẩn bị sẵn thêm yêu cầu để ô vừa xong không bị bỏ trống."
   },
   "localServerTestOkUnlisted": {
-    "message": "Connected. Completions work. The server listed no models — keep the model name you typed; it was not verified from /v1/models."
+    "message": "Đã kết nối. Completions hoạt động. Máy chủ không liệt kê mô hình nào — giữ nguyên tên mô hình bạn đã nhập; tên này chưa được kiểm tra qua /v1/models."
   },
   "localServerExperimental": {
     "message": "Thử nghiệm: không đảm bảo độ chính xác của bản dịch. Kết quả có thể khác công cụ tích hợp, kể cả dịch sai."
@@ -1634,7 +1634,7 @@
     "message": "Khi bật, email Gmail đang mở được viết bằng ngôn ngữ khác sẽ hiện một dải nhỏ phía trên nội dung. Email chỉ được dịch sau khi bạn nhấp. Sakutto cần quyền truy cập mail.google.com; hãy cấp quyền từ cửa sổ bật lên hoặc danh sách trang web."
   },
   "gmailBannerTranslated": {
-    "message": "Translated: $SOURCE$ → $TARGET$",
+    "message": "Đã dịch: $SOURCE$ → $TARGET$",
     "placeholders": {
       "source": {
         "content": "$1"
@@ -1645,13 +1645,13 @@
     }
   },
   "gmailBannerShowTranslation": {
-    "message": "Show translation"
+    "message": "Hiện bản dịch"
   },
   "gmailBannerMenu": {
-    "message": "Translation settings"
+    "message": "Cài đặt dịch"
   },
   "gmailBannerTranslateNow": {
-    "message": "Translate $LANG$",
+    "message": "Dịch từ $LANG$",
     "placeholders": {
       "lang": {
         "content": "$1"
@@ -1659,7 +1659,7 @@
     }
   },
   "gmailBannerAlwaysTranslate": {
-    "message": "Always translate $LANG$",
+    "message": "Luôn dịch từ $LANG$",
     "placeholders": {
       "lang": {
         "content": "$1"
@@ -1667,7 +1667,7 @@
     }
   },
   "gmailBannerNeverTranslate": {
-    "message": "Never translate $LANG$",
+    "message": "Không bao giờ dịch từ $LANG$",
     "placeholders": {
       "lang": {
         "content": "$1"
@@ -1675,22 +1675,22 @@
     }
   },
   "settingsGmailAutoLangs": {
-    "message": "Always translate these languages"
+    "message": "Luôn dịch các ngôn ngữ này"
   },
   "settingsGmailNeverLangs": {
-    "message": "Never translate these languages"
+    "message": "Không bao giờ dịch các ngôn ngữ này"
   },
   "settingsGmailNoAutoLangs": {
-    "message": "No languages set to always translate."
+    "message": "Chưa có ngôn ngữ nào được đặt để luôn dịch."
   },
   "settingsGmailNoNeverLangs": {
-    "message": "No languages set to never translate."
+    "message": "Chưa có ngôn ngữ nào được đặt để không bao giờ dịch."
   },
   "settingsGmailClearLangs": {
-    "message": "Clear"
+    "message": "Xóa tất cả"
   },
   "settingsGmailRemoveLang": {
-    "message": "Remove"
+    "message": "Xóa"
   },
   "allSitesSetting": {
     "message": "Để Sakutto sẵn sàng ngay khi trang mở ra (khuyên dùng)"

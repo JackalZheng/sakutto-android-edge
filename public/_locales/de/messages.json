@@ -21,10 +21,10 @@
     "message": "Japanischer Ton"
   },
   "formalityPolite": {
-    "message": "Polite (です・ます)"
+    "message": "Höflich (です・ます)"
   },
   "formalityPlain": {
-    "message": "Plain (だ・である)"
+    "message": "Schlicht (だ・である)"
   },
   "displayLabel": {
     "message": "Lesestil"
@@ -134,7 +134,7 @@
     "message": "Noch kein WebGPU-Bericht."
   },
   "paceLabel": {
-    "message": "Look-ahead"
+    "message": "Vorausladen"
   },
   "paceFast": {
     "message": "Blicke weiter voraus"
@@ -143,10 +143,10 @@
     "message": "Sichtbar zuerst"
   },
   "paceHelp": {
-    "message": "Übersetzt Absätze unmittelbar bevor sie sich anzeigen. „Look ahead further“ fährt weitere Texte unter der Folie vor, sodass der Text bereits beim Scrollen fertig ist. Für die von PLaMo unterstützten Sprachen stammt jede Zeile aus PLaMo; der Entwurf von Chrome wird nie verwendet."
+    "message": "Übersetzt Absätze unmittelbar bevor sie sich anzeigen. „Blicke weiter voraus“ fährt weitere Texte unter der Folie vor, sodass der Text bereits beim Scrollen fertig ist. Für die von PLaMo unterstützten Sprachen stammt jede Zeile aus PLaMo; der Entwurf von Chrome wird nie verwendet."
   },
   "paceHelpFirefox": {
-    "message": "Übersetzt Absätze unmittelbar bevor sie sich anzeigen. „Look ahead further“ fährt weitere Texte unter der Folie vor, sodass der Text bereits beim Scrollen fertig ist. Für die von PLaMo unterstützten Sprachen stammt jede Zeile aus PLaMo."
+    "message": "Übersetzt Absätze unmittelbar bevor sie sich anzeigen. „Blicke weiter voraus“ fährt weitere Texte unter der Folie vor, sodass der Text bereits beim Scrollen fertig ist. Für die von PLaMo unterstützten Sprachen stammt jede Zeile aus PLaMo."
   },
   "pageRate": {
     "message": "$TOKENS$ tok/s · $SEGMENTS$ seg/s",
@@ -211,7 +211,7 @@
     "message": "Die Modellgewichte werden nicht bündelt. Sie werden aus dem offiziellen Hugging-Face-Repository heruntergeladen, sofern sie noch nicht auf diesem Gerät gespeichert sind."
   },
   "openOnboarding": {
-    "message": "Offenes Onboarding"
+    "message": "Ersteinrichtung öffnen"
   },
   "machineTranslationNotice": {
     "message": "Übersetzungen sind maschinelle Übersetzungen, die von PLaMo erstellt wurden."
@@ -241,7 +241,7 @@
     "message": "Schließen"
   },
   "onboardingStart": {
-    "message": "Zustimmung auf die Lizenz und Start"
+    "message": "Lizenz zustimmen und starten"
   },
   "onboardingStoreLegend": {
     "message": "Speicherort des Modells"
@@ -250,10 +250,10 @@
     "message": "In diesem Browser speichern"
   },
   "onboardingStoreFolder": {
-    "message": "Use a shared model folder (Chromium browsers)"
+    "message": "Gemeinsamen Modellordner verwenden (Chromium-Browser)"
   },
   "onboardingStoreFolderHelp": {
-    "message": "For people who use Chrome, Edge, or another Chromium browser: one model copy is shared between them."
+    "message": "Für alle, die Chrome, Edge oder einen anderen Chromium-Browser nutzen: Alle Browser teilen sich eine Kopie des Modells."
   },
   "onboardingStartFailed": {
     "message": "Die Einrichtung konnte nicht gestartet werden. Bitte versuchen Sie es erneut."
@@ -408,7 +408,7 @@
     "message": "Die Sprache und der Lesestil hier folgen der Website. Die oben genannten Einstellungen werden verwendet, wenn eine Website keine eigene Auswahl bietet."
   },
   "alwaysTranslateSite": {
-    "message": "Übertragen Sie diese Seite immer"
+    "message": "Diese Website immer übersetzen"
   },
   "shortcutHeading": {
     "message": "Tastenkürzel"
@@ -446,7 +446,7 @@
     }
   },
   "runtimeDownloading": {
-    "message": "Downloading $PERCENT$% ($RECEIVED$ / $TOTAL$)",
+    "message": "Download läuft: $PERCENT$% ($RECEIVED$ / $TOTAL$)",
     "placeholders": {
       "percent": {
         "content": "$1"
@@ -505,7 +505,7 @@
     "message": " (PLaMo)"
   },
   "onboardingStartNotice": {
-    "message": "Mit dem Drücken von „Agree to the license and start“ erklären Sie sich mit der gesamten PLaMo Community License einverstanden."
+    "message": "Mit dem Drücken von „Lizenz zustimmen und starten“ erklären Sie sich mit der gesamten PLaMo Community License einverstanden."
   },
   "onboardingCommercialHeading": {
     "message": "PLaMo-Nutzungsbedingungen"
@@ -538,7 +538,7 @@
     "message": "Wenn Sie unter 18 Jahre alt sind oder anderweitig nicht alt genug, um einen Vertrag selbst abzuschließen, ist die Zustimmung eines Elternteils oder eines Erziehungsberechtigten erforderlich."
   },
   "onboardingConsentSentence": {
-    "message": "Mit dem Drücken von „Agree to the license and start“ erklären Sie sich mit der PLaMo Community License einverstanden."
+    "message": "Mit dem Drücken von „Lizenz zustimmen und starten“ erklären Sie sich mit der PLaMo Community License einverstanden."
   },
   "onboardingOtherLicenses": {
     "message": "Weitere Lizenzinformationen"
@@ -736,10 +736,10 @@
     "message": "Nach dem Klicken auf „Start“ öffnet sich ein Ordnerdialog in „Dokumente“. Erstellen oder wählen Sie „Dokumente/Sakutto“, oder wählen Sie den vorhandenen Ordner, falls ein anderer Browser die Modelle bereits enthält. Jeder beschreibbare Ordner funktioniert ebenfalls."
   },
   "modelFolderChoose": {
-    "message": "Choose model folder"
+    "message": "Modellordner auswählen"
   },
   "modelFolderUsing": {
-    "message": "Using the folder $NAME$.",
+    "message": "Ordner $NAME$ wird verwendet.",
     "placeholders": {
       "name": {
         "content": "$1"
@@ -747,25 +747,25 @@
     }
   },
   "modelFolderPermissionNeeded": {
-    "message": "Sakutto needs permission to read the shared model folder."
+    "message": "Sakutto benötigt die Berechtigung, den gemeinsamen Modellordner zu lesen."
   },
   "modelFolderPermissionPresent": {
-    "message": "The model is already in the folder. Allow access to use it."
+    "message": "Das Modell liegt bereits im Ordner. Erlauben Sie den Zugriff, um es zu verwenden."
   },
   "modelFolderPermissionGrant": {
-    "message": "Allow folder access"
+    "message": "Ordnerzugriff erlauben"
   },
   "modelFolderPermissionPage": {
-    "message": "Sakutto opens a grant tab. In Edge, choose “Ask every time I access” (equivalent to Chrome’s “Allow on every visit”; despite the name, no later prompts); in Chrome, choose “Allow on every visit”."
+    "message": "Sakutto öffnet einen Tab zum Erteilen der Berechtigung. Wählen Sie in Edge “Ask every time I access” (equivalent to Chrome’s “Allow on every visit”; despite the name, no later prompts), in Chrome „Bei jedem Besuch zulassen“."
   },
   "modelFolderPersistentHint": {
-    "message": "Wählen Sie im Browserdialog in Chrome „Auf jeder Website zulassen“ oder in Edge “Ask every time I access” (japanisches Chrome: 「サイトアクセス時は常に許可」, japanisches Edge: 「アクセスするたびに確認する」; equivalent to Chrome’s “Allow on every visit”; despite the name, no later prompts). Nach einem Neustart sind dann keine weiteren Klicks nötig."
+    "message": "Wählen Sie im Browserdialog in Chrome „Bei jedem Besuch zulassen“ oder in Edge “Ask every time I access” (japanisches Chrome: 「サイトアクセス時は常に許可」, japanisches Edge: 「アクセスするたびに確認する」; equivalent to Chrome’s “Allow on every visit”; despite the name, no later prompts). Nach einem Neustart sind dann keine weiteren Klicks nötig."
   },
   "modelFolderPickFailed": {
-    "message": "The folder could not be selected."
+    "message": "Der Ordner konnte nicht ausgewählt werden."
   },
   "modelFolderIntegrityFailed": {
-    "message": "The file $FILE$ is not the official PLaMo model, so Sakutto will not use it.",
+    "message": "Die Datei $FILE$ ist nicht das offizielle PLaMo-Modell, daher verwendet Sakutto sie nicht.",
     "placeholders": {
       "file": {
         "content": "$1"
@@ -781,28 +781,28 @@
     }
   },
   "modelFolderEnableTabTitle": {
-    "message": "Keep folder access after restart"
+    "message": "Ordnerzugriff nach einem Neustart beibehalten"
   },
   "modelFolderEnableTabBody": {
-    "message": "In Edge, choose “Ask every time I access” (equivalent to Chrome’s “Allow on every visit”; despite the name, no later prompts). In Chrome, choose “Allow on every visit” (Japanese Chrome: 「サイトアクセス時は常に許可」, Japanese Edge: 「アクセスするたびに確認する」). Either persistent choice keeps this folder allowed after restarts with no extra clicks."
+    "message": "Wählen Sie in Edge “Ask every time I access” (equivalent to Chrome’s “Allow on every visit”; despite the name, no later prompts). Wählen Sie in Chrome „Bei jedem Besuch zulassen“ (japanisches Chrome: 「サイトアクセス時は常に許可」, japanisches Edge: 「アクセスするたびに確認する」). Mit beiden dauerhaften Optionen bleibt dieser Ordner auch nach einem Neustart erlaubt, ohne weitere Klicks."
   },
   "modelFolderEnableTabHint": {
-    "message": "A this-time-only choice lasts only until a restart. Return here to grant access again. Translation still works from the browser copy."
+    "message": "Eine Erlaubnis nur für dieses Mal gilt nur bis zum nächsten Neustart. Kehren Sie dann hierher zurück, um den Zugriff erneut zu erlauben. Die Übersetzung funktioniert weiterhin mit der Kopie im Browser."
   },
   "modelFolderEnableTabDone": {
-    "message": "Folder access is ready. This tab closes automatically."
+    "message": "Der Ordnerzugriff ist eingerichtet. Dieser Tab schließt sich automatisch."
   },
   "modelFolderEnableOneClick": {
-    "message": "Enable Sakutto"
+    "message": "Sakutto aktivieren"
   },
   "modelFolderBenefitsLead": {
-    "message": "A shared folder means:"
+    "message": "Ein gemeinsamer Ordner bedeutet:"
   },
   "modelFolderBenefitShare": {
-    "message": "Other profiles and other Chromium browsers can use it right away, with no extra download."
+    "message": "Andere Profile und andere Chromium-Browser können es sofort nutzen, ohne erneuten Download."
   },
   "modelFolderBenefitSpace": {
-    "message": "One copy on disk, so you save space ($SIZE$).",
+    "message": "Nur eine Kopie auf der Festplatte, das spart Speicherplatz ($SIZE$).",
     "placeholders": {
       "size": {
         "content": "$1"
@@ -810,7 +810,7 @@
     }
   },
   "modelFolderBenefitKeep": {
-    "message": "The file stays if you clear this browser's data. Pick the same folder again and you skip the download."
+    "message": "Die Datei bleibt erhalten, wenn Sie die Daten dieses Browsers löschen. Wählen Sie denselben Ordner erneut, entfällt der Download."
   },
   "highQualityOffer": {
     "message": "Sie können das Modell mit höherer Genauigkeit ausprobieren (2B, ca. 1,81 GB). Die Geschwindigkeit hängt von diesem Gerät ab."
@@ -915,7 +915,7 @@
     "message": "gilt für"
   },
   "listSeparator": {
-    "message": ","
+    "message": ", "
   },
   "openTyped": {
     "message": "Geschriebene Texte übersetzen"
@@ -978,7 +978,7 @@
     "message": "Stoppen"
   },
   "typedClear": {
-    "message": "Klar"
+    "message": "Leeren"
   },
   "typedCopy": {
     "message": "Kopieren"
@@ -1323,7 +1323,7 @@
     "message": "Ziehen, um die Leiste beliebig zu verschieben"
   },
   "engineFirefoxSingleThread": {
-    "message": "Firefox extension pages cannot use wasm threads, so CPU translation uses one thread."
+    "message": "Erweiterungsseiten in Firefox können keine wasm-Threads verwenden, daher nutzt die CPU-Übersetzung einen Thread."
   },
   "engineLinuxWebGpuHintUnsupported": {
     "message": "Chrome unter Linux benötigt oft WebGPU unter chrome://flags/#enable-unsafe-webgpu sowie die Vulkan-Funktion und danach einen Neustart von Chrome. In der Zwischenzeit wird die CPU-Übersetzung verwendet."
@@ -1332,7 +1332,7 @@
     "message": "WebGPU ist aktiviert, aber kein nutzbarer GPU-Adapter wurde gefunden. Die GPU-Übersetzung benötigt shader-f16; prüfen Sie daher Treiber und Vulkan-Unterstützung, z. B. unter chrome://gpu. In der Zwischenzeit wird die CPU-Übersetzung verwendet."
   },
   "tierCpu1": {
-    "message": "CPU (1 thread)"
+    "message": "CPU (1 Thread)"
   },
   "runtimeLocalServer": {
     "message": "Lokaler Server (experimentell)"
@@ -1413,13 +1413,13 @@
     "message": "Andere Modelle auf diesem Server sind Ihre Lizenzverantwortung. PLaMo-Gewichte bleiben unter der PLaMo Community License."
   },
   "localServerParallelLabel": {
-    "message": "Concurrent requests"
+    "message": "Gleichzeitige Anfragen"
   },
   "localServerParallelHelp": {
-    "message": "How many completions the server may run at once (1–16). The page keeps extra requests ready so a finished slot is not left idle."
+    "message": "Wie viele Completions der Server gleichzeitig ausführen darf (1–16). Standard ist 8. Die Seite hält zusätzliche Anfragen bereit, damit ein frei gewordener Slot nicht ungenutzt bleibt."
   },
   "localServerTestOkUnlisted": {
-    "message": "Connected. Completions work. The server listed no models — keep the model name you typed; it was not verified from /v1/models."
+    "message": "Verbunden. Completions funktionieren. Der Server hat keine Modelle aufgelistet – der eingegebene Modellname wird beibehalten; er wurde nicht über /v1/models geprüft."
   },
   "localServerExperimental": {
     "message": "Experimentell: Die Übersetzungsgenauigkeit ist nicht garantiert. Das Ergebnis kann von der eingebauten Engine abweichen, auch mit Fehlübersetzungen."
@@ -1638,7 +1638,7 @@
     "message": "Wenn dies eingeschaltet ist, zeigt eine geöffnete Gmail-Nachricht in einer anderen Sprache einen kleinen Hinweis über dem Text. Übersetzt wird erst nach einem Klick. Sakutto benötigt Zugriff auf mail.google.com; erlaube ihn im Popup oder in der Website-Liste."
   },
   "gmailBannerTranslated": {
-    "message": "Translated: $SOURCE$ → $TARGET$",
+    "message": "Übersetzt: $SOURCE$ → $TARGET$",
     "placeholders": {
       "source": {
         "content": "$1"
@@ -1649,13 +1649,13 @@
     }
   },
   "gmailBannerShowTranslation": {
-    "message": "Show translation"
+    "message": "Übersetzung anzeigen"
   },
   "gmailBannerMenu": {
-    "message": "Translation settings"
+    "message": "Übersetzungseinstellungen"
   },
   "gmailBannerTranslateNow": {
-    "message": "Translate $LANG$",
+    "message": "$LANG$ übersetzen",
     "placeholders": {
       "lang": {
         "content": "$1"
@@ -1663,7 +1663,7 @@
     }
   },
   "gmailBannerAlwaysTranslate": {
-    "message": "Always translate $LANG$",
+    "message": "$LANG$ immer übersetzen",
     "placeholders": {
       "lang": {
         "content": "$1"
@@ -1671,7 +1671,7 @@
     }
   },
   "gmailBannerNeverTranslate": {
-    "message": "Never translate $LANG$",
+    "message": "$LANG$ nie übersetzen",
     "placeholders": {
       "lang": {
         "content": "$1"
@@ -1679,22 +1679,22 @@
     }
   },
   "settingsGmailAutoLangs": {
-    "message": "Always translate these languages"
+    "message": "Diese Sprachen immer übersetzen"
   },
   "settingsGmailNeverLangs": {
-    "message": "Never translate these languages"
+    "message": "Diese Sprachen nie übersetzen"
   },
   "settingsGmailNoAutoLangs": {
-    "message": "No languages set to always translate."
+    "message": "Es sind keine Sprachen festgelegt, die immer übersetzt werden."
   },
   "settingsGmailNoNeverLangs": {
-    "message": "No languages set to never translate."
+    "message": "Es sind keine Sprachen festgelegt, die nie übersetzt werden."
   },
   "settingsGmailClearLangs": {
-    "message": "Clear"
+    "message": "Leeren"
   },
   "settingsGmailRemoveLang": {
-    "message": "Remove"
+    "message": "Entfernen"
   },
   "allSitesSetting": {
     "message": "Sakutto einsatzbereit machen, sobald eine Seite geöffnet wird (empfohlen)"
