@@ -220,8 +220,10 @@ const PANEL_STYLE = `
 }
 .toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  justify-content: flex-end;
+  gap: 2px 6px;
   min-width: 0;
 }
 .chip {
@@ -258,11 +260,9 @@ const PANEL_STYLE = `
   font-size: 16px;
 }
 .hint {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  flex: 1 1 0;
+  min-width: 5.5em;
+  overflow-wrap: anywhere;
   color: #5b6675;
   font-size: 11px;
 }
@@ -297,6 +297,8 @@ const PANEL_STYLE = `
 .card.dark .handle:hover, .card.dark .handle:focus-visible { background: rgb(255 255 255 / 10%); }
 .handle:active { cursor: grabbing; }
 button.more {
+  /* The leading controls stay on the left when the hint and buttons wrap below them. */
+  margin-inline-end: auto;
   padding: 0;
   width: 22px;
   height: 22px;
