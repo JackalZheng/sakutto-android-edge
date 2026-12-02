@@ -970,7 +970,8 @@ function* visitBlock(
   // its own, so the container is yielded for its loose text and the walk continues.
   if (items && !rows && ownsText(element)) {
     yield element;
-    if (!hasBlockChild(element, probe)) return;
+    yield* visitUnfoldedDescendants(element, probe, layout, 'item', repeatedCells);
+    return;
   }
 
   // A slot container with no child elements at all. Descending would find nothing to yield.
@@ -986,20 +987,37 @@ function* visitBlock(
 }
 
 /**
- * A nested block directly under this element. `buildFrame` leaves a nested block out of the
- * segment (it is a segment of its own), so a container that also owns text must keep walking
- * into them or their copy is never visited.
- *
- * Only real block elements count: a `<span>` inside a flex row is blockified by the engine,
- * but it is still folded into the parent's segment as a placeholder, so descending into it
- * would translate the same words twice.
+ * Visits nested block elements and empty shadow hosts under a flex/grid container whose
+ * non-block children are already folded into the parent's segment by `buildFrame`.
+ * Inline wrappers (such as `<a><div>Nested copy</div></a>`) are descended through without
+ * yielding the wrapper itself, so folded inline text is never claimed twice while
+ * independent block descendants remain translatable.
  */
-function hasBlockChild(element: Element, probe: VisibilityProbe): boolean {
-  for (const child of element.children) {
+function* visitUnfoldedDescendants(
+  parent: Element,
+  probe: VisibilityProbe,
+  layout: LayoutProbe,
+  context: WalkContext,
+  repeatedCells: ReadonlySet<string>,
+): Generator<Element> {
+  // Mirror `buildFrame`: non-block children fold into `parent` when `parent` owns direct
+  // text or the child lays out inline. Anything else (including `display: block` spans inside
+  // a text-free inline wrapper such as `<a><span style="display:block">...</span></a>`) is
+  // left out of the parent segment and must be visited as its own block.
+  const foldChildren = ownsText(parent);
+  for (const child of parent.children) {
     if (isSkipped(child, probe)) continue;
-    if (isBlockElement(child)) return true;
+    const folded =
+      !isBlockElement(child) &&
+      !(child.shadowRoot && child.childNodes.length === 0) &&
+      (foldChildren || layout.inline(child));
+    if (!folded) {
+      yield* visitBlock(child, probe, layout, context, repeatedCells);
+    } else {
+      if (probe.skipped(child)) continue;
+      yield* visitUnfoldedDescendants(child, probe, layout, 'flow', repeatedCells);
+    }
   }
-  return false;
 }
 
 /**

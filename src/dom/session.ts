@@ -1326,10 +1326,24 @@ export class PageSession {
    * prose but that produced no job is reported, so a page whose collector found too
    * little can no longer present "Translated" over an English column.
    */
+  private hasOwnedSlotAncestor(block: Element, model: SegmentModel): boolean {
+    const slots = new Set(allSlots(model).map((slot) => slot.node));
+    if (slots.size === 0) return false;
+    for (let current = block.parentElement; current; current = current.parentElement) {
+      const ancestor = this.liveByBlock.get(current);
+      if (!ancestor?.model) continue;
+      for (const slot of allSlots(ancestor.model)) {
+        if (slots.has(slot.node)) return true;
+      }
+    }
+    return false;
+  }
+
   private addBlock(block: Element, index: number): void {
     if (this.liveByBlock.has(block)) return;
 
     const model = buildSegment(block);
+    if (model && this.hasOwnedSlotAncestor(block, model)) return;
     if (
       isAlreadyTargetLanguage(
         block,
