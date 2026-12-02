@@ -115,6 +115,7 @@ const PATCH_MARKERS: ReadonlyArray<readonly [string, string]> = [
   ],
   ['llama.cpp/src/llama-vocab.cpp', 'std::unordered_map<std::string, piece_info> pieces;'],
   ['llama.cpp/src/llama-vocab.cpp', 'std::vector<std::array<int32_t, 4>> table_;'],
+  ['cpp/wllama-context.h', 'safe_json_to_str(data_json)'],
 ];
 
 function git(args: readonly string[], cwd = CHECKOUT_DIR): Promise<string> {

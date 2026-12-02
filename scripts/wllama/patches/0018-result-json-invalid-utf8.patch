@@ -1,0 +1,30 @@
+Keep a token that is not whole UTF-8 from failing the request.
+
+PLaMo falls back to single bytes for text its vocabulary does not hold,
+so a token can be one byte of a longer character, and a byte the model
+gets wrong is no character at all. get_result() dumped the result with
+the strict json dump(), which throws on such a string. wllama_action()
+then returned without a result and without writing its length, and the
+caller read the first four bytes of its own request ("GLUE") as the
+length: "Invalid typed array length: 1163217991".
+
+The result is now written with llama.cpp's safe_json_to_str(), as
+llama-server writes its own: the byte becomes U+FFFD and the request
+goes on.
+
+diff --git a/cpp/wllama-context.h b/cpp/wllama-context.h
+index 29f890b7..ce08df6c 100644
+--- a/cpp/wllama-context.h
++++ b/cpp/wllama-context.h
+@@ -922,7 +922,10 @@ struct wllama_context
+ 
+     res.success.value = true;
+     res.has_more.value = has_more;
+-    res.data_json.value = result ? data_json.dump() : "";
++    // A token is not always whole UTF-8: PLaMo falls back to single bytes, and a byte the model
++    // gets wrong is no character at all. The strict dump() threw on it, the action returned
++    // without a result, and the caller read the request's own header as the result length.
++    res.data_json.value = result ? safe_json_to_str(data_json) : "";
+     res.is_error.value = is_error;
+ 
+     if (!has_more)

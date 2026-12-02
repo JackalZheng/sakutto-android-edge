@@ -384,4 +384,19 @@ bool ggml_webgpu_correctness_probe(webgpu_context ctx) {
     expect(patch).not.toMatch(/^[+-].*encode/m);
     expect(patch.match(/^diff --git /gm)).toHaveLength(1);
   });
+
+  it('writes a result with a broken UTF-8 token instead of failing the action', () => {
+    const patch = readFileSync(
+      new URL('../scripts/wllama/patches/0018-result-json-invalid-utf8.patch', import.meta.url),
+      'utf8',
+    );
+    // the strict dump() throws on a token that is one byte of a character
+    expect(patch).toContain('-    res.data_json.value = result ? data_json.dump() : "";');
+    expect(patch).toContain(
+      '+    res.data_json.value = result ? safe_json_to_str(data_json) : "";',
+    );
+    // nothing else of the result changes
+    expect(patch.match(/^-[^-]/gm)).toHaveLength(1);
+    expect(patch.match(/^diff --git /gm)).toHaveLength(1);
+  });
 });

@@ -823,6 +823,46 @@ build is left out: it returned in 85 ms because the model had not been released.
 - Firefox.
 - A vocabulary of another model, such as the 2B model, other than the random ones above.
 
+## A token that is not whole UTF-8
+
+`0018-result-json-invalid-utf8.patch` changes one line of `get_result` in
+`cpp/wllama-context.h`.
+
+PLaMo writes text its vocabulary does not hold as single bytes, so one token can be one byte of
+a longer character. llama.cpp holds such bytes back until the character is complete. A byte the
+model gets wrong never becomes a character: it is passed on as it is. `get_result` wrote the
+result with the strict `json::dump()`, which throws on a string that is not UTF-8.
+`wllama_action` caught the exception and returned without a result and without writing the
+result's length. The worker reads that length from the first four bytes of the request buffer,
+found the request's own `GLUE` header there, and failed with
+`Invalid typed array length: 1163217991`. The extension takes an error of that kind for a lost
+GPU, reloads the model and sends the same text again.
+
+### What the patch changes
+
+- The result is written with llama.cpp's `safe_json_to_str()`, which `llama-server` uses for
+  its own responses. The byte becomes U+FFFD in the text and the request goes on.
+
+### Measurements (2026-12-01)
+
+Windows 11, Chromium 159, RTX 4090, the extension with the 0.8B model, sixteen WebGPU sequences.
+The builds are this tree's patched sources up to `0017` and up to `0018`, compiled with the
+local emsdk 4.0.20 and the flags of the Docker recipe.
+
+- One paragraph of the Hindi Wikipedia article on Earth, translated to Japanese. Its unit
+  `87 एमडब्ल्यू एम -2` makes the model write a single-byte token after `87`. Without the patch
+  the request failed seven times out of seven and the page stayed untranslated; a page of forty
+  paragraphs of the same article never finished. With the patch the paragraph is translated
+  (`87` is followed by U+FFFD) and the forty paragraphs finish without an error.
+- The engine alone, 166 texts in a fixed order, sixteen sequences: every text was the same as
+  without the patch in two loads of two rounds each.
+
+### What was not measured
+
+- The Docker build and the compat build of the patched tree.
+- Firefox, and any GPU other than this one. The change is in the CPU-side code that hands a
+  result to JavaScript.
+
 ## Compatibility builds
 
 `needCompat()` (missing JSPI or memory64) selects the compat files automatically. The compat build
