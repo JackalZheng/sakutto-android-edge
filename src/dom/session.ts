@@ -3240,7 +3240,7 @@ export class PageSession {
     }
     const base =
       view.pending > 0
-        ? this.labels.barProgress(view.done, view.total)
+        ? this.labels.barProgress(wholeBlocks(view), view.total)
         : view.skipped > 0
           ? this.labels.barPartial(view.skipped)
           : this.labels.barDone;
@@ -3373,8 +3373,7 @@ export class PageSession {
         ? 'partial'
         : 'translated'
       : 'translating';
-    const blocksDone = Math.min(view.total, Math.floor(view.done));
-    root.dataset.sakuttoProgress = `${String(blocksDone)}/${String(view.total)}`;
+    root.dataset.sakuttoProgress = `${String(wholeBlocks(view))}/${String(view.total)}`;
     if (view.tokensPerSecond !== null && view.segmentsPerSecond !== null) {
       root.dataset.sakuttoRate = `${formatRate(view.tokensPerSecond)} tok/s, ${formatRate(view.segmentsPerSecond)} seg/s`;
     } else {
@@ -4516,4 +4515,9 @@ function blockFromEvent(event: Event): Element | null {
     if (closest) return closest;
   }
   return null;
+}
+
+/** Finished blocks as a whole count; `done` also carries half credit for text on screen. */
+function wholeBlocks(view: PageViewState): number {
+  return Math.min(view.total, Math.floor(view.done));
 }

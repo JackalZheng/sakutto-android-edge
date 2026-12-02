@@ -3237,6 +3237,37 @@ describe('page session', () => {
     expect(document.documentElement.dataset.sakuttoState).not.toBe('translating');
   });
 
+  it('counts whole blocks in the bar while a block is still streaming', async () => {
+    document.documentElement.lang = 'en';
+    document.body.innerHTML = '<p>Hello world</p>';
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const session = start(
+      document,
+      engineOf(async function* (segments) {
+        for (const segment of segments) {
+          yield { id: segment.id, textDelta: '訳', engine: 'plamo' as const };
+        }
+        await held;
+        for (const segment of segments) {
+          yield { id: segment.id, final: `訳:${segment.text}`, engine: 'plamo' as const };
+        }
+      }),
+    );
+
+    await session.translate();
+    const bar = document.querySelector<HTMLElement>('sakutto-bar');
+    await vi.waitFor(() => {
+      expect(session.state().done).toBeGreaterThan(0);
+      expect(uiShadow(bar)?.textContent).toContain(labels.barProgress(0, 1));
+    });
+    expect(session.state().done).toBeLessThan(1);
+    release();
+    await session.whenIdle();
+  });
+
   it('shows a bilingual line without rewriting the original nodes', async () => {
     document.documentElement.lang = 'en';
     document.body.innerHTML = '<p>Hello world</p>';
