@@ -11,6 +11,7 @@ import {
 import { listTranslatableBlocks } from './blocks';
 import { canonicalPageLanguage, inferLanguage, isAlreadyTargetLanguage } from './detect';
 import { translationPriority } from './priority';
+import { restoreDroppedPieces } from './placeholder-wire';
 import { assessTranslation, stripPlaceholderTokens } from './placeholders';
 import { applyTranslation, LINE_TAG, restoreSegment } from './render';
 import {
@@ -2743,7 +2744,7 @@ export async function translateMailBody(
     const joined = joinTranslatedSentences(job.texts, options.targetLanguage);
     if (joined.trim().length === 0) return false;
     const markup = job.model.placeholder
-      ? assessTranslation(joined, placeholderIds(job.model))
+      ? assessTranslation(restoreDroppedPieces(joined, job.model), placeholderIds(job.model))
       : null;
     const text = markup ? (markup.ok ? markup.text : markup.plain) : stripPlaceholderTokens(joined);
     if (text.trim().length === 0) return false;

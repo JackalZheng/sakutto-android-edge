@@ -310,6 +310,11 @@ export function isBlockElement(element: Element): boolean {
   return BLOCK_TAGS.has(element.tagName.toLowerCase());
 }
 
+/** Whether a block, translated as a segment of its own, sits anywhere inside the element. */
+export function containsBlock(element: Element): boolean {
+  return element.querySelector(BLOCK_SELECTOR) !== null;
+}
+
 /**
  * The nearest excluded element, with the prose-pre gate removed. `closest()` is still used
  * for the common case; only a matched bare pre that passes the gate is skipped, and the

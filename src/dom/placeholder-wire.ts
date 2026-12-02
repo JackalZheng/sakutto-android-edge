@@ -1,5 +1,5 @@
 import { chunkForTranslation } from '@/engine/text/sentences';
-import { placeholderIds, type InlineFrame, type SegmentModel } from './segment';
+import { placeholderIds, type InlineFrame, type KeptPiece, type SegmentModel } from './segment';
 
 /**
  * A request can leave out the placeholder tags that tell the model nothing, and put them back
@@ -126,6 +126,126 @@ function atomicIds(children: readonly InlineFrame[], ids = new Set<string>()): S
     atomicIds(child.children, ids);
   }
   return ids;
+}
+
+/**
+ * The punctuation a translation writes for the source's: a full-width or Japanese mark for an
+ * ASCII one. Used to find, in an answer that dropped the empty tag of a piece, the mark the
+ * piece stood beside.
+ */
+const MARKS: Readonly<Record<string, string>> = {
+  '(': '(（',
+  ')': ')）',
+  ',': ',、，',
+  '.': '.。．',
+  ':': ':：',
+  ';': ';；',
+  '!': '!！',
+  '?': '?？',
+  '[': '[［「',
+  ']': ']］」',
+  '|': '|｜',
+  '/': '/／',
+  '"': '"“”「」',
+  "'": "'‘’「」",
+};
+
+function marksFor(character: string): string | null {
+  if (MARKS[character]) return MARKS[character];
+  return /^[\p{P}\p{S}]$/u.test(character) ? character : null;
+}
+
+/** Where in a stretch of answer text a piece goes when its tag was dropped. */
+function droppedPlace(stretch: string, piece: KeptPiece): number {
+  const leading = stretch.length - stretch.trimStart().length;
+  const trailing = stretch.trimEnd().length;
+  // A piece that started or ended its run of text still does.
+  if (piece.before.length === 0) return leading;
+  if (piece.after.length === 0) return trailing;
+  const characters = [...stretch];
+  const offset = (index: number): number => characters.slice(0, index).join('').length;
+  const before = marksFor(piece.before.trim());
+  if (before) {
+    let at = characters.findIndex((character) => before.includes(character));
+    if (at >= 0) {
+      at += 1;
+      // `| <a>parent</a>`: the space after the mark stays before the piece.
+      if (piece.before.endsWith(' ') && /\s/u.test(characters[at] ?? '')) at += 1;
+      return offset(at);
+    }
+  }
+  const after = marksFor(piece.after.trim());
+  if (after) {
+    let at = characters.findIndex((character) => after.includes(character));
+    if (at >= 0) {
+      if (piece.after.startsWith(' ') && /\s/u.test(characters[at - 1] ?? '')) at -= 1;
+      return offset(at);
+    }
+  }
+  // Nothing to go by: after the text, where the piece stood before it had a tag.
+  return trailing;
+}
+
+interface DroppablePiece {
+  id: string;
+  piece: KeptPiece;
+  parent: string | null;
+  /** The tags before and after it in the same frame, nearest first. */
+  previous: string[];
+  next: string[];
+}
+
+function droppablePieces(
+  children: readonly InlineFrame[],
+  parent: string | null = null,
+  out: DroppablePiece[] = [],
+): DroppablePiece[] {
+  const ids = children.map((child) => child.id);
+  children.forEach((child, index) => {
+    if (child.kept) {
+      out.push({
+        id: child.id,
+        piece: child.kept,
+        parent,
+        previous: ids.slice(0, index).reverse(),
+        next: ids.slice(index + 1),
+      });
+    }
+    droppablePieces(child.children, child.id, out);
+  });
+  return out;
+}
+
+/**
+ * Puts back the empty tag of a piece that is not sent when the answer dropped it. The tag only
+ * says where the piece goes, so an answer without it is still a whole translation: it is not
+ * worth a second, flattened request, which would put the piece after the text anyway. The tag
+ * goes beside the punctuation the piece stood beside (`（<i2></i2>、` for `(<i2></i2>,`), or
+ * after the text between its neighbours. An answer that also lost other tags, or whose
+ * neighbours are out of order, is returned as it was and fails the tag check as before.
+ */
+export function restoreDroppedPieces(
+  answer: string,
+  model: Pick<SegmentModel, 'children'>,
+): string {
+  let output = answer;
+  for (const { id, piece, parent, previous, next } of droppablePieces(model.children)) {
+    if (output.includes(open(id)) || output.includes(close(id))) continue;
+    // The stretch between the nearest neighbours the answer has: a neighbour that is itself a
+    // dropped piece is passed over (the later one), or was just put back (the earlier one).
+    const startTag =
+      previous.map(close).find((tag) => output.includes(tag)) ?? (parent ? open(parent) : null);
+    const from = startTag === null ? 0 : output.indexOf(startTag);
+    if (from < 0) continue;
+    const start = from + (startTag?.length ?? 0);
+    const endTag =
+      next.map(open).find((tag) => output.includes(tag)) ?? (parent ? close(parent) : null);
+    const end = endTag === null ? output.length : output.indexOf(endTag, start);
+    if (end < 0) continue;
+    const at = start + droppedPlace(output.slice(start, end), piece);
+    output = `${output.slice(0, at)}${open(id)}${close(id)}${output.slice(at)}`;
+  }
+  return output;
 }
 
 /** The request form of a segment's source, or null when no tag can be left out. */

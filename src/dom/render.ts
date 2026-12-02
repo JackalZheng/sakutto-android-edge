@@ -601,13 +601,35 @@ function distributeFlatParagraphs(text: string, sources: readonly string[]): str
   return chunks;
 }
 
+/**
+ * The bilingual line holds none of the page's elements, so an atomic tag the answer left empty
+ * would leave a hole in it: the tag of a piece that is not sent (`東京` in `Tokyo (東京, …)`) is
+ * always empty, and the model sometimes empties a code tag. Such a tag shows the element's own
+ * text, which replace mode shows in the same place.
+ */
+function showAtomicText(model: SegmentModel, translation: string): string {
+  const shown = new Map<string, string>();
+  const visit = (children: readonly InlineFrame[]): void => {
+    for (const child of children) {
+      if (child.shown) shown.set(child.id, child.shown);
+      visit(child.children);
+    }
+  };
+  visit(model.children);
+  if (shown.size === 0) return translation;
+  return translation.replace(/<(i\d+)>(\s*)<\/\1>/gu, (tag, id: string, space: string) => {
+    const text = shown.get(id);
+    return text === undefined ? tag : `${space}${text}`;
+  });
+}
+
 /** Mirror the source's real line breaks without rewriting its React-owned text nodes. */
 function bilingualChunks(model: SegmentModel, translation: string, lineAligned = false): string[] {
   const sources = model.source.split('\n');
   const groups = sources
     .filter((source) => source.trim().length > 0)
     .map((source) => ({ slots: [], source }));
-  const text = separateGluedSentences(visibleTranslation(translation));
+  const text = separateGluedSentences(visibleTranslation(showAtomicText(model, translation)));
   if (lineAligned) {
     // One answer per source line. A line that has not answered yet stays empty:
     // distributing the first answer's words over every source line would split it

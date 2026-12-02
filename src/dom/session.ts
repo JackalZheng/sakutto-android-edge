@@ -69,7 +69,12 @@ import {
 import type { OverlayLabels } from './overlay';
 import { PageOverlay, PAGE_STYLE_ELEMENT_ID } from './overlay';
 import { assessTranslation, stripPlaceholderTokens } from './placeholders';
-import { compactPlaceholders, type PlaceholderWire, type WirePiece } from './placeholder-wire';
+import {
+  compactPlaceholders,
+  restoreDroppedPieces,
+  type PlaceholderWire,
+  type WirePiece,
+} from './placeholder-wire';
 import {
   bandForRect,
   contentKind,
@@ -2092,7 +2097,10 @@ export class PageSession {
     if (item.role === 'selection' || !item.model?.placeholder || item.flatten) {
       return stripPlaceholderTokens(output);
     }
-    const verdict = assessTranslation(output, placeholderIds(item.model));
+    const verdict = assessTranslation(
+      restoreDroppedPieces(output, item.model),
+      placeholderIds(item.model),
+    );
     if (verdict.ok) return verdict.text;
     if (item.attempts < 1) {
       item.attempts += 1;
