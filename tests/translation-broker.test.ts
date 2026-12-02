@@ -178,4 +178,28 @@ describe('TranslationBroker', () => {
     expect(signal?.aborted).toBe(true);
     broker.cancelTab(99);
   });
+
+  it('replies pong to a ping while the request is still in flight and ignores finished requests', async () => {
+    const release = deferred<void>();
+    const translate = vi.fn(async function* (): AsyncIterable<TranslationChunk> {
+      await release.promise;
+      yield { id: 'a', final: 'こんにちは', engine: 'plamo' };
+    });
+    const broker = new TranslationBroker({ translate } as unknown as EngineClient);
+    broker.start();
+
+    const port = connect();
+    start(port, 'r1');
+    await flushTasks();
+
+    port.emit({ type: 'ping', requestId: 'r1' });
+    port.emit({ type: 'ping', requestId: 'unknown' });
+    expect(port.messagesOfType('pong')).toEqual([{ type: 'pong', requestId: 'r1' }]);
+
+    release.resolve();
+    await flushTasks();
+
+    port.emit({ type: 'ping', requestId: 'r1' });
+    expect(port.messagesOfType('pong')).toHaveLength(1);
+  });
 });

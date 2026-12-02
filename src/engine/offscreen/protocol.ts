@@ -419,6 +419,11 @@ export interface TranslationCancelRequest {
   requestId: string;
 }
 
+export interface TranslationPingRequest {
+  type: 'ping';
+  requestId: string;
+}
+
 export interface TranslationChunkEvent {
   type: 'chunk';
   requestId: string;
@@ -436,10 +441,16 @@ export interface TranslationErrorEvent {
   error: EngineErrorPayload;
 }
 
-export type TranslationClientMessage = TranslationStartRequest | TranslationCancelRequest;
+export interface TranslationPongEvent {
+  type: 'pong';
+  requestId: string;
+}
+
+export type TranslationClientMessage =
+  TranslationStartRequest | TranslationCancelRequest | TranslationPingRequest;
 
 export type TranslationServerMessage =
-  TranslationChunkEvent | TranslationDoneEvent | TranslationErrorEvent;
+  TranslationChunkEvent | TranslationDoneEvent | TranslationErrorEvent | TranslationPongEvent;
 
 export const MAX_OCR_PIXELS = 16_777_216;
 export const MAX_OCR_DIMENSION = 16_384;
@@ -648,6 +659,10 @@ export function isTranslationCancelRequest(value: unknown): value is Translation
   return isRecord(value) && value.type === 'cancel' && isRequestId(value);
 }
 
+export function isTranslationPingRequest(value: unknown): value is TranslationPingRequest {
+  return isRecord(value) && value.type === 'ping' && isRequestId(value);
+}
+
 function isErrorPayload(value: unknown): value is EngineErrorPayload {
   return isRecord(value) && isEngineErrorCode(value.code) && typeof value.message === 'string';
 }
@@ -684,6 +699,7 @@ export function isTranslationServerMessage(value: unknown): value is Translation
     case 'chunk':
       return isTranslationChunk(value.chunk);
     case 'done':
+    case 'pong':
       return true;
     case 'error':
       return isErrorPayload(value.error);

@@ -3,6 +3,7 @@ import { bindPortDisconnectCleanup, readRuntimeLastError } from '@/shared/runtim
 import {
   errorPayload,
   isTranslationCancelRequest,
+  isTranslationPingRequest,
   isTranslationStartRequest,
   deserializeTranslateOptions,
   TRANSLATION_PORT,
@@ -66,6 +67,13 @@ export class TranslationBroker {
     };
 
     port.onMessage.addListener((message: unknown) => {
+      if (isTranslationPingRequest(message)) {
+        if (controllers.has(message.requestId)) {
+          post({ type: 'pong', requestId: message.requestId });
+        }
+        return;
+      }
+
       if (isTranslationCancelRequest(message)) {
         controllers.get(message.requestId)?.abort();
         controllers.delete(message.requestId);
