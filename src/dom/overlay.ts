@@ -63,6 +63,27 @@ export function selectionBodyCapPx(viewportHeight: number): number {
 /** A scroller within this many pixels of its end counts as pinned to the bottom. */
 export const SELECTION_SCROLL_PIN_PX = 2;
 
+const RTL_LANGUAGES: ReadonlySet<string> = new Set([
+  'ar',
+  'ckb',
+  'dv',
+  'fa',
+  'he',
+  'iw',
+  'ps',
+  'sd',
+  'ug',
+  'ur',
+  'yi',
+]);
+
+/** Writing direction for a BCP-47 language tag, defaulting to LTR when absent or unknown. */
+export function textDirectionForLanguage(lang?: string): 'ltr' | 'rtl' {
+  if (!lang) return 'ltr';
+  const base = lang.trim().toLowerCase().split(/[-_]/u)[0] ?? '';
+  return RTL_LANGUAGES.has(base) ? 'rtl' : 'ltr';
+}
+
 /** The box-model inputs the selection scroll offset is decided from. */
 export interface SelectionScrollBox {
   scrollTop: number;
@@ -1026,7 +1047,9 @@ export class PageOverlay {
       });
     }
     this.updateCopyState(text, pending, failed);
-    this.popBody.lang = lang ?? '';
+    this.popCard.dir = 'ltr';
+    this.popBody.lang = pending || failed ? '' : (lang ?? '');
+    this.popBody.dir = pending || failed ? 'ltr' : textDirectionForLanguage(lang);
     this.popNote.textContent = pending
       ? ''
       : engine === 'chrome'
