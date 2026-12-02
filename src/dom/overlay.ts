@@ -84,6 +84,15 @@ export function textDirectionForLanguage(lang?: string): 'ltr' | 'rtl' {
   return RTL_LANGUAGES.has(base) ? 'rtl' : 'ltr';
 }
 
+/**
+ * A translation at least this long gets the wide reading box: more words per line and a
+ * taller text area, so a paragraph reads without scrolling a narrow column. Shorter text
+ * keeps the compact card. A width the reader chose by dragging always wins.
+ */
+export const SELECTION_LONG_CHARS = 240;
+export const SELECTION_LONG_WIDTH_EM = 44;
+export const SELECTION_LONG_BODY_MAX_HEIGHT = 'clamp(140px, 60vh, 640px)';
+
 /** The box-model inputs the selection scroll offset is decided from. */
 export interface SelectionScrollBox {
   scrollTop: number;
@@ -307,6 +316,12 @@ export const BUBBLE_STYLE = `
   max-height: ${SELECTION_BODY_MAX_HEIGHT};
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+.card.selection[data-long]:not([data-resized]) {
+  max-width: min(${String(SELECTION_LONG_WIDTH_EM)}em, calc(100vw - 16px));
+}
+.card.selection[data-long] .body {
+  max-height: ${SELECTION_LONG_BODY_MAX_HEIGHT};
 }
 .note {
   margin: 0.5em 0 0;
@@ -1047,6 +1062,8 @@ export class PageOverlay {
       });
     }
     this.updateCopyState(text, pending, failed);
+    if (!pending && !failed && text.length >= SELECTION_LONG_CHARS) this.popCard.dataset.long = '1';
+    else delete this.popCard.dataset.long;
     this.popCard.dir = 'ltr';
     this.popBody.lang = pending || failed ? '' : (lang ?? '');
     this.popBody.dir = pending || failed ? 'ltr' : textDirectionForLanguage(lang);
@@ -1066,6 +1083,7 @@ export class PageOverlay {
     if (this.popHost.hidden && this.popHost.style.display === 'none') return;
     this.selectionCopyText = '';
     this.popCopy.disabled = true;
+    delete this.popCard.dataset.long;
     this.resetCopyFeedback();
     this.popHost.hidden = true;
     this.popHost.style.display = 'none';
