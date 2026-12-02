@@ -4,7 +4,7 @@ import { isTranslationExcluded } from '@/dom/blocks';
 import { Revealer } from '@/dom/reveal';
 import { REVEAL_STREAM_AFTER_MS } from '@/dom/reveal';
 import { buildSegment } from '@/dom/segment';
-import { applyTranslation, restoreSegment, showBilingual } from '@/dom/render';
+import { applyTranslation, paintPlain, restoreSegment, showBilingual } from '@/dom/render';
 import {
   POPUP_TEXT_SCALE_VAR,
   popupCardMetrics,
@@ -334,6 +334,66 @@ describe('segment restore', () => {
     expect(chunks[2]?.trim()).not.toBe('');
     expect(chunks[4]?.trim()).not.toBe('');
     expect(chunks.join('')).toBe('最初の訳文二番目の訳文です最後の訳文');
+  });
+
+  it('keeps an answer without its tags when only a space separates two spans', () => {
+    document.body.innerHTML = '<p><span>Hello</span> <span>world</span></p>';
+    const block = document.querySelector('p');
+    if (!block) throw new Error('missing paragraph');
+    const model = buildSegment(block);
+    if (!model) throw new Error('missing segment');
+    const before = snapshot(block);
+    const created: Text[] = [];
+
+    // The model dropped both tags. The block's own text is only the space between the
+    // spans, and that space keeps its bytes.
+    applyTranslation(model, 'こんにちは世界', created);
+    expect(block.querySelector('span')?.textContent).toBe('こんにちは世界');
+    expect(block.textContent).toBe('こんにちは世界 ');
+
+    restoreSegment(model, created);
+    expect(snapshot(block)).toEqual(before);
+  });
+
+  it('paints a streamed prefix into a link that follows a space', () => {
+    document.body.innerHTML = '<p> <a href="/guide">Read the guide</a></p>';
+    const block = document.querySelector('p');
+    if (!block) throw new Error('missing paragraph');
+    const model = buildSegment(block);
+    if (!model) throw new Error('missing segment');
+    const before = snapshot(block);
+    const created: Text[] = [];
+
+    paintPlain(model, '<i1>ガイドを', created);
+    expect(block.querySelector('a')?.textContent).toBe('ガイドを');
+
+    restoreSegment(model, created);
+    expect(snapshot(block)).toEqual(before);
+  });
+
+  it('keeps the words an answer puts in the space between two elements', () => {
+    // A Wikipedia reference: one space separates the backlink from the citation.
+    document.body.innerHTML =
+      '<ol><li><span class="mw-cite-backlink"><a href="#cite_ref-5">↑</a></span> ' +
+      '<span class="reference-text"><cite>EPA (10 April 2014). ' +
+      '<a href="https://www.epa.gov/">"Climate Change in Coastal Environments"</a>.</cite></span></li></ol>';
+    const block = document.querySelector('li');
+    if (!block) throw new Error('missing reference');
+    const model = buildSegment(block);
+    if (!model) throw new Error('missing segment');
+    const before = snapshot(block);
+    const created: Text[] = [];
+
+    // Every tag came back, but the citation was written before its emptied tags.
+    applyTranslation(
+      model,
+      '<i2><i1>↑</i1></i2> EPA（2014年4月10日）「沿岸環境の気候変動」。<i5><i4><i3></i3></i4></i5>',
+      created,
+    );
+    expect(block.textContent).toBe('↑ EPA（2014年4月10日）「沿岸環境の気候変動」。');
+
+    restoreSegment(model, created);
+    expect(snapshot(block)).toEqual(before);
   });
 });
 
@@ -3396,9 +3456,13 @@ describe('page session', () => {
     );
 
     await session.translate();
-    await vi.waitFor(() => expect(lead.querySelector('span')?.textContent).toBe(''));
+    // The partial paint takes the first span and empties the second: neither source word is
+    // left on the page.
+    await vi.waitFor(() =>
+      expect([...lead.querySelectorAll('span')].map((span) => span.textContent)).toEqual(['…', '']),
+    );
 
-    // The page edits the second span after our partial paint cleared both source slots.
+    // The page edits the second span after our partial paint replaced both source slots.
     const second = lead.querySelectorAll('span')[1];
     if (!second) throw new Error('missing second span');
     second.textContent = 'WORLD';
@@ -3411,6 +3475,32 @@ describe('page session', () => {
     expect(lead.textContent).toContain('Hello');
     expect(lead.textContent).toContain('WORLD');
     expect(lead.textContent).not.toContain('…');
+  });
+
+  it('shows a translation that keeps coming back without the tags of two spans', async () => {
+    document.documentElement.lang = 'en';
+    document.body.innerHTML = '<p id="lead"><span>Hello there.</span> <span>Good world.</span></p>';
+    const lead = document.querySelector('#lead');
+    if (!lead) throw new Error('missing lead');
+    const requests: string[] = [];
+    const session = start(
+      document,
+      immediate((text) => {
+        requests.push(text);
+        return `訳:${text.replace(/<\/?i\d+>/gu, '')}`;
+      }),
+    );
+
+    await session.translate();
+    await session.whenIdle();
+
+    // The answer that lost its tags is asked for again without them, and that plain answer
+    // goes into the first span instead of the space between the two.
+    expect(requests).toEqual([
+      '<i1>Hello there.</i1> <i2>Good world.</i2>',
+      'Hello there. Good world.',
+    ]);
+    expect(lead.textContent).toBe('訳:Hello there. Good world. ');
   });
 
   it('keeps source line breaks in a bilingual translation', async () => {

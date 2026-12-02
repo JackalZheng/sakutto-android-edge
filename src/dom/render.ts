@@ -657,6 +657,15 @@ function rebalanceLines(frame: Frame): void {
       for (let index = 0; index < usable.length; index += 1) {
         writeSlots(usable[index]?.slots ?? [], chunks[index] ?? '');
       }
+    } else if (text.trim().length > 0) {
+      // No line of this gap has text of its own: in the source it is only the space between
+      // two elements, like the one between a Wikipedia reference's backlink and its citation.
+      // An answer that keeps its tags can still put words there, and giving the space its
+      // bytes back erased them. The words stay; a slot that took none gets its bytes.
+      for (const slot of gap) {
+        if (slot.node.nodeValue === '') slot.node.nodeValue = slot.original;
+      }
+      continue;
     }
 
     for (const group of groups) {
@@ -892,15 +901,30 @@ function writeFlatWithScripts(
   const anchors = flatAnchors(model, scripts);
   let chunk = 0;
   let written = false;
+  // Whether a whitespace-only slot already paints the space at the start of this chunk.
+  let spaced = false;
+  const next = (): string => {
+    const text = chunks[chunk] ?? '';
+    return spaced ? text.trimStart() : text;
+  };
 
   const writeSlot = (slot: TextSlot): void => {
-    const next = chunks[chunk] ?? '';
+    // A slot that holds only whitespace is layout, and `rebalanceLines` gives it its bytes
+    // back: a chunk written into it was erased with it, as the `CO` of
+    // `CH<sup>12</sup> <a>CO<sub>4</sub></a>` was. It keeps its bytes, and the chunk goes on
+    // to the next slot, less the space this one already paints.
+    if (slot.original.trim().length === 0) {
+      slot.node.nodeValue = slot.original;
+      if (!written) spaced = true;
+      return;
+    }
     if (written) {
       slot.node.nodeValue = '';
       return;
     }
-    slot.node.nodeValue = next;
-    written = next.length > 0;
+    const text = next();
+    slot.node.nodeValue = text;
+    written = text.length > 0;
   };
 
   for (const anchor of anchors) {
@@ -910,10 +934,10 @@ function writeFlatWithScripts(
     }
     if (!found.has(anchor.frame.id)) continue;
     if (!written) {
-      const next = chunks[chunk] ?? '';
+      const text = next();
       const parent = anchor.node.parentNode;
-      if (next.length > 0 && parent !== null) {
-        const node = model.block.ownerDocument.createTextNode(next);
+      if (text.length > 0 && parent !== null) {
+        const node = model.block.ownerDocument.createTextNode(text);
         parent.insertBefore(node, anchor.node);
         created.push(node);
       }
@@ -921,9 +945,10 @@ function writeFlatWithScripts(
     }
     chunk += 1;
     written = false;
+    spaced = false;
   }
 
-  const rest = chunks[chunk] ?? '';
+  const rest = next();
   if (!written && rest.length > 0) {
     const last = anchors.at(-1);
     const parent = last?.node.parentNode ?? model.block;
@@ -933,11 +958,18 @@ function writeFlatWithScripts(
   }
 }
 
+/**
+ * Writes a run of text into the first of its slots that holds text, and empties the others.
+ * A slot of only whitespace, such as the space between two spans, is layout: `rebalanceLines`
+ * gives it its bytes back, so an answer written into it was erased with it, and
+ * `<span>Hello</span> <span>world</span>` painted an answer without its tags, and every
+ * streamed prefix, as a blank line. Whitespace takes the text only when the run has nothing
+ * else.
+ */
 function writeSlots(slots: readonly TextSlot[], value: string): void {
-  const first = slots[0];
-  if (!first) return;
-  first.node.nodeValue = value;
-  for (const slot of slots.slice(1)) slot.node.nodeValue = '';
+  const target = slots.find((slot) => slot.original.trim().length > 0) ?? slots[0];
+  if (!target) return;
+  for (const slot of slots) slot.node.nodeValue = slot === target ? value : '';
 }
 
 function ensureChild(block: Element, tag: string): HTMLElement {
