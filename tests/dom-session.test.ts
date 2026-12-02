@@ -3012,6 +3012,98 @@ describe('page session', () => {
     expect(block.textContent).toBe('New. Two.');
   });
 
+  it('takes a failed attempt off a below-fold block while its retry has no sentence yet', async () => {
+    document.documentElement.lang = 'en';
+    const source = 'First source sentence. Second source sentence.';
+    document.body.innerHTML = `<p>${source}</p>`;
+    const block = document.querySelector('p');
+    if (!block) throw new Error('missing paragraph');
+    block.getBoundingClientRect = () => new DOMRect(0, 2400, 300, 40);
+    let calls = 0;
+    const seen: string[] = [];
+    const session = start(
+      document,
+      engineOf(async function* (segments) {
+        calls += 1;
+        const first = segments[0];
+        if (!first) throw new Error('expected a piece');
+        if (calls === 1) {
+          yield { id: first.id, textDelta: 'One. Tw', engine: 'plamo' as const };
+          seen.push(block.textContent ?? '');
+          throw new Error('transient engine failure');
+        }
+        yield { id: first.id, textDelta: 'Ne', engine: 'plamo' as const };
+        seen.push(block.textContent ?? '');
+        yield { id: first.id, final: 'New. Two.', engine: 'plamo' as const };
+      }),
+      { reveal: 'sentence' },
+    );
+
+    await session.translate();
+    await session.whenIdle();
+    expect(calls).toBe(2);
+    expect(seen[0]).toBe('One.');
+    // The retry has decoded text but no whole sentence: the reader sees the source, not the
+    // failed attempt's `One.` as if the retry had written it.
+    expect(seen[1]).toBe(source);
+    expect(block.textContent).toBe('New. Two.');
+  });
+
+  it('ignores a failed attempt write queued in the revealer after a retry begins', async () => {
+    document.documentElement.lang = 'en';
+    const source = 'First source sentence. Second source sentence.';
+    document.body.innerHTML = `<p>${source}</p>`;
+    const block = document.querySelector('p');
+    if (!block) throw new Error('missing paragraph');
+    block.getBoundingClientRect = () => new DOMRect(0, 2400, 300, 40);
+    const frames: (() => void)[] = [];
+    const flushFrames = (): void => {
+      while (frames.length > 0) frames.shift()?.();
+    };
+    let calls = 0;
+    let afterStaleFrames = '';
+    let afterRetryToken = '';
+    const session = new PageSession(document, {
+      engine: engineOf(async function* (segments) {
+        calls += 1;
+        const first = segments[0];
+        if (!first) throw new Error('expected a piece');
+        if (calls === 1) {
+          yield { id: first.id, textDelta: 'One. Tw', engine: 'plamo' as const };
+          // Flush the session paint frame so `paintSentences` queues `One.` into `Revealer`,
+          // then fail before `Revealer` flushes that frame.
+          frames.shift()?.();
+          throw new Error('transient engine failure');
+        }
+        // Any frame still sitting in `Revealer` from attempt 1 fires after the retry begins.
+        flushFrames();
+        afterStaleFrames = block.textContent ?? '';
+        yield { id: first.id, textDelta: 'Ne', engine: 'plamo' as const };
+        flushFrames();
+        afterRetryToken = block.textContent ?? '';
+        yield { id: first.id, final: 'New. Two.', engine: 'plamo' as const };
+      }),
+      labels,
+      preferences: preferences({ reveal: 'sentence' }),
+      scheduleFrame: (callback) => {
+        frames.push(callback);
+      },
+      debounceMs: 20,
+    });
+    sessions.push(session);
+
+    const run = session.translate();
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    flushFrames();
+    await run;
+    flushFrames();
+    await session.whenIdle();
+    expect(calls).toBe(2);
+    expect(afterStaleFrames).toBe(source);
+    expect(afterRetryToken).toBe(source);
+    expect(block.textContent).toBe('New. Two.');
+  });
+
   it('repaints a visible block from a clean mark after a broken-placeholder retry', async () => {
     document.documentElement.lang = 'en';
     document.body.innerHTML = '<p>See <a href="/osaka">Osaka</a> today.</p>';
