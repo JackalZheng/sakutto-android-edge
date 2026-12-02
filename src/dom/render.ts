@@ -13,6 +13,7 @@ import {
   type SegmentModel,
   type TextSlot,
 } from './segment';
+import { shouldPreserveNewlines } from './x-post';
 
 export const LINE_TAG = 'sakutto-line';
 /**
@@ -32,13 +33,18 @@ interface Frame {
 export function applyTranslation(model: SegmentModel, translation: string, created: Text[]): void {
   discardCreated(created);
   const parts = parsePlaceholders(translation, placeholderIds(model));
-  const root: Frame = { element: model.block, gaps: model.gaps, children: model.children };
-  if (!parts || !applyFrame(root, parts, created)) {
-    restoreChildOrder(ordered(model));
-    discardCreated(created);
-    writeFlat(model, stripPlaceholderTokens(translation), created);
+  const root = rootFrame(model);
+  if (parts && applyFrame(root, parts, created)) {
+    rebalanceLines(root);
+    return;
   }
-  rebalanceLines(root);
+  restoreChildOrder(ordered(model));
+  discardCreated(created);
+  writeFlat(model, stripPlaceholderTokens(translation), created);
+}
+
+function rootFrame(model: SegmentModel): Frame {
+  return { element: model.block, gaps: model.gaps, children: model.children };
 }
 
 export function restoreSegment(model: SegmentModel, created: Text[]): void {
@@ -68,7 +74,6 @@ export function restoreStructure(model: SegmentModel, created: Text[]): void {
 
 export function paintPlain(model: SegmentModel, translation: string, created: Text[]): void {
   writeFlat(model, visibleTranslation(translation), created);
-  rebalanceLines({ element: model.block, gaps: model.gaps, children: model.children });
 }
 
 /**
@@ -746,6 +751,7 @@ function writeFlat(model: SegmentModel, value: string, created: Text[]): void {
   const scripts = scriptFrames(model.children);
   if (scripts.length > 0) {
     writeFlatWithScripts(model, value, created, scripts);
+    rebalanceLines(rootFrame(model));
     return;
   }
 
@@ -763,7 +769,78 @@ function writeFlat(model: SegmentModel, value: string, created: Text[]): void {
     return;
   }
 
-  writeSlots(slots, value);
+  writeFlatLines(model, slots, value);
+}
+
+/**
+ * The `<br>` lines of the whole block that hold text, each with its text slots. The lines are
+ * counted across every frame: a line wrapped in `<b>` or a link keeps its text in that
+ * element's frame, not in a gap of the block. A line's slots are in the order the flat write
+ * fills them (block text before inline text); its source is its text in document order.
+ * Empty when a slot is no longer where the walk can reach it.
+ */
+function blockLineGroups(model: SegmentModel, slots: readonly TextSlot[]): LineGroup[] {
+  const slotOf = new Map(slots.map((slot) => [slot.node, slot]));
+  const rank = new Map(slots.map((slot, index) => [slot, index]));
+  const lines: TextSlot[][] = [[]];
+  let reached = 0;
+  const visit = (element: Element, children: readonly InlineFrame[]): void => {
+    for (const node of element.childNodes) {
+      if (node instanceof Element) {
+        if (node.localName === 'br') {
+          lines.push([]);
+          continue;
+        }
+        const child = children.find((frame) => frame.element === node);
+        if (child) visit(node, child.children);
+        continue;
+      }
+      const slot = slotOf.get(node as Text);
+      if (!slot) continue;
+      lines[lines.length - 1]?.push(slot);
+      reached += 1;
+    }
+  };
+  visit(model.block, model.children);
+  if (reached !== slots.length) return [];
+
+  const groups: LineGroup[] = [];
+  for (const line of lines) {
+    const kept = line
+      .filter((slot) => slot.original.trim().length > 0)
+      .sort((left, right) => (rank.get(left) ?? 0) - (rank.get(right) ?? 0));
+    if (kept.length === 0) continue;
+    groups.push({ slots: kept, source: line.map((slot) => slot.original).join('') });
+  }
+  return groups;
+}
+
+/**
+ * Writes a plain answer — one that lost its placeholders, or a streamed prefix. A one-line
+ * block takes the whole answer in its first slot. A block of `<br>` lines spreads the answer
+ * over all of its lines: writing it into one slot left the split to `rebalanceLines`, which
+ * only reaches the lines of that slot's gap, so a line wrapped in `<b>` was emptied and every
+ * other line was painted into one text node. Each line's text goes into its first slot, the
+ * rest of the line is emptied, and whitespace between `<br>`s keeps its original bytes.
+ *
+ * A block whose raw newlines are lines too (an X post, a board comment `pre`) keeps the split
+ * by gap: its lines are not all `<br>`s, so spreading by `<br>` alone glued them together.
+ */
+function writeFlatLines(model: SegmentModel, slots: readonly TextSlot[], value: string): void {
+  const groups = value.trim().length > 0 ? blockLineGroups(model, slots) : [];
+  if (groups.length < 2 || shouldPreserveNewlines(model.block)) {
+    writeSlots(slots, value);
+    rebalanceLines(rootFrame(model));
+    return;
+  }
+
+  const chunks = lineChunks(value, groups);
+  for (const slot of slots) {
+    slot.node.nodeValue = slot.original.trim().length === 0 ? slot.original : '';
+  }
+  for (let index = 0; index < groups.length; index += 1) {
+    writeSlots(groups[index]?.slots ?? [], chunks[index] ?? '');
+  }
 }
 
 type FlatAnchor =
