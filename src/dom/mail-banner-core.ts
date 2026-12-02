@@ -1147,7 +1147,9 @@ export const DEFAULT_MAIL_BANNER_STYLE = `
 .banner {
   box-sizing: border-box;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
   gap: 10px;
   width: 100%;
   margin: 0 0 8px;
@@ -1173,7 +1175,7 @@ export const DEFAULT_MAIL_BANNER_STYLE = `
   color: #0e7490;
 }
 .text {
-  flex: 1 1 auto;
+  flex: 1 1 12em;
   min-width: 0;
 }
 button {
@@ -1187,8 +1189,8 @@ button {
   color: #0e7490;
   cursor: pointer;
   font-weight: 600;
+  max-width: 100%;
   padding: 3px 6px;
-  white-space: nowrap;
 }
 .action:hover {
   background: rgb(14 116 144 / 8%);
