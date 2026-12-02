@@ -487,6 +487,53 @@ describe('two-line realtime captions', () => {
     session.stop();
   });
 
+  it('prefers the contextual cached translation over a context-free entry on committed live captions', async () => {
+    const engine: PageEngine = {
+      async *translate(segments, options) {
+        for (const segment of segments) {
+          yield {
+            id: segment.id,
+            final: `${options.context ?? 'none'}:${segment.text}`,
+            engine: 'plamo',
+          };
+        }
+      },
+    };
+    const { session, host, segment } = mountLive('twolinecontextpref', engine);
+    try {
+      const translator = (
+        session as unknown as {
+          translator: import('@/captions/engine').CaptionTranslator;
+        }
+      ).translator;
+      const baseOptions = { tgt: 'ja', form: 'polite' as const, src: 'en' };
+      await translator.translateCue(
+        { id: 'seed-plain', startMs: 0, endMs: 1000, text: 'It was light.' },
+        baseOptions,
+        1,
+      );
+      await translator.translateCue(
+        { id: 'seed-ctx', startMs: 0, endMs: 1000, text: 'It was light.' },
+        { ...baseOptions, context: 'The room had huge windows.' },
+        1,
+      );
+
+      segment.textContent = 'The room had huge windows.';
+      await vi.waitFor(() => {
+        expect(host.getAttribute('data-sakutto-caption')).toBe('none:The room had huge windows.');
+      });
+      segment.textContent = 'It was light.';
+      await vi.waitFor(() => {
+        expect(host.getAttribute('data-sakutto-original')).toBe('It was light.');
+        expect(host.getAttribute('data-sakutto-caption')).toBe(
+          'The room had huge windows.:It was light.',
+        );
+      });
+    } finally {
+      session.stop();
+    }
+  });
+
   it('restarts a static tail with new formality before it can settle', async () => {
     const requests: Array<{ text: string; form: string }> = [];
     const engine: PageEngine = {
@@ -995,5 +1042,161 @@ describe('pre-timed caption scheduling', () => {
       ).not.toBe(fakeTranslateText('A red train waits.', 'ja'));
     });
     session.stop();
+  });
+
+  it('reuses contextual prefetched translations when cue-list playback reaches the next cue', async () => {
+    document.body.innerHTML = youtubeMarkup('cuelistctxhit');
+    const video = document.querySelector('video') as HTMLVideoElement;
+    stubMedia(video, { paused: false, currentTime: 0.4, duration: 30 });
+    const requests: Array<{ text: string; context?: string | undefined }> = [];
+    const session = new VideoCaptionSession(document, {
+      engine: {
+        async *translate(segments, options) {
+          for (const segment of segments) {
+            requests.push({ text: segment.text, context: options.context });
+            yield {
+              id: segment.id,
+              final: `${options.context ?? 'none'}=>${segment.text}`,
+              engine: 'plamo' as const,
+            };
+          }
+        },
+      },
+      labels,
+      preferences: captionPreferences(),
+      readTrack: async () =>
+        [
+          'WEBVTT',
+          '',
+          '00:00:00.000 --> 00:00:02.000',
+          'The box weighed almost nothing.',
+          '',
+          '00:00:02.000 --> 00:00:04.000',
+          'It was light.',
+          '',
+          '00:00:04.000 --> 00:00:06.000',
+          'Carry it gently.',
+        ].join('\n'),
+    });
+    session.start();
+    const host = document.querySelector('sakutto-captions') as HTMLElement;
+    try {
+      await vi.waitFor(() => {
+        expect(host.getAttribute('data-sakutto-caption')).toBe(
+          'none=>The box weighed almost nothing.',
+        );
+        expect(requests.some((req) => req.text === 'It was light.')).toBe(true);
+      });
+      video.currentTime = 2.4;
+      video.dispatchEvent(new Event('timeupdate', { bubbles: true }));
+      await vi.waitFor(() => {
+        expect(host.getAttribute('data-sakutto-original')).toBe('It was light.');
+        expect(host.getAttribute('data-sakutto-caption')).toBe(
+          'The box weighed almost nothing.=>It was light.',
+        );
+      });
+      expect(requests.filter((req) => req.text === 'It was light.')).toEqual([
+        { text: 'It was light.', context: 'The box weighed almost nothing.' },
+      ]);
+    } finally {
+      session.stop();
+    }
+  });
+
+  it('keeps an in-flight contextual cue-list prefetch alive across a cue transition', async () => {
+    document.body.innerHTML = youtubeMarkup('cuelistctxretain');
+    const video = document.querySelector('video') as HTMLVideoElement;
+    stubMedia(video, { paused: false, currentTime: 0.4, duration: 30 });
+    let thirdStarted = false;
+    let thirdAborted = false;
+    let thirdCalls = 0;
+    let releaseThird!: () => void;
+    const thirdGate = new Promise<void>((resolve) => {
+      releaseThird = resolve;
+    });
+    const session = new VideoCaptionSession(document, {
+      engine: {
+        async *translate(segments, options) {
+          const text = segments[0]?.text ?? '';
+          if (text === 'Carry it gently.') {
+            thirdCalls += 1;
+            thirdStarted = true;
+            await new Promise<void>((resolve, reject) => {
+              void thirdGate.then(resolve);
+              options.signal.addEventListener(
+                'abort',
+                () => {
+                  thirdAborted = true;
+                  reject(new DOMException('Aborted', 'AbortError'));
+                },
+                { once: true },
+              );
+            });
+          }
+          for (const segment of segments) {
+            yield {
+              id: segment.id,
+              final: `${options.context ?? 'none'}=>${segment.text}`,
+              engine: 'plamo' as const,
+            };
+          }
+        },
+      },
+      labels,
+      preferences: captionPreferences(),
+      readTrack: async () =>
+        [
+          'WEBVTT',
+          '',
+          '00:00:00.000 --> 00:00:02.000',
+          'The box weighed almost nothing.',
+          '',
+          '00:00:02.000 --> 00:00:04.000',
+          'It was light.',
+          '',
+          '00:00:04.000 --> 00:00:06.000',
+          'Carry it gently.',
+        ].join('\n'),
+    });
+    session.start();
+    const host = document.querySelector('sakutto-captions') as HTMLElement;
+    try {
+      await vi.waitFor(() => {
+        expect(thirdStarted).toBe(true);
+      });
+      video.currentTime = 2.4;
+      video.dispatchEvent(new Event('timeupdate', { bubbles: true }));
+      await vi.waitFor(() => {
+        expect(host.getAttribute('data-sakutto-original')).toBe('It was light.');
+      });
+      expect(thirdAborted).toBe(false);
+      expect(thirdCalls).toBe(1);
+      releaseThird();
+      await vi.waitFor(() => {
+        const translator = (
+          session as unknown as {
+            translator: import('@/captions/engine').CaptionTranslator;
+          }
+        ).translator;
+        expect(
+          translator.getCached('Carry it gently.', {
+            tgt: 'ja',
+            form: 'polite',
+            src: 'en',
+            context: 'It was light.',
+          }),
+        ).toBe('It was light.=>Carry it gently.');
+      });
+      video.currentTime = 4.4;
+      video.dispatchEvent(new Event('timeupdate', { bubbles: true }));
+      await vi.waitFor(() => {
+        expect(host.getAttribute('data-sakutto-original')).toBe('Carry it gently.');
+        expect(host.getAttribute('data-sakutto-caption')).toBe('It was light.=>Carry it gently.');
+      });
+      expect(thirdCalls).toBe(1);
+    } finally {
+      releaseThird();
+      session.stop();
+    }
   });
 });

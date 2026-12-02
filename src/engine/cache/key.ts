@@ -13,6 +13,8 @@ export interface CacheKeyInput {
   glossary?: readonly GlossaryEntry[] | undefined;
   /** webgpu, cpu-wasm, local-server, or chrome. Keeps a bad GPU string from being replayed on CPU. */
   backend?: string | undefined;
+  /** Text the prompt carries beside the segment, such as the caption line before it. */
+  context?: string | undefined;
 }
 
 function fnv1a(value: string): string {
@@ -36,6 +38,16 @@ function languagePart(value: string | undefined): string {
   return canonicalLanguage(value) ?? value.trim().toLowerCase();
 }
 
+/**
+ * The model reads the context with the segment, so the same line comes out differently after
+ * another line: "It was light." is 軽かったです after a sentence about a box and 明るかったです
+ * after one about windows. A request without context keeps the key it always had.
+ */
+function contextPart(context: string | undefined): string[] {
+  if (!context || context.trim().length === 0) return [];
+  return [`ctx:${sha256Hex(context)}`];
+}
+
 export function buildTranslationCacheKey(input: CacheKeyInput): string {
   return [
     'v2',
@@ -46,5 +58,6 @@ export function buildTranslationCacheKey(input: CacheKeyInput): string {
     input.form,
     glossaryVersion(sanitizeGlossary(input.glossary ?? [])),
     sha256Hex(sanitizeTranslationInput(input.text)),
+    ...contextPart(input.context),
   ].join('|');
 }

@@ -76,6 +76,35 @@ describe('translation cache keys', () => {
     expect(segments.slice(0, 4)).toEqual(['v2', 'model', 'unspecified', 'auto']);
   });
 
+  it('keeps a line translated with context apart from the same line without it', () => {
+    const base = {
+      model: 'plamo-0.8b',
+      tgt: 'ja',
+      form: 'polite' as const,
+      text: 'It was light.',
+      src: 'en',
+    };
+    const plain = buildTranslationCacheKey(base);
+    const box = buildTranslationCacheKey({ ...base, context: 'The box weighed almost nothing.' });
+    const room = buildTranslationCacheKey({ ...base, context: 'The room had huge windows.' });
+
+    expect(new Set([plain, box, room]).size).toBe(3);
+    expect(buildTranslationCacheKey({ ...base, context: 'The box weighed almost nothing.' })).toBe(
+      box,
+    );
+    // No context, an empty one, and whitespace build the same prompt.
+    expect(buildTranslationCacheKey({ ...base, context: undefined })).toBe(plain);
+    expect(buildTranslationCacheKey({ ...base, context: '' })).toBe(plain);
+    expect(buildTranslationCacheKey({ ...base, context: ' \n' })).toBe(plain);
+    // Non-empty context is inserted verbatim into the prompt, so surrounding whitespace matters.
+    expect(
+      buildTranslationCacheKey({ ...base, context: 'The box weighed almost nothing.\n' }),
+    ).not.toBe(box);
+    expect(
+      buildTranslationCacheKey({ ...base, context: ' The box weighed almost nothing.' }),
+    ).not.toBe(box);
+  });
+
   it('fingerprints the glossary independently of the cache key', () => {
     expect(glossaryVersion(undefined)).toBe('none');
     expect(glossaryVersion([])).toBe('none');
@@ -127,6 +156,57 @@ describe('TranslationCache', () => {
 });
 
 describe('CachingEngine', () => {
+  it('asks the model again when the same line arrives with another context', async () => {
+    // PLaMo reads the context with the line: a caption after a sentence about a box and the
+    // same caption after a sentence about windows are two translations.
+    const asked: Array<string | undefined> = [];
+    const inner = {
+      kind: 'plamo' as const,
+      async *translate(
+        segments: readonly { id: string; text: string }[],
+        translateOptions: TranslateOptions,
+      ) {
+        asked.push(translateOptions.context);
+        for (const segment of segments) {
+          yield {
+            id: segment.id,
+            final: `${translateOptions.context ?? 'none'} -> ${segment.text}`,
+            engine: 'plamo' as const,
+          };
+        }
+      },
+    };
+    const engine = new CachingEngine(
+      inner,
+      new TranslationCache(new MemoryTranslationCacheStore()),
+      'plamo-0.8b',
+    );
+    const line = [{ id: 'a', text: 'It was light.' }];
+    const finalFor = async (context?: string) =>
+      (
+        await collectChunks(
+          engine.translate(line, options(context === undefined ? {} : { context })),
+        )
+      ).at(-1)?.final;
+
+    expect(await finalFor('The box weighed almost nothing.')).toBe(
+      'The box weighed almost nothing. -> It was light.',
+    );
+    expect(await finalFor('The room had huge windows.')).toBe(
+      'The room had huge windows. -> It was light.',
+    );
+    // A page asks for the same sentence without context.
+    expect(await finalFor()).toBe('none -> It was light.');
+    expect(asked).toHaveLength(3);
+
+    // Each of the three is served from the cache when it comes again.
+    expect(await finalFor('The box weighed almost nothing.')).toBe(
+      'The box weighed almost nothing. -> It was light.',
+    );
+    expect(await finalFor()).toBe('none -> It was light.');
+    expect(asked).toHaveLength(3);
+  });
+
   it('serves a repeated segment from the cache without touching the inner engine', async () => {
     const store = new MemoryTranslationCacheStore();
     const inner = fakeEngine('plamo', [{ id: 'a', final: 'サインイン', engine: 'plamo' }]);

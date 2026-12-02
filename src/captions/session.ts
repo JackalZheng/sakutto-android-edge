@@ -1206,12 +1206,22 @@ export class VideoCaptionSession {
     if (!this.hold && timeMs < (cues[0]?.startMs ?? 0)) this.showNative('no-cue');
   }
 
+  /** One options/context identity for cue-list warming, retention, cache lookup, and paint. */
+  private optionsForCue(cue: CaptionCue): CaptionTranslateOptions {
+    const options = this.translateOptions(cue.language ?? this.loaded?.language);
+    const cues = this.loaded?.cues ?? [];
+    const index = cues.findIndex((candidate) => candidate.id === cue.id);
+    const previous = index > 0 ? cues[index - 1] : undefined;
+    const context = previous ? this.originalForCue(previous) : '';
+    return context ? { ...options, context } : options;
+  }
+
   private async paintCue(cue: CaptionCue, force: boolean): Promise<void> {
     if (this.passthroughNative) return;
     const token = this.sourceToken;
     const liveRevision = this.liveTailRevision;
     const language = cue.language ?? this.loaded?.language;
-    const options = this.translateOptions(language);
+    const options = this.optionsForCue(cue);
     const stripped = stripTargetLanguageFromCaption(cue.text, this.prefs.targetLanguage);
     const original = cleanCaptionSource(
       stripped.length > 0 ? stripped : cue.text.trim(),
@@ -1480,7 +1490,7 @@ export class VideoCaptionSession {
     this.translator.prefetch(
       loaded.cues,
       this.playheadMs(),
-      this.translateOptions(loaded.language),
+      (cue) => this.optionsForCue(cue),
       this.prefs.tier,
       rate,
       new Set(),
@@ -1531,7 +1541,7 @@ export class VideoCaptionSession {
       ...(committedSource && text !== committedSource ? { context: committedSource } : {}),
     };
     const cached =
-      this.translator.getCached(text, options) ?? this.translator.getCached(text, requestOptions);
+      this.translator.getCached(text, requestOptions) ?? this.translator.getCached(text, options);
     if (cached) {
       this.commitDisplay(
         `live:${String(revision)}`,
@@ -1822,7 +1832,6 @@ export class VideoCaptionSession {
     const language = this.loaded?.language;
     if (sameLanguage(language, this.prefs.targetLanguage)) return;
     const timeMs = Math.round((video.currentTime || 0) * 1000);
-    const options = this.translateOptions(language);
     const nearby = cuesFromPlayhead(cues, timeMs, 3).filter((cue) => cue.id !== current?.id);
     const skip = new Set<string>();
     if (current) skip.add(current.id);
@@ -1830,14 +1839,8 @@ export class VideoCaptionSession {
       const original = this.originalForCue(cue);
       if (original.length === 0) continue;
       skip.add(cue.id);
-      const index = cues.findIndex((candidate) => candidate.id === cue.id);
-      const context = index > 0 ? cues[index - 1]?.text : undefined;
       const cueOptions =
-        this.loaded?.source === 'vod-json3'
-          ? this.optionsForVodCue(cue)
-          : context
-            ? { ...options, context }
-            : options;
+        this.loaded?.source === 'vod-json3' ? this.optionsForVodCue(cue) : this.optionsForCue(cue);
       void this.translator.translateCue(
         { ...cue, text: original },
         cueOptions,
@@ -1853,7 +1856,14 @@ export class VideoCaptionSession {
         const original = stripTargetLanguageFromCaption(cue.text, this.prefs.targetLanguage);
         return original.length > 0 && original !== cue.text ? { ...cue, text: original } : cue;
       });
-    this.translator.prefetch(prefetchCues, timeMs, options, this.prefs.tier, playbackRate, skip);
+    this.translator.prefetch(
+      prefetchCues,
+      timeMs,
+      (cue) => this.optionsForCue(cue),
+      this.prefs.tier,
+      playbackRate,
+      skip,
+    );
   }
 
   private prefetchFromPlayhead(): void {
@@ -1868,13 +1878,14 @@ export class VideoCaptionSession {
 
   /** Abort the previous playhead request, but keep the current line and its neighbours. */
   private retainAroundPlayhead(original: string, options: CaptionTranslateOptions): void {
-    const texts: string[] = [original];
+    const entries: { text: string; options: CaptionTranslateOptions }[] = [
+      { text: original, options },
+    ];
     for (const cue of cuesFromPlayhead(this.loaded?.cues ?? [], this.playheadMs(), 8)) {
-      const stripped = stripTargetLanguageFromCaption(cue.text, this.prefs.targetLanguage);
-      const text = stripped.length > 0 ? stripped : cue.text.trim();
-      if (text.length > 0 && !texts.includes(text)) texts.push(text);
+      const text = this.originalForCue(cue);
+      if (text.length > 0) entries.push({ text, options: this.optionsForCue(cue) });
     }
-    this.translator.retainTexts(texts, options);
+    this.translator.retainEntries(entries);
   }
 
   private repaintHold(): void {

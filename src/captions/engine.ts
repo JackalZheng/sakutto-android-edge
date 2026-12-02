@@ -150,7 +150,11 @@ export class CaptionTranslator {
    * engine slot while the new playhead line waits behind it.
    */
   retainTexts(texts: readonly string[], options: CaptionTranslateOptions): void {
-    const keep = new Set(texts.map((text) => this.cacheKey(text, options)));
+    this.retainEntries(texts.map((text) => ({ text, options })));
+  }
+
+  retainEntries(entries: readonly { text: string; options: CaptionTranslateOptions }[]): void {
+    const keep = new Set(entries.map((entry) => this.cacheKey(entry.text, entry.options)));
     for (const [key, controller] of [...this.controllers.entries()]) {
       if (keep.has(key)) continue;
       controller.abort();
@@ -174,7 +178,7 @@ export class CaptionTranslator {
   prefetch(
     cues: readonly CaptionCue[],
     timeMs: number,
-    options: CaptionTranslateOptions,
+    options: CaptionTranslateOptions | ((cue: CaptionCue) => CaptionTranslateOptions),
     tier: 'g' | 'c8' | 'c4' | 'c1' | null,
     playbackRate = 1,
     skipIds: ReadonlySet<string> = new Set(),
@@ -188,9 +192,10 @@ export class CaptionTranslator {
     );
     for (const cue of upcoming) {
       if (skipIds.has(cue.id)) continue;
-      if (this.getCached(cue.text, options) !== undefined) continue;
-      if (this.inflight.has(this.cacheKey(cue.text, options))) continue;
-      void this.translateCue(cue, options, CAPTION_PREFETCH_PRIORITY);
+      const cueOptions = typeof options === 'function' ? options(cue) : options;
+      if (this.getCached(cue.text, cueOptions) !== undefined) continue;
+      if (this.inflight.has(this.cacheKey(cue.text, cueOptions))) continue;
+      void this.translateCue(cue, cueOptions, CAPTION_PREFETCH_PRIORITY);
     }
   }
 
