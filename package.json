@@ -53,6 +53,7 @@
     "bench:sha256": "node --experimental-strip-types --no-warnings --import ./scripts/bench/register-ts.mjs scripts/bench/sha256-throughput.ts",
     "i18n:check": "node scripts/i18n/check-locales.mjs",
     "i18n:draft": "node scripts/i18n/generate-locale.mjs",
+    "i18n:fill": "node scripts/i18n/fill-missing-locales.ts",
     "release": "node scripts/release/cli.ts",
     "pdfjs": "node scripts/sync-pdfjs.mjs",
     "font:sync": "node scripts/sync-export-font.mjs",

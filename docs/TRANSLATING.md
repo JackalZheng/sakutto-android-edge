@@ -35,6 +35,43 @@ output style, which has no UI catalog of its own:
 only the 53 languages in `SUPPORTED_LANGUAGES`, and `pt` is one of the Chrome-only languages in
 `CHROME_ONLY_LANGUAGES`.
 
+## Adding a key to existing languages
+
+1. Add or change the key in `en/messages.json`. Write `ja` yourself when you can; Japanese is a
+   base catalog, not machine output to accept unread.
+2. Start a local PLaMo 3 Translate server:
+
+   ```sh
+   llama-server -m plamo-3-translate-0.8b-Q4_K_M.gguf -ngl 99 -c 4096 --port 11501
+   ```
+
+   The scripts call `http://127.0.0.1:11501`. Set `SAKUTTO_PLAMO_URL` when yours is elsewhere.
+
+3. Run the fill script:
+
+   ```sh
+   pnpm i18n:fill
+   ```
+
+   It drafts every missing key in the PLaMo-supported catalogs, keeps existing entries, copies
+   `description` and `placeholders` from English, and stops when a draft drops a `$TOKEN$`. Do
+   not seed the other catalogs with English first: a missing key is how the script finds new work.
+
+4. Translate the same keys in `pt_BR` by hand. PLaMo does not support Portuguese, and the script
+   prints the keys still missing there.
+5. Review every machine draft for tone and terminology, then run `pnpm i18n:check` and the
+   default checks.
+
+When the English meaning of an existing key changes, the other catalogs hold a stale translation
+rather than a missing one. Re-draft that key alone with:
+
+```sh
+pnpm i18n:fill --key <key> --force
+```
+
+`--force` replaces reviewed copy too, including `ja`; add `--locale <catalog>` when only one
+catalog needs a new draft.
+
 ## Adding a language
 
 1. Copy the English catalog:
@@ -46,7 +83,11 @@ only the 53 languages in `SUPPORTED_LANGUAGES`, and `pt` is one of the Chrome-on
    Use the spelling Chrome uses for a `_locales` directory: a lowercase base tag, and an
    uppercase region when one is needed (`pt_BR`, `zh_CN`, `zh_TW`).
 
-2. Translate the `message` values in the new `messages.json`. Leave every other field alone.
+2. Draft the catalog with PLaMo, then review the `message` values. Leave every other field alone.
+
+   ```sh
+   pnpm i18n:draft <catalog> <plamo-language>
+   ```
 
 3. Register the directory in `UI_LOCALES` in `src/shared/locales.ts`. The suite fails until this
    matches the directory, so a catalog cannot land in a state Chrome will never pick.
