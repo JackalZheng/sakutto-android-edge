@@ -28,6 +28,8 @@ export interface FigureAreas {
    * omit it, in which case every images box is treated as a raster.
    */
   rasters?: Box[];
+  /** Thin painted paths that can bound a detected table cell. */
+  verticalRules?: Box[];
 }
 
 /** A 2D affine transform in pdf.js's `[a, b, c, d, e, f]` order. */
@@ -105,6 +107,7 @@ export function figureAreas(
 
   const rasters: Box[] = [];
   const paths: Box[] = [];
+  const verticalRules: Box[] = [];
   const forms: Box[] = [];
   const stack: Matrix[] = [];
   let ctm: Matrix = IDENTITY;
@@ -146,7 +149,10 @@ export function figureAreas(
   // when a paint operator arrives, and discarded when the path is used as a clip.
   let pendingPaths: Box[] = [];
   const commitPaths = () => {
-    for (const box of pendingPaths) paths.push(box);
+    for (const box of pendingPaths) {
+      if (box.width >= MIN_PATH_SIZE && box.height >= MIN_PATH_SIZE) paths.push(box);
+      if (box.width <= 1 && box.height >= 4) verticalRules.push(box);
+    }
     pendingPaths = [];
   };
   const discardPaths = () => {
@@ -213,16 +219,10 @@ export function figureAreas(
       ctm = stack.pop() ?? IDENTITY;
       continue;
     }
-    if (fn === rectangle) {
-      const rect = rectangleBounds(operators.argsArray[index], ctm);
-      if (rect && rect.width >= MIN_PATH_SIZE && rect.height >= MIN_PATH_SIZE) {
-        pendingPaths.push(flip(rect, pageHeight));
-      }
-      continue;
-    }
-    if (fn === constructPath) {
-      const rect = pathBounds(operators.argsArray[index], ctm);
-      if (rect && rect.width >= MIN_PATH_SIZE && rect.height >= MIN_PATH_SIZE) {
+    if (fn === rectangle || fn === constructPath) {
+      const bounds = fn === rectangle ? rectangleBounds : pathBounds;
+      const rect = bounds(operators.argsArray[index], ctm);
+      if (rect) {
         pendingPaths.push(flip(rect, pageHeight));
       }
       continue;
@@ -244,7 +244,11 @@ export function figureAreas(
   const rasterPictures = rasters.map((box) => withoutCaptionLines(box, lines));
   // Keep a drawing even when a page-sized raster covers it: when that raster is later
   // discarded as the scan background, the drawing must still protect its native labels.
-  return { images: [...rasterPictures, ...mergeContained(clusters)], rasters: rasterPictures };
+  return {
+    images: [...rasterPictures, ...mergeContained(clusters)],
+    rasters: rasterPictures,
+    ...(verticalRules.length > 0 ? { verticalRules } : {}),
+  };
 }
 
 /**

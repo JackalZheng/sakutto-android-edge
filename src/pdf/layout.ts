@@ -88,6 +88,8 @@ export interface LayoutBlock {
    * never a wrapped paragraph painted over the artwork around it.
    */
   singleLine?: boolean | undefined;
+  /** Right edge of the space confirmed by an aligned table row, in page points. */
+  tableCellRight?: number | undefined;
   /**
    * Length of the source along its writing direction, in points.
    *
@@ -1253,6 +1255,7 @@ function appendRegionBlocks(
   // blocks are full-width: report the spanning column, like OCR, so the bilingual pane reads
   // the columns around them in bands.
   const blockColumn = region.spanning === true ? -1 : region.column;
+  const tableCellRights = new Map<TextLine, number>();
 
   const emit = (
     lines: readonly TextLine[],
@@ -1273,6 +1276,16 @@ function appendRegionBlocks(
         pageIndex,
       );
       if (!block) continue;
+      const first = run[0];
+      const tableCellRight = first && run.length === 1 ? tableCellRights.get(first) : undefined;
+      if (
+        tableCellRight !== undefined &&
+        block.role === 'label' &&
+        block.align === 'left' &&
+        block.writing === 0
+      ) {
+        block.tableCellRight = tableCellRight;
+      }
       out.push(fragments && block.role === 'label' ? { ...block, role: 'prose' } : block);
     }
   };
@@ -1297,6 +1310,7 @@ function appendRegionBlocks(
         )?.at ?? pageGutter)
       : undefined);
   const cells: RegionCell[] = [];
+  const tableRows: TextLine[][][] = [];
   let reference: RegionCell | null = null;
   for (const [index, row] of rest.entries()) {
     // A bibliography's wrapped lines are one entry, not one row each. Join them before the
@@ -1309,6 +1323,7 @@ function appendRegionBlocks(
     }
     const splitCells = splitRowCells(row, isTable, false, regionGutter);
     const rowCells = mergeRowCells(row, splitCells, isTable, bodySize, regionGutter);
+    if (isTable) tableRows.push(rowCells);
     const fragments =
       !isTable && rowCells.length < splitCells.length && isBodyFontRow(row, bodySize);
     for (const cell of rowCells) {
@@ -1321,6 +1336,46 @@ function appendRegionBlocks(
       cells.push(entry);
       if (!isTable && cell[0] && isReferenceLine(cell[0].text)) reference = entry;
       else if (!isTable) reference = null;
+    }
+  }
+
+  for (const [index, row] of tableRows.entries()) {
+    const nearbyRows = tableRows.slice(Math.max(0, index - 2), index + 3);
+    for (const [cellIndex, cell] of row.entries()) {
+      const line = cell[0];
+      const next = row[cellIndex + 1]?.[0];
+      if (!line || cell.length !== 1 || !next) continue;
+      let right = next.box.x;
+      // A missing cell must not make this column claim the space of the next column over.
+      // Check nearby rows with the same left edge to confirm where the adjacent column starts.
+      let aligned = false;
+      for (const other of nearbyRows) {
+        if (other === row) continue;
+        const match = other.findIndex(
+          ([candidate]) => candidate && Math.abs(candidate.box.x - line.box.x) <= 1.5,
+        );
+        const neighbour = match >= 0 ? other[match + 1]?.[0] : undefined;
+        if (!neighbour) continue;
+        right = Math.min(right, neighbour.box.x);
+        aligned = true;
+      }
+      if (!aligned) continue;
+      if (region.gutter !== undefined && line.box.x < region.gutter) {
+        right = Math.min(right, region.gutter);
+      }
+      for (const rule of figures.verticalRules ?? []) {
+        if (
+          rule.x >= boxRight(line.box) - 0.5 &&
+          rule.x < right &&
+          rule.y < boxBottom(line.box) &&
+          boxBottom(rule) > line.box.y
+        ) {
+          right = rule.x;
+        }
+      }
+      if (right - GUTTER_CLEARANCE > boxRight(line.box)) {
+        tableCellRights.set(line, right - GUTTER_CLEARANCE);
+      }
     }
   }
 

@@ -1090,4 +1090,61 @@ describe('placePage', () => {
       }
     }
   });
+
+  it('fits a longer table label in its own column even when the cell spans the page midpoint', () => {
+    const run = (ruleX: number, em = 8) => {
+      const lines = groupLines(
+        ['Name', 'User accessibility', 'Data accessibility'].flatMap((label, row) => {
+          const baseline = 100 + row * 11;
+          return [
+            piece(row === 0 ? 'ID' : `Acs-ML-${row}`, 143, baseline, 39, { em }),
+            piece(label, 232, baseline, row === 0 ? 23 : 56, { em }),
+            piece(row === 0 ? 'Category' : 'N', 376, baseline, 28, { em }),
+          ];
+        }),
+      );
+      const layout = layoutPage(
+        lines,
+        { images: [], verticalRules: [{ x: ruleX, y: 90, width: 0.4, height: 40 }] },
+        { width: 600, height: 800 },
+      );
+      const placed = placePage({
+        layout,
+        translationOf: ({ text }) =>
+          text === 'User accessibility' ? 'ユーザーアクセシビリティ' : '',
+        target: 'ja',
+        measure: (_block, text, size) => measure(text, size),
+        pageHeight: 800,
+      });
+      return placed.find(({ block }) => block.text === 'User accessibility');
+    };
+    const entry = run(345);
+    expect(entry).toMatchObject({ paint: true, overflow: false, fit: { fits: true } });
+    if (!entry?.fit || !entry.drawn) throw new Error('Expected a painted table label');
+    const paint = coverPaintLayout(entry.block, entry.fit.width, entry.drawn, 1.6, 600);
+    expect(paint.x + paint.width).toBeGreaterThan(600 * 0.49);
+    expect(paint.x + paint.width).toBeLessThan(345);
+    expect(clippedPaintWidth(entry, measure)).toBe(0);
+    expect(paintIntegrityMetrics([entry], 600).crossColumnCovers).toBe(0);
+    expect(run(293)).toMatchObject({ paint: false, overflow: true });
+    expect(run(345, 5.5)).toMatchObject({ paint: false, overflow: true });
+
+    const occupied = {
+      x: 300,
+      y: entry.drawn.y - 9,
+      width: 45,
+      height: 10,
+    };
+    const existing: PlacedBlock = {
+      block: { ...entry.block, role: 'prose', box: occupied },
+      translation: '上の行の訳文',
+      fit: null,
+      paint: true,
+      overflow: false,
+      drawn: occupied,
+    };
+    const [label, prose] = resolveOverlaps([entry, existing], 600);
+    expect(label).toMatchObject({ paint: false, overflow: true, drawn: null });
+    expect(prose).toMatchObject({ paint: true, overflow: false, drawn: occupied });
+  });
 });

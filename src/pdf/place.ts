@@ -1,5 +1,5 @@
-import { fitText, growBudgetFor, type FitResult } from './fit';
-import { boxRight, intersectionArea, type Box } from './geometry';
+import { fitText, growBudgetFor, HINTING_WRAP, MIN_FONT_SIZE, type FitResult } from './fit';
+import { boxBottom, boxRight, intersectionArea, type Box } from './geometry';
 import {
   verticalWriting,
   type AnyBlockRole,
@@ -65,6 +65,10 @@ export interface PlaceRequest {
   pageWidth?: number;
 }
 
+interface DrawnBox extends Box {
+  tableCellRight?: number | undefined;
+}
+
 export interface PlacedBlock {
   block: LayoutBlock;
   translation: string;
@@ -80,7 +84,7 @@ export interface PlacedBlock {
    */
   overflow: boolean;
   /** The box that would be drawn, in page points, or null when `paint` is false. */
-  drawn: Box | null;
+  drawn: DrawnBox | null;
 }
 
 /**
@@ -118,45 +122,21 @@ export function placePage(request: PlaceRequest): PlacedBlock[] {
       return { block, translation: '', fit: null, paint: false, overflow: false, drawn: null };
     }
     const measureAt = (text: string, size: number) => request.measure(block, text, size);
-    const fitAt = (wrap: number): FitResult =>
-      fitText(
-        {
-          box: fitBox(block, wrap),
-          growBudget: verticalWriting(block)
-            ? 0
-            : pageGrowBudget(block, obstacles, request.pageHeight),
-          fontSize: block.fontSize,
-          lineHeight: block.lineHeight,
-          width: wrap,
-          measure: measureAt,
-          role: block.role,
-          singleLine: block.singleLine,
-          ...(block.floatInset ? { floatInset: block.floatInset } : {}),
-        },
-        translation,
-        request.target,
-      );
-    let width = wrapWidth(block, obstacles, pageWidth);
-    let fit = fitAt(width);
-    // A wrap the painted cover cannot honour is never painted: refit to the wall the cover
-    // will actually have instead of clipping the last glyph under `overflow: hidden`.
-    const drawnX = inlineProseFragment(block) ? block.box.x : Math.min(block.box.x, block.room.x);
-    const limit = columnRefitEligible(block, pageWidth)
-      ? paintLineLimit(block, width, drawnX, pageWidth)
-      : width;
-    if (
-      limit + WIDTH_SLACK < width &&
-      lineOverflows(fit, limit, (text) => measureAt(text, fit.fontSize))
-    ) {
-      width = Math.max(1, limit);
-      fit = fitAt(width);
-    }
+    const fit = fitTranslation(
+      block,
+      translation,
+      request.target,
+      measureAt,
+      obstacles,
+      pageWidth,
+      request.pageHeight,
+    );
     // A translation that does not fit is not shown in place. Cutting it short would be a
     // wrong translation. The full text is kept for a marker the reader can open.
-    if (!fit.fits || lineOverflows(fit, width, (text) => measureAt(text, fit.fontSize))) {
+    if (!fit.fits || lineOverflows(fit, fit.width, (text) => measureAt(text, fit.fontSize))) {
       return { block, translation, fit, paint: false, overflow: true, drawn: null };
     }
-    const drawn = drawnBox(block, fit, width, pageWidth);
+    const drawn = drawnBox(block, fit, fit.width, pageWidth);
     if (exceedsPage(drawn, pageWidth, request.pageHeight)) {
       return { block, translation, fit, paint: false, overflow: true, drawn: null };
     }
@@ -171,6 +151,88 @@ export function placePage(request: PlaceRequest): PlacedBlock[] {
   });
 
   return resolveOverlaps(placed, pageWidth);
+}
+
+/** Fits a translation to the same bounds in the reader and in layout-only checks. */
+export function fitTranslation(
+  block: LayoutBlock,
+  translation: string,
+  target: PlaceRequest['target'],
+  measure: (text: string, size: number) => number,
+  obstacles: readonly Box[],
+  pageWidth: number,
+  pageHeight: number,
+): FitResult {
+  const growBudget =
+    verticalWriting(block) || block.role === 'label'
+      ? 0
+      : pageGrowBudget(block, obstacles, pageHeight);
+  const fitAt = (width: number, singleLine = block.singleLine): FitResult =>
+    fitText(
+      {
+        box: fitBox(block, width),
+        growBudget,
+        fontSize: block.fontSize,
+        lineHeight: block.lineHeight,
+        width,
+        measure,
+        role: block.role,
+        singleLine,
+        ...(block.floatInset ? { floatInset: block.floatInset } : {}),
+      },
+      translation,
+      target,
+    );
+  const width = wrapWidth(block, obstacles, pageWidth);
+  let fit = fitAt(width);
+  const drawnX = inlineProseFragment(block) ? block.box.x : Math.min(block.box.x, block.room.x);
+  const limit = columnRefitEligible(block, pageWidth)
+    ? paintLineLimit(block, width, drawnX, pageWidth)
+    : width;
+  if (
+    limit + WIDTH_SLACK < width &&
+    lineOverflows(fit, limit, (text) => measure(text, fit.fontSize))
+  ) {
+    fit = fitAt(Math.max(1, limit));
+  }
+
+  if (
+    block.tableCellRight === undefined ||
+    block.role !== 'label' ||
+    block.align !== 'left' ||
+    block.writing !== 0 ||
+    block.singleLine === true ||
+    (fit.fits && !lineOverflows(fit, fit.width, (text) => measure(text, fit.fontSize)))
+  )
+    return fit;
+
+  // The table's next column and its rules bound the retry. Also respect any artwork or
+  // other page content that sits beside the cell but was not a member of its text row.
+  let right = block.tableCellRight;
+  if (pageWidth > 0) right = Math.min(right, pageWidth - GUTTER_CLEARANCE);
+  for (const obstacle of obstacles) {
+    if (
+      obstacle.x >= boxRight(block.box) - 0.5 &&
+      obstacle.x < right &&
+      obstacle.y < boxBottom(block.box) &&
+      boxBottom(obstacle) > block.box.y
+    )
+      right = obstacle.x - GUTTER_CLEARANCE;
+  }
+  const available = right - block.box.x;
+  if (available <= Math.max(fit.width + WIDTH_SLACK, block.box.width + COVER_LINE_PAD_X)) {
+    return fit;
+  }
+  const wider = fitAt(available, true);
+  if (!wider.fits || wider.fontSize < MIN_FONT_SIZE) return fit;
+  const ink = measure(wider.lines[0] ?? '', wider.fontSize) / HINTING_WRAP;
+  if (ink > available) return fit;
+  // Keep the cover tight to the translated ink so it leaves the rest of the cell visible.
+  return {
+    ...wider,
+    width: Math.max(block.box.width + COVER_LINE_PAD_X, ink),
+    tableCellRight: right,
+  };
 }
 
 /** Every box that occupies space on the page: translatable blocks, skipped blocks, figures. */
@@ -496,7 +558,7 @@ export function inlineProseFragment(
   );
 }
 
-export function drawnBox(block: LayoutBlock, fit: FitResult, wrap = 0, pageWidth = 0): Box {
+export function drawnBox(block: LayoutBlock, fit: FitResult, wrap = 0, pageWidth = 0): DrawnBox {
   if (verticalWriting(block)) {
     const descender = descenderPad(block.fontSize);
     const cross = Math.max(block.box.width, fit.height) + descender;
@@ -507,6 +569,15 @@ export function drawnBox(block: LayoutBlock, fit: FitResult, wrap = 0, pageWidth
   const height = fit.fits
     ? Math.max(block.box.height + descender, fit.height)
     : Math.max(block.box.height + descender, fit.visibleLines.length * fit.lineHeight);
+  if (fit.fits && fit.tableCellRight !== undefined) {
+    return {
+      x: block.box.x,
+      y: block.box.y,
+      width: fit.width,
+      height,
+      tableCellRight: fit.tableCellRight,
+    };
+  }
   if (block.singleLine === true) {
     return {
       x: block.box.x,
@@ -596,11 +667,20 @@ export function coverPaintLayout(
     fontSize?: number | undefined;
   },
   fitWidth: number,
-  drawn: Box,
+  drawn: DrawnBox,
   scale = DEFAULT_PAINT_SCALE,
   pageWidth = 0,
 ): { x: number; width: number } {
   if (verticalWriting(block)) return { x: drawn.x, width: drawn.width };
+  if (drawn.tableCellRight !== undefined) {
+    return {
+      x: drawn.x,
+      width: Math.min(
+        drawn.tableCellRight - drawn.x,
+        coverPaintWidth(fitWidth, drawn.width, scale),
+      ),
+    };
+  }
   const fitCap = pageWidth > 0 ? capToColumn(fitWidth, drawn.x, block, pageWidth) : fitWidth;
   const width =
     drawn.width + 0.5 < fitCap * 0.75
@@ -892,8 +972,20 @@ export function crossColumnViolation(
   if (!entry.paint || !entry.fit || !entry.drawn) return false;
   const block = entry.block;
   if (verticalWriting(block)) return false;
-  const gutter = pageWidth * 0.49;
   const paint = coverPaintLayout(block, entry.fit.width, entry.drawn, scale, pageWidth);
+  return paintCrossesColumn(block, entry.drawn, paint, pageWidth);
+}
+
+function paintCrossesColumn(
+  block: LayoutBlock,
+  drawn: DrawnBox,
+  paint: { x: number; width: number },
+  pageWidth: number,
+): boolean {
+  if (drawn.tableCellRight !== undefined) {
+    return paint.x + paint.width > drawn.tableCellRight + 0.5;
+  }
+  const gutter = pageWidth * 0.49;
   const mergesColumns = blockMergesColumns(block, pageWidth);
   const side = integrityColumnSide(block, pageWidth);
   if (side === 0 && paint.x + paint.width > gutter + 2) return true;
@@ -920,7 +1012,6 @@ export function paintIntegrityMetrics(
   if (pageWidth <= 0) {
     return { uncoveredSourceLines: 0, crossColumnCovers: 0, drawnPaintMismatches: 0 };
   }
-  const gutter = pageWidth * 0.49;
   for (const entry of placed) {
     if (!entry.paint || !entry.fit || !entry.drawn) continue;
     const block = entry.block;
@@ -932,24 +1023,7 @@ export function paintIntegrityMetrics(
     ) {
       drawnPaintMismatches += 1;
     }
-    // Only a genuinely spanning source may paint across the gutter. `column` cannot identify
-    // one on its own: native layout gives a crossing region its parent column (0 at the page
-    // root), while OCR gives it -1. A right-column block (column 1) whose lines happen to reach
-    // across the gutter is a mis-grouping, not a title, and must still be checked.
-    const mergesColumns = blockMergesColumns(block, pageWidth);
-    const side = integrityColumnSide(block, pageWidth);
-    if (side === 0 && paint.x + paint.width > gutter + 2) crossColumnCovers += 1;
-    if (side !== null && side > 0 && paint.x < gutter - 2) crossColumnCovers += 1;
-    // A merged two-column reading line also spans the gutter geometrically, so it must never
-    // take the spanning-source exemption; that is exactly the cover the gutter rule catches.
-    if (
-      side === null &&
-      mergesColumns &&
-      paint.x < gutter - 2 &&
-      paint.x + paint.width > gutter + 2
-    ) {
-      crossColumnCovers += 1;
-    }
+    if (paintCrossesColumn(block, entry.drawn, paint, pageWidth)) crossColumnCovers += 1;
     for (const line of block.lines) {
       const needLeft = line.box.x - COVER_LINE_PAD_X;
       const needRight = line.box.x + line.box.width + COVER_LINE_PAD_X;
@@ -1045,11 +1119,12 @@ export function stackedSliverOverlap(first: Box, second: Box, fontSize: number):
 
 export function resolveOverlaps(placed: readonly PlacedBlock[], pageWidth = 0): PlacedBlock[] {
   const next = placed.map((entry) => ({ ...entry }));
-  for (let left = 0; left < next.length; left += 1) {
-    const first = next[left];
+  const normal = next.filter((entry) => entry.drawn?.tableCellRight === undefined);
+  for (let left = 0; left < normal.length; left += 1) {
+    const first = normal[left];
     if (!first?.paint || !first.drawn) continue;
-    for (let right = left + 1; right < next.length; right += 1) {
-      const second = next[right];
+    for (let right = left + 1; right < normal.length; right += 1) {
+      const second = normal[right];
       if (!second?.paint || !second.drawn) continue;
       if (ignoreInlineOverlap(first, second)) {
         const fragment = inlineProseFragment(first.block) ? first : second;
@@ -1096,6 +1171,23 @@ export function resolveOverlaps(placed: readonly PlacedBlock[], pageWidth = 0): 
       second.paint = false;
       second.drawn = null;
       second.overflow = second.translation.trim().length > 0;
+    }
+  }
+  if (normal.length === next.length) return next;
+
+  // Place newly widened table labels after the regular text. A retry must never
+  // displace a translation that already fits or introduce a new overlap.
+  const occupied = normal.filter((entry) => entry.paint).map(overlapRegion);
+  for (const entry of next) {
+    if (!entry.paint || entry.drawn?.tableCellRight === undefined) continue;
+    const core = overlapRegion(entry);
+    if (!core) continue;
+    if (occupied.some((box) => box && intersectionArea(core, box) >= OVERLAP_AREA)) {
+      entry.paint = false;
+      entry.drawn = null;
+      entry.overflow = true;
+    } else {
+      occupied.push(core);
     }
   }
   return next;

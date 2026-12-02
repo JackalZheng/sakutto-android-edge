@@ -50,6 +50,8 @@ export type FitResult =
       grown: boolean;
       /** Wrap width the layout used, so the cover is as wide as the fitted lines. */
       width: number;
+      /** Right edge of the cell used by a successful wider table fit, in points. */
+      tableCellRight?: number | undefined;
       /** Number of opening lines indented past a top-left `floatInset`. */
       indentedLines?: number | undefined;
       /** Left indent applied to `indentedLines`, in points. */
