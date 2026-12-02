@@ -368,7 +368,8 @@ export class VideoCaptionSession {
           !this.liveMode &&
           (this.loaded?.cues.length ?? 0) === 0 &&
           (isYouTubeHost(pageHost(this.doc.defaultView?.location.href ?? '') ?? '') ||
-            this.doc.getElementById('movie_player') !== null)
+            this.doc.getElementById('movie_player') !== null ||
+            this.doc.getElementById('shorts-player') !== null)
         ) {
           if (this.youtubeEmptyTrackAttempts >= YOUTUBE_EMPTY_TRACK_MAX_ATTEMPTS) return;
           this.youtubeEmptyTrackAttempts += 1;

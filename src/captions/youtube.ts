@@ -579,13 +579,17 @@ function targetScript(targetLanguage: string): ((character: string) => boolean) 
  */
 export function pageReadPlayerResponse(): unknown {
   try {
-    const player = document.getElementById('movie_player') as {
-      getPlayerResponse?: () => unknown;
-    } | null;
-    const read = player?.getPlayerResponse;
-    if (typeof read === 'function') {
-      const value = read.call(player);
-      if (value && typeof value === 'object') return value;
+    const isShorts = window.location.pathname.startsWith('/shorts/');
+    const ids = isShorts ? ['shorts-player', 'movie_player'] : ['movie_player', 'shorts-player'];
+    for (const id of ids) {
+      const player = document.getElementById(id) as {
+        getPlayerResponse?: () => unknown;
+      } | null;
+      const read = player?.getPlayerResponse;
+      if (typeof read === 'function') {
+        const value = read.call(player);
+        if (value && typeof value === 'object') return value;
+      }
     }
   } catch {
     // Player API is not always present.
