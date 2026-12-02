@@ -1653,6 +1653,7 @@ export class PageSession {
       const next = peeked.value;
       if (next.role !== 'page' || next.lang !== first.lang) break;
       if (next.heading || next.solo) break;
+      if ((first.band === 'visible') !== (next.band === 'visible')) break;
       if (peeked.priority > firstPriority + PACK_PRIORITY_SLACK) break;
       const added = estimateTokens(next.source);
       const nextPlaceholders = openPlaceholderCount(next.source);
@@ -2950,6 +2951,7 @@ export class PageSession {
         item.partText = [];
         item.partFinal = [];
         item.partError = [];
+        if (batch.streaming) this.restorePaintedSource(item);
         // Every piece is requested again after this abort. No mark from the interrupted
         // attempt may block the replacement partials, and no stale flush may fire later.
         this.keepFinalShownParts(item);
@@ -3703,7 +3705,23 @@ export class PageSession {
       if (item.state === 'queued') queued.push(item);
     }
     if (this.selection?.state === 'queued') queued.push(this.selection);
-    for (const item of queued) this.queue.enqueue(item, this.priorityOf(item));
+    let hasQueuedVisible = false;
+    for (const item of queued) {
+      if (item.role === 'page' && item.band === 'visible') hasQueuedVisible = true;
+      this.queue.enqueue(item, this.priorityOf(item));
+    }
+    if (hasQueuedVisible) {
+      const cpuTier = this.prefs.tier !== 'g' && this.prefs.engineSource !== 'local-server';
+      // When scrolling brings untranslated text into view, yield queued far-only batches
+      // immediately; on single-slot CPU tiers also preempt a streaming far-only batch so
+      // the reader does not wait tens of seconds behind off-screen work.
+      this.abortBatches(
+        (batch) =>
+          (cpuTier || !batch.streaming) &&
+          batch.items.every((item) => item.role === 'page' && item.band === 'far'),
+        true,
+      );
+    }
     this.pump();
   }
 
