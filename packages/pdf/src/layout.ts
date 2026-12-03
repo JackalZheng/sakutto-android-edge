@@ -2570,7 +2570,10 @@ function buildBlock(
   // neighbour that actually owns that space.
   const regionRight = room.width > 0 ? boxRight(room) : boxRight(box);
   const grownRight = box.x + box.width * ROOM_GROWTH + 8;
-  const roomRight = Math.min(regionRight, grownRight);
+  // A region cut can be narrower than a source line it contains when a displayed equation
+  // starts beside or just below that line. The source ink already occupies the line box, so
+  // the translation cover must be allowed to span at least that box.
+  const roomRight = Math.max(boxRight(box), Math.min(regionRight, grownRight));
   const rawWidth = roomRight - box.x;
   // A gutter is white space in the source, so a translated box keeps a share of it on the
   // right when there is extra. Without this, two columns' boxes touch at the gutter.
