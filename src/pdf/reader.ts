@@ -21,7 +21,7 @@ import {
 import { layoutPage } from './layout';
 import { withoutPageBackground, type TableDecoration } from './figures';
 import { COVER_PAD_TOP_EM, HINTING_PAD_PX, coverPaintLayout, drawnBox } from './place';
-import { coverStyle, READER_STYLE, TextMeasurer } from './render';
+import { coverInkOverflowPx, coverStyle, READER_STYLE, TextMeasurer } from './render';
 import { extractPage, renderPage, type ExtractedPage, type PdfDocument } from './extract';
 import { pngBytesFromDataUrl, type ExportPage } from './export';
 import { rasterizeStage } from './raster-export';
@@ -187,6 +187,7 @@ export class PdfReader {
   private readonly labels: ReaderLabels;
   private readonly onProgress: (state: ReaderProgress) => void;
   private readonly measurer = new TextMeasurer();
+  private readonly inkCorrections = new WeakMap<HTMLElement, { key: string; fontSize: number }>();
   private readonly session: PdfSession;
   /** The engine, kept so a selection can be translated on its own. */
   private readonly engine: PdfEngine;
@@ -1352,6 +1353,7 @@ export class PdfReader {
    */
   private paint(): void {
     if (this.destroyed) return;
+    const inkChecks: { node: HTMLElement; fontSize: number; key: string }[] = [];
     for (const [index, element] of this.pageElements) {
       if (!this.parsed.has(index)) continue;
       const states = this.session.pageBlocks(index);
@@ -1361,7 +1363,8 @@ export class PdfReader {
       for (const state of states) {
         if (state.paint && state.fit?.fits === true && state.translation.trim().length > 0) {
           live.add(state);
-          this.paintBlock(element, state, index);
+          const painted = this.paintBlock(element, state, index);
+          if (painted) inkChecks.push(painted);
           continue;
         }
         // An engine failure also leaves English on the page. It needs the same per-block
@@ -1385,6 +1388,7 @@ export class PdfReader {
       }
       if (this.bilingual) this.paintBilingual(element, states, this.session.skippedBlocks(index));
     }
+    this.correctCoverInk(inkChecks);
     this.runCoverageSweep();
     this.report();
   }
@@ -1397,9 +1401,13 @@ export class PdfReader {
     if (requeued > 0) this.coverageSweepPass += 1;
   }
 
-  private paintBlock(element: PageElement, state: BlockState, pageIndex: number): void {
+  private paintBlock(
+    element: PageElement,
+    state: BlockState,
+    pageIndex: number,
+  ): { node: HTMLElement; fontSize: number; key: string } | null {
     const fit = state.fit;
-    if (!fit) return;
+    if (!fit) return null;
 
     let cover = element.covers.get(state);
     if (!cover) {
@@ -1493,6 +1501,11 @@ export class PdfReader {
       block.align,
       scriptOf(this.target),
     );
+    const inkKey = [fit.fontSize, fit.width, scale, box.width, visible.join('\n')].join('|');
+    const cachedInk = this.inkCorrections.get(node);
+    if (!verticalWriting(block) && cachedInk?.key === inkKey) {
+      node.style.fontSize = `${cachedInk.fontSize.toFixed(2)}px`;
+    }
     paintTableBackground(
       node,
       cover.background,
@@ -1543,6 +1556,39 @@ export class PdfReader {
       .join(',');
     node.setAttribute('lang', this.target);
     node.dir = 'auto';
+    if (verticalWriting(block) || state.state !== 'done') return null;
+    return { node, fontSize: fit.fontSize * scale, key: inkKey };
+  }
+
+  /** Correct canvas/DOM measurement drift in one layout pass instead of clipping the last glyph. */
+  private correctCoverInk(
+    covers: readonly { node: HTMLElement; fontSize: number; key: string }[],
+  ): void {
+    const unchecked = covers.filter(
+      (cover) => this.inkCorrections.get(cover.node)?.key !== cover.key,
+    );
+    const measurable = unchecked.filter((cover) => cover.node.clientWidth > 0);
+    for (let round = 0; round < 3; round += 1) {
+      const corrections: {
+        cover: { node: HTMLElement; fontSize: number; key: string };
+        ratio: number;
+      }[] = [];
+      for (const cover of measurable) {
+        if (coverInkOverflowPx(cover.node) <= 1) continue;
+        corrections.push({
+          cover,
+          ratio: Math.max(0.85, (cover.node.clientWidth - 1) / Math.max(1, cover.node.scrollWidth)),
+        });
+      }
+      if (corrections.length === 0) break;
+      for (const correction of corrections) {
+        correction.cover.fontSize *= correction.ratio;
+        correction.cover.node.style.fontSize = `${correction.cover.fontSize.toFixed(2)}px`;
+      }
+    }
+    for (const cover of measurable) {
+      this.inkCorrections.set(cover.node, { key: cover.key, fontSize: cover.fontSize });
+    }
   }
 
   /**
