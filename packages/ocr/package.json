@@ -1,6 +1,6 @@
 {
   "name": "@sakutto/ocr",
-  "version": "0.1.0",
+  "version": "1.12.0",
   "type": "module",
   "description": "Pure PP-OCRv6 pipeline and ONNX Runtime Web adapter for Sakutto.",
   "keywords": [

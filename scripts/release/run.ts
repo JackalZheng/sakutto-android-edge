@@ -14,6 +14,7 @@ import {
   hasChangelogSection,
   insertChangelogSection,
   latestReleaseTag,
+  LIBRARY_PACKAGE_NAMES,
   parseVersion,
   pushCommand,
   readManifestVersion,
@@ -40,6 +41,15 @@ export function releaseVersion(options: { root: string; bump: Bump; now?: Date }
   const packageSource = readRequired(packagePath, 'package.json');
   const current = readPackageVersion(packageSource);
   assertWxtUsesPackageVersion(readRequired(join(options.root, 'wxt.config.ts'), 'wxt.config.ts'));
+  const libraryFiles = LIBRARY_PACKAGE_NAMES.map((name) => {
+    const relativePath = `packages/${name}/package.json`;
+    const path = join(options.root, relativePath);
+    return { relativePath, path, source: readRequired(path, relativePath) };
+  });
+  const releaseFiles = [
+    { relativePath: 'package.json', path: packagePath, source: packageSource },
+    ...libraryFiles,
+  ];
 
   const version = bumpVersion(current, options.bump);
   const tag = tagName(version);
@@ -71,20 +81,19 @@ export function releaseVersion(options: { root: string; bump: Bump; now?: Date }
   );
   const changelog = insertChangelogSection(previousChangelog ?? '', section);
   const packageJson = replacePackageVersion(packageSource, version);
+  const libraryJson = libraryFiles.map((file) => ({
+    ...file,
+    source: replacePackageVersion(file.source, version),
+  }));
 
   let committed = false;
   try {
     writeFileSync(packagePath, packageJson);
+    for (const file of libraryJson) writeFileSync(file.path, file.source);
     writeFileSync(changelogPath, changelog);
-    git(options.root, ['add', '--', 'package.json', 'CHANGELOG.md']);
-    git(options.root, [
-      'commit',
-      '-m',
-      `chore: release ${tag}`,
-      '--',
-      'package.json',
-      'CHANGELOG.md',
-    ]);
+    const paths = [...releaseFiles.map((file) => file.relativePath), 'CHANGELOG.md'];
+    git(options.root, ['add', '--', ...paths]);
+    git(options.root, ['commit', '-m', `chore: release ${tag}`, '--', ...paths]);
     committed = true;
     git(options.root, ['tag', '-a', tag, '-m', tag]);
   } catch (error) {
@@ -92,8 +101,7 @@ export function releaseVersion(options: { root: string; bump: Bump; now?: Date }
       root: options.root,
       committed,
       tag,
-      packagePath,
-      packageSource,
+      files: releaseFiles,
       changelogPath,
       previousChangelog,
     });
@@ -135,8 +143,7 @@ function restoreRelease(options: {
   root: string;
   committed: boolean;
   tag: string;
-  packagePath: string;
-  packageSource: string;
+  files: readonly { path: string; relativePath: string; source: string }[];
   changelogPath: string;
   previousChangelog: string | null;
 }): string | null {
@@ -147,9 +154,10 @@ function restoreRelease(options: {
     const detail = (reset.stderr || reset.stdout || '').trim();
     return detail || 'git reset --hard HEAD~1 failed';
   }
-  spawnGit(options.root, ['reset', '-q', '--', 'package.json', 'CHANGELOG.md']);
+  const paths = options.files.map((file) => file.relativePath);
+  spawnGit(options.root, ['reset', '-q', '--', ...paths, 'CHANGELOG.md']);
   try {
-    writeFileSync(options.packagePath, options.packageSource);
+    for (const file of options.files) writeFileSync(file.path, file.source);
     if (options.previousChangelog === null) rmSync(options.changelogPath, { force: true });
     else writeFileSync(options.changelogPath, options.previousChangelog);
   } catch (error) {

@@ -1,6 +1,6 @@
 {
   "name": "@sakutto/models",
-  "version": "0.1.0",
+  "version": "1.12.0",
   "type": "module",
   "description": "Verified PLaMo and PP-OCRv6 model downloads with resumable storage adapters for Sakutto.",
   "keywords": [

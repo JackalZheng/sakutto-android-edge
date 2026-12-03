@@ -62,13 +62,15 @@ jobs:
       - name: Build and pack libraries
         run: node scripts/pack-libraries.mjs --keep-dist
 
-      # Trusted publishing uses GitHub OIDC (id-token: write), not NPM_TOKEN.
-      # Configure a trusted publisher for each package on npmjs.com after its first
-      # manual publish. Without that link, npm rejects the OIDC publish.
+      # The first publish of each package authenticates with the NPM_TOKEN
+      # repository secret (exposed as NODE_AUTH_TOKEN). After a trusted publisher
+      # is configured for every package on npmjs.com, remove the NODE_AUTH_TOKEN
+      # line and the secret so publishing uses OIDC only.
       - name: Publish new versions
         shell: bash
         env:
           REGISTRY: https://registry.npmjs.org
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           set -euo pipefail
           version="${GITHUB_REF_NAME#libs-v}"

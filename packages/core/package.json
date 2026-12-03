@@ -1,6 +1,6 @@
 {
   "name": "@sakutto/core",
-  "version": "0.1.0",
+  "version": "1.12.0",
   "type": "module",
   "description": "Runtime-independent PLaMo translation pipeline for Sakutto: prompts, batching, scheduling, caching, and a local-server runtime.",
   "keywords": [

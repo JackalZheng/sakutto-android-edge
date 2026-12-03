@@ -6,6 +6,6 @@
     "start": "node server.mjs"
   },
   "dependencies": {
-    "@sakutto/core": "0.1.0"
+    "@sakutto/core": "1.12.0"
   }
 }

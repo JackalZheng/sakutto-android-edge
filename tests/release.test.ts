@@ -19,6 +19,7 @@ import {
   hasChangelogSection,
   insertChangelogSection,
   latestReleaseTag,
+  LIBRARY_PACKAGE_NAMES,
   parseCommand,
   parseVersion,
   pushCommand,
@@ -235,6 +236,35 @@ describe('release command', () => {
     });
   });
 
+  it('bumps the extension and every library package to the same version', () => {
+    withRepo((root) => {
+      const first = releaseVersion({
+        root,
+        bump: 'patch',
+        now: new Date('2026-11-05T15:30:00Z'),
+      });
+      expect(first.version).toBe('0.1.1');
+      expect(libraryVersions(root)).toEqual(LIBRARY_PACKAGE_NAMES.map(() => '0.1.1'));
+      expect(
+        git(root, ['show', '--pretty=', '--name-only', 'HEAD']).trim().split('\n').sort(),
+      ).toEqual(
+        [
+          'CHANGELOG.md',
+          'package.json',
+          ...LIBRARY_PACKAGE_NAMES.map((name) => `packages/${name}/package.json`),
+        ].sort(),
+      );
+
+      const second = releaseVersion({
+        root,
+        bump: 'minor',
+        now: new Date('2026-12-01T00:00:00Z'),
+      });
+      expect(second.version).toBe('0.2.0');
+      expect(libraryVersions(root)).toEqual(LIBRARY_PACKAGE_NAMES.map(() => '0.2.0'));
+    });
+  });
+
   it('ignores a higher tag that is not merged into main', () => {
     withRepo((root) => {
       git(root, ['tag', '-a', 'v0.1.0', '-m', 'v0.1.0']);
@@ -310,6 +340,7 @@ describe('release command', () => {
       git(root, ['config', 'gpg.program', fail]);
       expect(() => releaseVersion({ root, bump: 'patch' })).toThrow(/unable to sign the tag/);
       expect(readPackageVersion(readFileSync(join(root, 'package.json'), 'utf8'))).toBe('0.1.0');
+      expect(libraryVersions(root)).toEqual(LIBRARY_PACKAGE_NAMES.map(() => '0.1.0'));
       expect(git(root, ['status', '--porcelain'])).toBe('');
       expect(git(root, ['tag', '--list'])).toBe('');
       expect(git(root, ['log', '-1', '--pretty=%s']).trim()).toBe('chore: init');
@@ -325,6 +356,7 @@ describe('release command', () => {
       chmodSync(hook, 0o755);
       expect(() => releaseVersion({ root, bump: 'patch' })).toThrow();
       expect(readPackageVersion(readFileSync(join(root, 'package.json'), 'utf8'))).toBe('0.1.0');
+      expect(libraryVersions(root)).toEqual(LIBRARY_PACKAGE_NAMES.map(() => '0.1.0'));
       expect(git(root, ['status', '--porcelain'])).toBe('');
       expect(git(root, ['tag', '--list'])).toBe('');
     });
@@ -425,7 +457,16 @@ function withRepo(run: (root: string) => void): void {
       join(root, 'package.json'),
       `${JSON.stringify({ name: 'sakutto', version: '0.1.0' }, null, 2)}\n`,
     );
-    git(root, ['add', '--', 'package.json', 'wxt.config.ts']);
+    const libraryPaths = LIBRARY_PACKAGE_NAMES.map((name) => `packages/${name}/package.json`);
+    for (const name of LIBRARY_PACKAGE_NAMES) {
+      const folder = join(root, 'packages', name);
+      mkdirSync(folder, { recursive: true });
+      writeFileSync(
+        join(folder, 'package.json'),
+        `${JSON.stringify({ name: `@sakutto/${name}`, version: '0.1.0' }, null, 2)}\n`,
+      );
+    }
+    git(root, ['add', '--', 'package.json', 'wxt.config.ts', ...libraryPaths]);
     git(root, ['commit', '-m', 'chore: init']);
     run(root);
   } finally {
@@ -439,6 +480,12 @@ function changelogSectionVersions(changelog: string): string[] {
     .split(/\r?\n/)
     .map((line) => /^## \[([^\]]+)\]/.exec(line)?.[1])
     .filter((version): version is string => version !== undefined && version !== 'Unreleased');
+}
+
+function libraryVersions(root: string): string[] {
+  return LIBRARY_PACKAGE_NAMES.map((name) =>
+    readPackageVersion(readFileSync(join(root, 'packages', name, 'package.json'), 'utf8')),
+  );
 }
 
 function commitFile(root: string, name: string, contents: string, message: string): void {

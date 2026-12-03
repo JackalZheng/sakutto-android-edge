@@ -10,7 +10,7 @@ pnpm release minor
 pnpm release major
 ```
 
-The command refuses a dirty tree, including untracked files, and any branch other than `main`. It also refuses a version that is not newer than the highest `vX.Y.Z` tag merged into `main`. It bumps the `version` in `package.json`. WXT copies that value into the extension manifest, so do not set `version` or `version_name` in `wxt.config.ts`. It prepends a `CHANGELOG.md` section made from commit subjects since the previous `vX.Y.Z` tag, or from the whole history when no release tag exists. It commits `chore: release vX.Y.Z` and creates an annotated tag. If the tag cannot be created, that commit is removed. It does not push. The last line of output is the command to run:
+The command refuses a dirty tree, including untracked files, and any branch other than `main`. It also refuses a version that is not newer than the highest `vX.Y.Z` tag merged into `main`. It bumps the `version` in `package.json` and in all five `packages/*/package.json` manifests to the same new version. WXT copies the root value into the extension manifest, so do not set `version` or `version_name` in `wxt.config.ts`. It prepends a `CHANGELOG.md` section made from commit subjects since the previous `vX.Y.Z` tag, or from the whole history when no release tag exists. It commits `chore: release vX.Y.Z` and creates an annotated tag. If the tag cannot be created, that commit is removed. It does not push. The last line of output is the command to run:
 
 ```bash
 git push origin main vX.Y.Z

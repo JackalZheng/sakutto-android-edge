@@ -1,6 +1,6 @@
 {
   "name": "@sakutto/pdf",
-  "version": "0.1.0",
+  "version": "1.12.0",
   "type": "module",
   "description": "Pure PDF layout and text fitting helpers extracted from Sakutto's PDF reader.",
   "keywords": [

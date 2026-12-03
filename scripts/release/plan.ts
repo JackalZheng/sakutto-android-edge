@@ -7,6 +7,8 @@ export class ReleaseError extends Error {
 
 export const USAGE = 'Usage: pnpm release patch|minor|major';
 
+export const LIBRARY_PACKAGE_NAMES = ['core', 'models', 'runtime-wllama', 'ocr', 'pdf'] as const;
+
 export const CHANGELOG_HEADER = `# Changelog
 
 Release sections are added by \`pnpm release\`. Each section lists commit subjects since the previous \`vX.Y.Z\` tag.

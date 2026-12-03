@@ -17,7 +17,7 @@ pnpm release major
 コマンドは次を行います。
 
 1. ブランチが `main` でない、未コミットの変更（未追跡のファイルを含む）がある、または上げた版が `main` に取り込まれている最新の `vX.Y.Z` タグより新しくないとき、何も変えずに止まります。
-2. `package.json` の `version` を上げます。WXT は拡張機能の manifest version をこの値から作ります。`wxt.config.ts` に `version` や `version_name` は書かないでください。書いた状態ではコマンドが止まります。
+2. `package.json` と `packages/{core,models,runtime-wllama,ocr,pdf}/package.json` の `version` を同じ新しい版に上げます。WXT は拡張機能の manifest version をルートの値から作ります。`wxt.config.ts` に `version` や `version_name` は書かないでください。書いた状態ではコマンドが止まります。
 3. 直前の `vX.Y.Z` タグ以降のコミット件名で、`CHANGELOG.md` に節を追加します。タグがまだ無いときは、履歴全体が対象です。マージコミットは入れません。日付は UTC です。
 4. `chore: release vX.Y.Z` というコミットを作ります。
 5. 注釈付きタグ `vX.Y.Z` を作ります。タグを作れなかったときは、そのリリースのコミットも取り消します。
