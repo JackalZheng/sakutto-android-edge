@@ -27,9 +27,9 @@ jobs:
       wllama: ${{ steps.scope.outputs.wllama }}
       bundle: ${{ steps.scope.outputs.bundle }}
     steps:
+      # Only the two trees are diffed. A one-commit checkout plus a depth-1 fetch of
+      # the base is enough and avoids downloading the full history on every run.
       - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
 
       - uses: actions/setup-node@v7
         with:
@@ -54,7 +54,7 @@ jobs:
             exit 0
           fi
           if ! git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null; then
-            git fetch --no-tags origin "$BASE_SHA"
+            git fetch --no-tags --depth=1 origin "$BASE_SHA"
           fi
           git diff --name-only "$BASE_SHA" HEAD | node scripts/ci-changed.ts --stdin | tee -a "$GITHUB_OUTPUT"
 
@@ -88,8 +88,9 @@ jobs:
             echo "- checks: split static/unit/e2e; e2e skipped only for docs-only pull_request"
           } >> "$GITHUB_STEP_SUMMARY"
 
+  # Static, unit, and pinned checks do not read the change scope, so they start
+  # alongside `changes` instead of waiting for it. `checks` still waits for all.
   checks-static:
-    needs: changes
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -119,7 +120,6 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
   checks-unit:
-    needs: changes
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -156,15 +156,17 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
   e2e:
-    name: e2e (${{ matrix.shard }}/3)
+    name: e2e (${{ matrix.shard }}/4)
     needs: changes
     if: ${{ github.event_name != 'pull_request' || needs.changes.outputs.code == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
       fail-fast: false
+      # Four shards keep the slowest test mix closer to the median. Three shards
+      # regularly left shard 1 at ~2 min while shard 3 finished in ~1 min.
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v7
 
@@ -196,8 +198,8 @@ jobs:
         if: steps.playwright-cache.outputs.cache-hit != 'true'
         run: pnpm exec playwright install chromium
 
-      - name: Run e2e shard ${{ matrix.shard }}/3
-        run: pnpm test:e2e --shard=${{ matrix.shard }}/3
+      - name: Run e2e shard ${{ matrix.shard }}/4
+        run: pnpm test:e2e --shard=${{ matrix.shard }}/4
         env:
           PLAYWRIGHT_SKIP_INSTALL: '1'
 
@@ -205,7 +207,7 @@ jobs:
         if: always()
         run: |
           {
-            echo "## e2e shard ${{ matrix.shard }}/3"
+            echo "## e2e shard ${{ matrix.shard }}/4"
             echo ""
             echo "- Playwright chromium, no apt fonts"
             echo "- e2e is skipped only for docs-only pull_request changes"
@@ -286,7 +288,6 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
   pinned-wllama:
-    needs: changes
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
