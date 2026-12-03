@@ -1200,4 +1200,44 @@ describe('placePage', () => {
     expect(label).toMatchObject({ paint: false, overflow: true, drawn: null });
     expect(prose).toMatchObject({ paint: true, overflow: false, drawn: occupied });
   });
+
+  it('uses the repeated detail column as the boundary for a centred table row-group label', () => {
+    const em = 7;
+    const rows = [
+      ['Malicious Agent Tool', '100.00%', '76.47%', '2.56%'],
+      ['Poisoned Environment', '100.00%', '71.76%', '0.70%'],
+      ['Poisoned Repository', '100.00%', '69.41%', '1.37%'],
+      ['All', '83.53%', '72.35%', '1.72%'],
+      ['No attack', '–', '67.06%', '1.04%'],
+    ];
+    const pieces = rows.flatMap((row, index) => {
+      const baseline = 100 + index * 8;
+      return [
+        piece(
+          row[0] ?? '',
+          109,
+          baseline,
+          row[0] === 'All' ? 9 : Math.max(28, (row[0]?.length ?? 0) * 3.5),
+          { em },
+        ),
+        piece(row[1] ?? '', 179, baseline, 25, { em }),
+        piece(row[2] ?? '', 212, baseline, 22, { em }),
+        piece(row[3] ?? '', 243, baseline, 18, { em }),
+      ];
+    });
+    pieces.push(piece('Drift', 62, 112, 14, { em }));
+    const layout = layoutPage(groupLines(pieces), { images: [] }, { width: 612, height: 792 });
+    const drift = layout.blocks.find((block) => block.text === 'Drift');
+    expect(drift?.tableCellRight).toBeGreaterThan(100);
+
+    const placed = placePage({
+      layout,
+      translationOf: ({ text }) => (text === 'Drift' ? 'ドリフト' : ''),
+      target: 'ja',
+      measure: (_block, text, size) => measure(text, size),
+      pageHeight: 792,
+    });
+    const entry = placed.find(({ block }) => block.text === 'Drift');
+    expect(entry).toMatchObject({ paint: true, overflow: false, fit: { fits: true } });
+  });
 });

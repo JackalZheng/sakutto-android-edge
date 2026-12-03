@@ -1348,20 +1348,45 @@ function appendRegionBlocks(
     for (const [cellIndex, cell] of row.entries()) {
       const line = cell[0];
       const next = row[cellIndex + 1]?.[0];
-      if (!line || cell.length !== 1 || !next) continue;
-      let right = next.box.x;
-      // A missing cell must not make this column claim the space of the next column over.
-      // Check nearby rows with the same left edge to confirm where the adjacent column starts.
+      if (!line || cell.length !== 1) continue;
+      let right: number;
       let aligned = false;
-      for (const other of nearbyRows) {
-        if (other === row) continue;
-        const match = other.findIndex(
-          ([candidate]) => candidate && Math.abs(candidate.box.x - line.box.x) <= 1.5,
-        );
-        const neighbour = match >= 0 ? other[match + 1]?.[0] : undefined;
-        if (!neighbour) continue;
-        right = Math.min(right, neighbour.box.x);
-        aligned = true;
+      if (next) {
+        right = next.box.x;
+        // A missing cell must not make this column claim the space of the next column over.
+        // Check nearby rows with the same left edge to confirm where the adjacent column starts.
+        for (const other of nearbyRows) {
+          if (other === row) continue;
+          const match = other.findIndex(
+            ([candidate]) => candidate && Math.abs(candidate.box.x - line.box.x) <= 1.5,
+          );
+          const neighbour = match >= 0 ? other[match + 1]?.[0] : undefined;
+          if (!neighbour) continue;
+          right = Math.min(right, neighbour.box.x);
+          aligned = true;
+        }
+      } else {
+        // A row-group label is vertically centred beside several detail rows, so its own
+        // baseline often has no adjacent cell. The repeated start of the nearest detail
+        // column is still a hard boundary for it.
+        right = Infinity;
+        const starts: number[] = [];
+        for (const other of nearbyRows) {
+          if (other === row) continue;
+          for (const otherCell of other) {
+            const candidate = otherCell[0];
+            if (!candidate || candidate.box.x <= boxRight(line.box) + 0.5) continue;
+            starts.push(candidate.box.x);
+          }
+        }
+        starts.sort((left, right) => left - right);
+        for (const start of starts) {
+          const repeats = starts.filter((candidate) => Math.abs(candidate - start) <= 1.5);
+          if (repeats.length < 2) continue;
+          right = Math.min(...repeats);
+          aligned = true;
+          break;
+        }
       }
       if (!aligned) continue;
       if (region.gutter !== undefined && line.box.x < region.gutter) {
