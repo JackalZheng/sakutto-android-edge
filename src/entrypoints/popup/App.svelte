@@ -1209,7 +1209,8 @@
           </section>
         {/if}
 
-        {#if showAllSitesHint && !offer && !hasAlert}
+        <!-- One access request at a time: the mail button above asks for this page first. -->
+        {#if showAllSitesHint && !offer && !hasAlert && !needsMailAccess}
           <section class="banner" data-sakutto="all-sites-hint">
             <p>
               {t('allSitesPopupHint')}<button
