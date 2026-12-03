@@ -44,6 +44,21 @@ describe('translation planning', () => {
     expect(items[0]).toMatchObject({ text: 'Sign in\nSettings\nLearn more' });
   });
 
+  it('does not pack a piece the caller split deliberately', () => {
+    const pieces = [
+      { id: 'pdf-block#0', text: 'First piece.', noBatch: true },
+      { id: 'other-block', text: 'Between blocks.' },
+      { id: 'pdf-block#1', text: 'Second piece.', noBatch: true },
+    ];
+
+    const items = planWork(pieces);
+
+    expect(items.map((item) => item.kind)).toEqual(['single', 'single', 'single']);
+    expect(items[0]).toMatchObject({ segment: { id: 'pdf-block#0' } });
+    expect(items[1]).toMatchObject({ segment: { id: 'other-block' } });
+    expect(items[2]).toMatchObject({ segment: { id: 'pdf-block#1' } });
+  });
+
   it('gives each paragraph-sized segment a prompt of its own', () => {
     // Packing two paragraphs makes the model read them as one text and holds the first
     // paragraph's first token behind the second paragraph's prefill.

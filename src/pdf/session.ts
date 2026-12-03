@@ -220,6 +220,53 @@ export interface PdfSessionOptions {
 const PDF_PIECE_CHARS = 1200;
 
 /**
+ * Placeholder-bearing notation in one model piece. This is a conservative ceiling: the
+ * small model sometimes drops `<iN>` tags in dense proof text, and one dropped tag discards
+ * the whole block, so such text is sent in smaller sentence runs instead.
+ */
+const PDF_PIECE_SLOT_LIMIT = 10;
+const PDF_DENSE_PIECE_CHAR_STEPS = [600, 420, 300, 210, 150, 100, 70] as const;
+const INLINE_MATH_TAG = /<i\d+>/g;
+
+function inlineMathTagCount(text: string): number {
+  return text.match(INLINE_MATH_TAG)?.length ?? 0;
+}
+
+/**
+ * Masks point placeholders as empty tag pairs before the generic sentence splitter sees them.
+ * That splitter treats `<i0>` as an unclosed HTML inline element and merges the whole
+ * paragraph; the PDF placeholder is a single atomic token, not a tag pair.
+ */
+function maskInlineMathTags(text: string): string {
+  return text.replace(/<i(\d+)>/g, '<i$1></i$1>');
+}
+
+function unmaskInlineMathTags(text: string): string {
+  return text.replace(/<i(\d+)><\/i\1>/g, '<i$1>');
+}
+
+function chunkMaskedPdfTranslation(masked: string, maxChars: number): string[] {
+  return chunkForTranslation(masked, maxChars).map((piece) => unmaskInlineMathTags(piece));
+}
+
+/** Splits dense inline-math text finely enough that the model can keep every placeholder. */
+export function chunkPdfTranslation(text: string): string[] {
+  const masked = maskInlineMathTags(text);
+  const pieces = chunkMaskedPdfTranslation(masked, PDF_PIECE_CHARS);
+  if (pieces.every((piece) => inlineMathTagCount(piece) < PDF_PIECE_SLOT_LIMIT)) return pieces;
+  for (const maxChars of PDF_DENSE_PIECE_CHAR_STEPS) {
+    const densePieces = chunkMaskedPdfTranslation(masked, maxChars);
+    if (densePieces.every((piece) => inlineMathTagCount(piece) < PDF_PIECE_SLOT_LIMIT)) {
+      return densePieces;
+    }
+  }
+  return chunkMaskedPdfTranslation(
+    masked,
+    PDF_DENSE_PIECE_CHAR_STEPS[PDF_DENSE_PIECE_CHAR_STEPS.length - 1] ?? 70,
+  );
+}
+
+/**
  * Blocks this session keeps in flight when nobody says otherwise.
  *
  * The engine packs every segment of one request into a single prompt and decodes the batch
@@ -723,7 +770,7 @@ export class PdfSession {
     // paragraph shows its first sentences while the rest is still decoding.
     const reference =
       sourceReference && splitQuotedReferenceTitle(protectedText.text, sourceReference.number);
-    const pieces = chunkForTranslation(reference?.title ?? protectedText.text, PDF_PIECE_CHARS);
+    const pieces = chunkPdfTranslation(reference?.title ?? protectedText.text);
     if (pieces.length === 0) {
       this.failBlock(state);
       return;
@@ -732,6 +779,7 @@ export class PdfSession {
     const segments = pieces.map((text, index) => ({
       id: pieces.length === 1 ? id : `${id}#${String(index)}`,
       text,
+      noBatch: pieces.length > 1,
     }));
     const parts: string[] = Array.from({ length: pieces.length }, () => '');
     const finals = Array.from({ length: pieces.length }, () => false);

@@ -12,6 +12,8 @@ export interface TranslateSegment {
   text: string;
   /** Page bytes to restore on failure. Planning/prompts use `text`. */
   original?: string;
+  /** The caller split this piece deliberately; do not pack it into a newline batch. */
+  noBatch?: boolean;
 }
 
 export interface TranslateOptions {

@@ -64,6 +64,7 @@ function toBatch(segments: readonly TranslateSegment[]): WorkItem {
 function isBatchable(segment: TranslateSegment, config: PlanConfig): boolean {
   return !(
     segment.text.trim().length === 0 ||
+    segment.noBatch === true ||
     segment.text.includes('\n') ||
     segment.text.length > config.maxChunkChars ||
     estimateTokens(segment.text) > config.maxSegmentTokens

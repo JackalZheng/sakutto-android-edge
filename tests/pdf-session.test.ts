@@ -16,7 +16,11 @@ import {
   isEngineHostRequest,
   serializeTranslateOptions,
 } from '@/engine/offscreen/protocol';
-import type { TranslateOptions, TranslationChunk } from '@sakutto/core/engine/types';
+import type {
+  TranslateOptions,
+  TranslateSegment,
+  TranslationChunk,
+} from '@sakutto/core/engine/types';
 import { lineFrom } from '@/pdf/lines';
 import { piece } from './support/pdf-pieces';
 
@@ -83,7 +87,7 @@ async function waitFor(check: () => boolean, timeoutMs = 1000): Promise<void> {
 
 function engineOf(
   translate: (
-    segments: { id: string; text: string }[],
+    segments: TranslateSegment[],
     options: TranslateOptions,
   ) => AsyncIterable<TranslationChunk>,
 ): PdfEngine {
@@ -300,6 +304,23 @@ describe('PdfSession stream handling', () => {
     expect(session.pageBlocks(0)[0]?.translation).toContain('Q ∈ R');
   });
 
+  it('splits dense inline-math prose before the model can drop placeholders', async () => {
+    const { chunkPdfTranslation } = await import('@/pdf/session');
+    const sentences = Array.from({ length: 5 }, (_, index) => {
+      const base = index * 3;
+      return `The map <i${base}> preserves <i${base + 1}> and <i${base + 2}> exactly.`;
+    });
+    const source = sentences.join(' ');
+
+    const pieces = chunkPdfTranslation(source);
+
+    expect(pieces.length).toBeGreaterThan(1);
+    expect(pieces.join(' ')).toBe(source);
+    for (const piece of pieces) {
+      expect(piece.match(/<i\d+>/g)?.length ?? 0).toBeLessThan(10);
+    }
+  });
+
   it('sends a long PDF paragraph as one prompt instead of splitting it again', async () => {
     const seen: number[] = [];
     const engine = engineOf(async function* (segments) {
@@ -318,8 +339,10 @@ describe('PdfSession stream handling', () => {
 
   it('joins Easy Japanese pieces without a space, like plain Japanese', async () => {
     const counts: number[] = [];
+    const soloPieces: boolean[] = [];
     const engine = engineOf(async function* (segments) {
       counts.push(segments.length);
+      soloPieces.push(segments.every((segment) => segment.noBatch === true));
       for (const segment of segments) {
         yield { id: segment.id, final: '訳文です。' };
       }
@@ -332,6 +355,7 @@ describe('PdfSession stream handling', () => {
 
     const pieces = counts[0] ?? 0;
     expect(pieces).toBeGreaterThan(1);
+    expect(soloPieces[0]).toBe(true);
     // Easy Japanese is still Japanese: an ASCII space between pieces is visible and wrong.
     expect(session.pageBlocks(0)[0]?.translation).toBe('訳文です。'.repeat(pieces));
   });
