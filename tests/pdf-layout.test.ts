@@ -613,6 +613,48 @@ describe('layoutPage', () => {
     expect(texts).toContain('Value');
   });
 
+  it('keeps small table footnote lines together as prose after the last table row', () => {
+    const em = 7;
+    const pieces = [
+      piece('Attack', 109, 100, 35, { em }),
+      piece('Rate', 179, 100, 22, { em }),
+      piece('Score', 212, 100, 24, { em }),
+      piece('Prompt Injection', 109, 108, 48, { em }),
+      piece('50.59%', 179, 108, 22, { em }),
+      piece('41.18%', 212, 108, 22, { em }),
+      piece('Malicious Agent Tool', 109, 116, 63, { em }),
+      piece('100.00%', 179, 116, 25, { em }),
+      piece('71.76%', 212, 116, 22, { em }),
+      piece(
+        'All: the 340 attack instances. No attack: the 85 instances without attack. ASR:',
+        58,
+        130,
+        226,
+        { em },
+      ),
+      piece(
+        'attack success rate. TSR: task success rate (resolved SWE-bench tasks). FPR:',
+        59,
+        138,
+        224,
+        { em },
+      ),
+      piece(
+        'false positive rate (benign tool calls with at least one blocking event). TFR: tool',
+        59,
+        146,
+        232,
+        { em },
+      ),
+      piece('failure rate (benign tool calls failed by the defense).', 59, 154, 150, { em }),
+    ];
+    const layout = layoutPage(groupLines(pieces), { images: [] }, { width: 612, height: 792 });
+    const footnotes = layout.blocks.filter((block) => block.text.startsWith('All: the 340'));
+    expect(footnotes).toHaveLength(1);
+    expect(footnotes[0]).toMatchObject({ role: 'prose' });
+    expect(footnotes[0]?.text).toContain('failure rate (benign tool calls failed by the defense).');
+  });
+
   it('keeps a Japanese paragraph as prose even when pdf.js reports monospace', () => {
     const lines = groupLines([
       piece('本文は日本語の段落であり、ソースコードの掲載ではない。', 40, 100, 280, {

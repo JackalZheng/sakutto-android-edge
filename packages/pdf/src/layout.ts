@@ -1359,6 +1359,37 @@ function appendRegionBlocks(
     emit(caption, region.room, blockColumn, minLeft(caption));
   }
 
+  // A table footnote often follows the last row at the same tight pitch, so region cutting
+  // cannot separate it from the table. Peel the contiguous small-type prose rows after the
+  // last table row before the table machinery turns every footnote line into a one-line cell.
+  const trailingProse: TextLine[][] = [];
+  if (looksLikeTable(rest.flat())) {
+    let lastTableRow = -1;
+    let tableHeight = 0;
+    for (const [index, row] of rest.entries()) {
+      const cells = splitRowCells(row, true, true);
+      if (cells.length < 2 || !cells.every((cell) => cellText(cell).length <= CELL_MAX_CHARS)) {
+        continue;
+      }
+      lastTableRow = index;
+      tableHeight = row[0]?.height ?? 0;
+    }
+    let previous = rest[lastTableRow]?.[0];
+    let count = 0;
+    for (let index = lastTableRow + 1; index < rest.length; index += 1) {
+      const row = rest[index];
+      const line = row?.[0];
+      if (!row || row.length !== 1 || !line || cellText(row).length <= CELL_MAX_CHARS) break;
+      if (tableHeight > 0 && line.height > tableHeight * 1.15) break;
+      const gap = previous ? line.baseline - previous.baseline : 0;
+      if (gap > Math.max(1, line.height) * 2.8) break;
+      trailingProse.push(row);
+      previous = line;
+      count += 1;
+    }
+    if (count > 0) rest.splice(lastTableRow + 1, count);
+  }
+
   // A region the cut recognised as a table keeps every cell apart; a region of prose only
   // re-splits rows so that two things side by side do not get read as one line.
   const restLines = rest.flat();
@@ -1545,6 +1576,11 @@ function appendRegionBlocks(
 
     splitLongProse();
     emit(current, room, blockColumn, columnLeft, currentFragments, isTable);
+  }
+
+  const footnoteLines = trailingProse.flat();
+  if (footnoteLines.length > 0) {
+    emit(footnoteLines, region.room, blockColumn, minLeft(footnoteLines));
   }
 }
 
