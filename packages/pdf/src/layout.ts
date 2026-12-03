@@ -1383,7 +1383,7 @@ function appendRegionBlocks(
     }
   }
 
-  for (const column of clusterColumns(cells)) {
+  for (const column of clusterColumns(cells, regionGutter)) {
     const leading = columnLeading(column.cells);
     const room = clipToColumn(column.room, region.gutter ?? null);
     // The column's own left edge, which is what an indented line is measured from. It has to
@@ -1523,7 +1523,10 @@ function groupBaselineRows(lines: readonly TextLine[]): TextLine[][] {
  * cell in a column of full lines, and letting it set the width drew the heading across the
  * gutter and over the paragraph in the next column.
  */
-function clusterColumns(cells: readonly RegionCell[]): { cells: RegionCell[]; room: Box }[] {
+function clusterColumns(
+  cells: readonly RegionCell[],
+  gutter?: number,
+): { cells: RegionCell[]; room: Box }[] {
   const columns: { cells: RegionCell[]; lefts: number[]; rights: number[] }[] = [];
 
   for (const cell of cells) {
@@ -1538,7 +1541,15 @@ function clusterColumns(cells: readonly RegionCell[]): { cells: RegionCell[]; ro
       const right = median(column.rights);
       const shared = Math.min(right, boxRight(box)) - Math.max(left, box.x);
       const last = column.cells.at(-1)?.lines.at(-1);
-      const hyphenJoin = first !== undefined && last !== undefined && isHyphenWrap(last, first);
+      // Hyphenation continues downward in one column; it never crosses the page gutter sideways.
+      const crossesGutter =
+        gutter !== undefined &&
+        first !== undefined &&
+        last !== undefined &&
+        ((boxRight(last.box) <= gutter + 0.5 && first.box.x >= gutter - 0.5) ||
+          (boxRight(first.box) <= gutter + 0.5 && last.box.x >= gutter - 0.5));
+      const hyphenJoin =
+        !crossesGutter && first !== undefined && last !== undefined && isHyphenWrap(last, first);
       if (shared <= 0 && !hyphenJoin) continue;
       const narrower = Math.min(right - left, box.width);
       const ratio = narrower > 0 ? shared / narrower : 0;
