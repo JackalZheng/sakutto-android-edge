@@ -2,9 +2,29 @@
   "name": "@sakutto/ocr",
   "version": "0.1.0",
   "type": "module",
+  "description": "Pure PP-OCRv6 pipeline and ONNX Runtime Web adapter for Sakutto.",
+  "keywords": [
+    "sakutto",
+    "ocr",
+    "pp-ocrv6",
+    "onnxruntime",
+    "image",
+    "typescript"
+  ],
+  "homepage": "https://github.com/jammaru/sakutto/tree/main/packages/ocr",
+  "bugs": {
+    "url": "https://github.com/jammaru/sakutto/issues"
+  },
   "license": "MIT",
+  "author": "jammaru",
+  "engines": {
+    "node": ">=20.3.0"
+  },
+  "sideEffects": false,
   "files": [
-    "dist"
+    "dist",
+    "README.md",
+    "LICENSE"
   ],
   "exports": {
     ".": "./src/index.ts",
@@ -19,6 +39,7 @@
     "./types": "./src/types.ts"
   },
   "publishConfig": {
+    "access": "public",
     "exports": {
       ".": {
         "types": "./dist/index.d.ts",

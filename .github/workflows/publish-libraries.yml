@@ -1,0 +1,84 @@
+name: Publish libraries
+
+on:
+  push:
+    tags:
+      - 'libs-v*.*.*'
+
+concurrency:
+  group: publish-libraries-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    name: Publish npm packages
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 12.15.0
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          registry-url: https://registry.npmjs.org
+
+      - run: pnpm install --frozen-lockfile
+
+      - uses: ./.github/actions/build-wllama
+        with:
+          from-source: true
+
+      - name: Check the tag against every package version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          node --input-type=module -e '
+            import { readFileSync } from "node:fs";
+
+            const tag = process.env.TAG ?? "";
+            const prefix = "libs-v";
+            if (!tag.startsWith(prefix) || tag.length === prefix.length) {
+              throw new Error(`Expected a ${prefix}* tag, got ${tag}`);
+            }
+            const version = tag.slice(prefix.length);
+            for (const name of ["core", "models", "runtime-wllama", "ocr", "pdf"]) {
+              const manifest = JSON.parse(readFileSync(`packages/${name}/package.json`, "utf8"));
+              if (manifest.version !== version) {
+                throw new Error(`${manifest.name} is ${manifest.version}, tag is ${version}`);
+              }
+            }
+          '
+
+      - name: Build and pack libraries
+        run: node scripts/pack-libraries.mjs --keep-dist
+
+      # Trusted publishing uses GitHub OIDC (id-token: write), not NPM_TOKEN.
+      # Configure a trusted publisher for each package on npmjs.com after its first
+      # manual publish. Without that link, npm rejects the OIDC publish.
+      - name: Publish new versions
+        shell: bash
+        env:
+          REGISTRY: https://registry.npmjs.org
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#libs-v}"
+          for package in core models runtime-wllama ocr pdf; do
+            name=$(node -p "require('./packages/${package}/package.json').name")
+            if npm view "${name}@${version}" version --registry "$REGISTRY" >/dev/null 2>&1; then
+              echo "::notice::${name}@${version} already exists; skipping"
+              continue
+            fi
+            echo "::group::Publish ${name}@${version}"
+            (cd "packages/${package}" && pnpm publish --access public --provenance --no-git-checks)
+            echo "::endgroup::"
+          done

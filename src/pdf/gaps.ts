@@ -1,1 +1,1 @@
-export * from '../../packages/pdf/src/gaps.ts';
+export * from '@sakutto/pdf/gaps';

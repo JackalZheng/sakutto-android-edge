@@ -1,1 +1,1 @@
-export * from '../../packages/pdf/src/geometry.ts';
+export * from '@sakutto/pdf/geometry';

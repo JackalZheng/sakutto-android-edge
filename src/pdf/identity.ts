@@ -1,1 +1,1 @@
-export * from '../../packages/pdf/src/identity.ts';
+export * from '@sakutto/pdf/identity';

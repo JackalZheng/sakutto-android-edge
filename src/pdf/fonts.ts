@@ -1,1 +1,1 @@
-export * from '../../packages/pdf/src/fonts.ts';
+export * from '@sakutto/pdf/fonts';

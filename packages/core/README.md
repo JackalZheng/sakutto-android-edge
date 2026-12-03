@@ -34,6 +34,8 @@ rather than returning source text as if it were a translation.
 With `allowRemote: false`, use the server's final loopback URL: SDK completion requests reject
 redirects instead of forwarding the prompt or credentials.
 
+The local-server example above targets PLaMo 3 Translate.
+
 ## Compatibility
 
 The SDK's optional runtime cache can be cleared through its supplied store. Cache hits do not
@@ -42,3 +44,14 @@ context, so different contexts are cached separately.
 
 Translation cache keys, IndexedDB names, and SHA-256 behavior are compatibility surfaces.
 They are pinned by golden tests because existing extension data must keep working.
+
+## PLaMo model license
+
+PLaMo is distributed under Preferred Networks' PLaMo Community License, not MIT. Commercial use
+has conditions that you must check in the license yourself. Products built with PLaMo should show
+"Built with PLaMo", and derivative models must include "PLaMo" in their name.
+
+- [PLaMo Community License (English)](https://plamo.preferredai.jp/info/plamo-community-license-en)
+- [PLaMo Community License (日本語)](https://plamo.preferredai.jp/info/plamo-community-license-ja)
+
+This section is a summary, not legal advice. Model weights are not included in this package.

@@ -1,1 +1,1 @@
-export * from '../../packages/pdf/src/prose-detect.ts';
+export * from '@sakutto/pdf/prose-detect';

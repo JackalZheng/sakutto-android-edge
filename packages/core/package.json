@@ -2,9 +2,30 @@
   "name": "@sakutto/core",
   "version": "0.1.0",
   "type": "module",
+  "description": "Runtime-independent PLaMo translation pipeline for Sakutto: prompts, batching, scheduling, caching, and a local-server runtime.",
+  "keywords": [
+    "sakutto",
+    "translation",
+    "plamo",
+    "pfml3",
+    "llm",
+    "local-first",
+    "typescript"
+  ],
+  "homepage": "https://github.com/jammaru/sakutto/tree/main/packages/core",
+  "bugs": {
+    "url": "https://github.com/jammaru/sakutto/issues"
+  },
   "license": "MIT",
+  "author": "jammaru",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "sideEffects": false,
   "files": [
-    "dist"
+    "dist",
+    "README.md",
+    "LICENSE"
   ],
   "exports": {
     ".": "./src/index.ts",
@@ -37,6 +58,7 @@
     "./shared/languages": "./src/shared/languages.ts"
   },
   "publishConfig": {
+    "access": "public",
     "exports": {
       ".": {
         "types": "./dist/index.d.ts",

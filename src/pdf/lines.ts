@@ -1,1 +1,1 @@
-export * from '../../packages/pdf/src/lines.ts';
+export * from '@sakutto/pdf/lines';

@@ -424,7 +424,7 @@ server runtime は `temperature: 0`、raw `/v1/completions`、PFML3 stop token �
 
 ## 12. patched wllama と ONNX Runtime の配布
 
-拡張機能は `pnpm build:wllama`（Docker）で作った `vendor/wllama/dist` を `verify-wllama.mjs` で検証して同梱する。npm 公開時も同じ build + 同じ manifest 検証を publish workflow で行い、拡張機能と npm で同じバイトを配る。別 build を作らない。ONNX Runtime の wasm は npm に入れず `onnxruntime-web` を peer dependency にする。
+拡張機能は `pnpm build:wllama`（Docker）で作った `vendor/wllama/dist` を `verify-wllama.mjs` で検証して同梱する。npm 公開は `libs-v*.*.*` tag の push で `.github/workflows/publish-libraries.yml` を動かし、`.github/actions/build-wllama` で同じ wllama build を復元または作成してから `scripts/pack-libraries.mjs --keep-dist` で `dist` と license/asset を生成して残す。tag の版が 5 package の `version` と一致することを確認し、npm にまだない版だけを core → models → runtime-wllama → ocr → pdf の順に `pnpm publish --provenance` で公開する。認証は npm trusted publishing (OIDC) を使い、`NPM_TOKEN` は使わない。各 package の trusted publisher は最初の手動 publish 後に npmjs.com で設定する。ONNX Runtime の wasm は npm に入れず `onnxruntime-web` を peer dependency にする。
 
 ## 13. 主な risk と対策
 

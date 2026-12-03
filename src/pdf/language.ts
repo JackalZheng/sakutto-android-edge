@@ -1,7 +1,7 @@
 import { canonicalLanguage } from '@/shared/languages';
 import { contradictsScript, inferLanguage } from '@/dom/detect';
 import type { LayoutBlock } from './layout';
-import { hasReferenceAuthors } from '../../packages/pdf/src/reference-authors';
+import { hasReferenceAuthors } from '@sakutto/pdf/reference-authors';
 
 const ENGLISH_WORD =
   /\b(?:the|and|of|to|in|for|with|that|this|from|are|was|were|have|has|not|but|as|on|by|an|or|be|at|it|is)\b/giu;

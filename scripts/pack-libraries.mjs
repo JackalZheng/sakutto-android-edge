@@ -7,7 +7,11 @@ import { build } from 'vite';
 const root = resolve(import.meta.dirname, '..');
 const packageRoot = join(root, 'packages');
 const names = ['core', 'models', 'runtime-wllama', 'ocr', 'pdf'];
-const destination = resolve(process.argv[2] ?? join(root, 'artifacts', 'libraries'));
+const args = process.argv.slice(2);
+const keepDist = args.includes('--keep-dist');
+const destination = resolve(
+  args.find((arg) => !arg.startsWith('--')) ?? join(root, 'artifacts', 'libraries'),
+);
 const emitRoot = join(root, 'artifacts', 'library-emit');
 const distPaths = names.map((name) => join(packageRoot, name, 'dist'));
 
@@ -158,4 +162,7 @@ for (const name of names) {
   run('pnpm', ['--dir', folder, 'pack', '--pack-destination', destination]);
 }
 
-await Promise.all(distPaths.map((path) => rm(path, { recursive: true, force: true })));
+// The publish workflow runs pnpm publish from each package directory after this script.
+if (!keepDist) {
+  await Promise.all(distPaths.map((path) => rm(path, { recursive: true, force: true })));
+}

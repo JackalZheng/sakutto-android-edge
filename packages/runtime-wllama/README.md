@@ -23,3 +23,14 @@ to CPU/WASM if the GPU cannot load the model. Use `backend: 'cpu-wasm'` to selec
 Serve COOP/COEP headers for threaded WASM; the compatibility build can run without shared memory.
 Cold model loading is more expensive than repeated requests: reuse the runtime and call
 `dispose` when finished. Model weights are supplied separately.
+
+## PLaMo model license
+
+PLaMo is distributed under Preferred Networks' PLaMo Community License, not MIT. Commercial use
+has conditions that you must check in the license yourself. Products built with PLaMo should show
+"Built with PLaMo", and derivative models must include "PLaMo" in their name.
+
+- [PLaMo Community License (English)](https://plamo.preferredai.jp/info/plamo-community-license-en)
+- [PLaMo Community License (日本語)](https://plamo.preferredai.jp/info/plamo-community-license-ja)
+
+This section is a summary, not legal advice. Model weights are not included in this package.

@@ -1,1 +1,1 @@
-export * from '../../packages/pdf/src/fit.ts';
+export * from '@sakutto/pdf/fit';

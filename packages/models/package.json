@@ -2,9 +2,30 @@
   "name": "@sakutto/models",
   "version": "0.1.0",
   "type": "module",
+  "description": "Verified PLaMo and PP-OCRv6 model downloads with resumable storage adapters for Sakutto.",
+  "keywords": [
+    "sakutto",
+    "plamo",
+    "gguf",
+    "model-download",
+    "sha256",
+    "opfs",
+    "typescript"
+  ],
+  "homepage": "https://github.com/jammaru/sakutto/tree/main/packages/models",
+  "bugs": {
+    "url": "https://github.com/jammaru/sakutto/issues"
+  },
   "license": "MIT",
+  "author": "jammaru",
+  "engines": {
+    "node": ">=20.3.0"
+  },
+  "sideEffects": false,
   "files": [
-    "dist"
+    "dist",
+    "README.md",
+    "LICENSE"
   ],
   "exports": {
     ".": "./src/index.ts",
@@ -24,6 +45,7 @@
     "./status": "./src/status.ts"
   },
   "publishConfig": {
+    "access": "public",
     "exports": {
       ".": {
         "types": "./dist/index.d.ts",

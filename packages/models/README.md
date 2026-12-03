@@ -17,3 +17,14 @@ filesystem directory, or implement `ModelFileStore`. `open` never downloads miss
 Downloads use pinned revisions and verify size and SHA-256 before committing files. Model weights
 are not shipped in this package. The code is MIT; the PLaMo and PaddleOCR assets retain their
 respective licenses, included under `dist/licenses`.
+
+## PLaMo model license
+
+PLaMo is distributed under Preferred Networks' PLaMo Community License, not MIT. Commercial use
+has conditions that you must check in the license yourself. Products built with PLaMo should show
+"Built with PLaMo", and derivative models must include "PLaMo" in their name.
+
+- [PLaMo Community License (English)](https://plamo.preferredai.jp/info/plamo-community-license-en)
+- [PLaMo Community License (日本語)](https://plamo.preferredai.jp/info/plamo-community-license-ja)
+
+This section is a summary, not legal advice. Model weights are not included in this package.
