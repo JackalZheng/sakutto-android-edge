@@ -10,6 +10,7 @@ This is the canonical guide for AI coding agents in this repository. Read [CONTR
 - Do not add install-time host permissions (`host_permissions` or content script matches) or new manifest permissions without explicit repo owner approval. Runtime optional permissions are the only allowed path. Do not change permission tests to make them pass.
 - Do not disable tests, weaken assertions, broaden ignores, or narrow an input just to hide a failure.
 - Do not change release versions, tags, signing secrets, store metadata, or release workflows unless the task is explicitly about them.
+- Update `PRIVACY.md` and `site/content/PRIVACY.md`, including their "Last updated" / 最終更新 dates, only when data collection, external transmission destinations, or permissions actually change. Do not edit them for bug fixes, UI-only changes, or unrelated docs. Keep policy text to the important points rather than adding detailed unrelated information on each change, and keep the two files in sync when they must match.
 
 ## Shape of the change
 
