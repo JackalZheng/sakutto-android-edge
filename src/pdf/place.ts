@@ -167,8 +167,16 @@ export function fitTranslation(
     verticalWriting(block) || block.role === 'label'
       ? 0
       : pageGrowBudget(block, obstacles, pageHeight);
-  const fitAt = (width: number, singleLine = block.singleLine): FitResult =>
-    fitText(
+  const width = wrapWidth(block, obstacles, pageWidth);
+  const columnCap =
+    pageWidth > 0 && block.column !== undefined
+      ? columnInteriorCap(block, obstacles, pageWidth)
+      : null;
+  const room = block.room.width > 0 ? block.room.width : block.box.width;
+  const expandedWidth =
+    pageWidth > 0 && columnCap === null && width > Math.min(room, block.box.width);
+  const fitAt = (width: number, singleLine = block.singleLine): FitResult => ({
+    ...fitText(
       {
         box: fitBox(block, width),
         growBudget,
@@ -182,12 +190,13 @@ export function fitTranslation(
       },
       translation,
       target,
-    );
-  const width = wrapWidth(block, obstacles, pageWidth);
+    ),
+    expandedWidth,
+  });
   let fit = fitAt(width);
   const drawnX = inlineProseFragment(block) ? block.box.x : Math.min(block.box.x, block.room.x);
   const limit = columnRefitEligible(block, pageWidth)
-    ? paintLineLimit(block, width, drawnX, pageWidth)
+    ? paintLineLimit(block, width, drawnX, pageWidth, expandedWidth)
     : width;
   if (
     limit + WIDTH_SLACK < width &&
@@ -235,11 +244,16 @@ export function fitTranslation(
   };
 }
 
+/** A page obstacle skipped by translation. It occupies space, but unlike a translated block it cannot grow downward. */
+export interface PlacementObstacle extends Box {
+  fixed?: boolean | undefined;
+}
+
 /** Every box that occupies space on the page: translatable blocks, skipped blocks, figures. */
-export function pageObstacles(layout: PageLayout): Box[] {
+export function pageObstacles(layout: PageLayout): PlacementObstacle[] {
   return [
     ...layout.blocks.map((block) => block.box),
-    ...layout.skipped.map((block) => block.box),
+    ...layout.skipped.map((block) => ({ ...block.box, fixed: true })),
     ...(layout.obstacles ?? []),
   ];
 }
@@ -352,6 +366,9 @@ function gutterEdgeFor(
   const candidates: { edge: number; top: number; onRow: boolean; needsSupport: boolean }[] = [];
   for (const obstacle of obstacles) {
     if (obstacle === box || obstacle.width <= 0) continue;
+    // Skipped equations and artwork can bound their own row, but they are not evidence of a
+    // text column on a neighbouring row.
+    if ((obstacle as PlacementObstacle).fixed === true) continue;
     const edge = side === 0 ? obstacle.x : boxRight(obstacle);
     if (side === 0 ? edge <= box.x + 2 : edge >= box.x - 2) continue;
     if (Math.abs(edge - midpoint) > band) continue;
@@ -471,7 +488,14 @@ export function wrapWidth(
   if (block.singleLine === true) {
     return Math.max(1, Math.min(block.box.width, columnCap ?? Infinity));
   }
-  const base = Math.max(1, block.room.width, block.box.width, block.advance);
+  let base = Math.max(1, block.room.width, block.box.width, block.advance);
+  // A short standalone line does not measure its column; a wider aligned text row does.
+  for (const obstacle of obstacles) {
+    if (obstacle === block.box || (obstacle as PlacementObstacle).fixed === true) continue;
+    if (Math.abs(obstacle.x - block.box.x) <= GUTTER_EDGE_TOLERANCE) {
+      base = Math.max(base, obstacle.width);
+    }
+  }
   const tight = Math.max(1, base * 0.96);
   if (block.role !== 'prose' && block.role !== 'caption' && block.role !== 'heading') {
     return Math.max(1, Math.min(tight, columnCap ?? Infinity));
@@ -493,7 +517,10 @@ export function wrapWidth(
   for (const obstacle of obstacles) {
     if (obstacle === block.box) continue;
     if (obstacle.x + 1 < block.box.x + block.box.width) continue;
-    if (obstacle.y + obstacle.height < top - reach) continue;
+    const obstacleBottom = obstacle.y + obstacle.height;
+    const overlapsRow = obstacle.y < bottom && obstacleBottom > top;
+    if ((obstacle as PlacementObstacle).fixed === true && !overlapsRow) continue;
+    if (obstacleBottom < top - reach) continue;
     if (obstacle.y > bottom - 1) continue;
     right = Math.min(right, obstacle.x);
     boundedByObstacle = true;
@@ -505,9 +532,7 @@ export function wrapWidth(
   // Never take more than a modest share past the source measure, so a paragraph cannot
   // walk into the next column when that column's first line happens to sit lower.
   const maxExpand =
-    block.role === 'heading'
-      ? Math.max(base * 2.4, (block.fontSize ?? 10) * 18)
-      : Math.min(base * 1.28, tight * 1.22);
+    block.role === 'heading' ? Math.max(base * 2.4, (block.fontSize ?? 10) * 18) : base * 1.28;
   const grown = Math.max(1, Math.min(extra, maxExpand));
   const capped = capToPage(grown, block.box.x, pageWidth);
   // `drawnBox` caps a cover at the column wall, and wrapping even one word wider than that
@@ -591,7 +616,7 @@ export function drawnBox(block: LayoutBlock, fit: FitResult, wrap = 0, pageWidth
   const baseWidth = fragment
     ? Math.max(block.box.width, wrap, block.advance)
     : Math.max(block.room.width, block.box.width, wrap, block.advance);
-  const width = capToColumn(baseWidth, x, block, pageWidth);
+  const width = capToColumn(baseWidth, x, block, pageWidth, fit.expandedWidth === true);
   return {
     x,
     y: block.box.y,
@@ -670,6 +695,7 @@ export function coverPaintLayout(
   drawn: DrawnBox,
   scale = DEFAULT_PAINT_SCALE,
   pageWidth = 0,
+  allowExpandedInterior = false,
 ): { x: number; width: number } {
   if (verticalWriting(block)) return { x: drawn.x, width: drawn.width };
   if (drawn.tableCellRight !== undefined) {
@@ -681,7 +707,10 @@ export function coverPaintLayout(
       ),
     };
   }
-  const fitCap = pageWidth > 0 ? capToColumn(fitWidth, drawn.x, block, pageWidth) : fitWidth;
+  const fitCap =
+    pageWidth > 0
+      ? capToColumn(fitWidth, drawn.x, block, pageWidth, allowExpandedInterior)
+      : fitWidth;
   const width =
     drawn.width + 0.5 < fitCap * 0.75
       ? drawn.width + hintingPadPt(scale)
@@ -690,7 +719,7 @@ export function coverPaintLayout(
   let left = Math.max(0, x);
   let painted = width + Math.min(0, x);
   if (pageWidth > 0) {
-    painted = capToColumn(painted, left, block, pageWidth);
+    painted = capToColumn(painted, left, block, pageWidth, allowExpandedInterior);
     if (left < drawn.x && left + painted < drawn.x + drawn.width) {
       left = Math.min(drawn.x, drawn.x + drawn.width - painted);
     }
@@ -898,6 +927,7 @@ function capToColumn(
     lines?: readonly { box: Box }[] | undefined;
   },
   pageWidth: number,
+  allowExpandedInterior = false,
 ): number {
   const capped = capToPage(width, x, pageWidth);
   const side = columnInteriorSide(block, pageWidth);
@@ -920,6 +950,7 @@ function capToColumn(
     Math.max(pageWidth * 0.49 - GUTTER_CLEARANCE, sourceRight + COVER_LINE_PAD_X),
   );
   const wall = side === 0 ? leftLimit - x : pageWidth - GUTTER_CLEARANCE - x;
+  if (allowExpandedInterior) return capped;
   return Math.max(1, Math.min(capped, interior, wall));
 }
 
@@ -937,8 +968,9 @@ export function paintLineLimit(
   width: number,
   x: number,
   pageWidth: number,
+  allowExpandedInterior = false,
 ): number {
-  return capToColumn(width, x, block, pageWidth);
+  return capToColumn(width, x, block, pageWidth, allowExpandedInterior);
 }
 
 const PAINT_MISMATCH_PT = 3;
@@ -972,7 +1004,14 @@ export function crossColumnViolation(
   if (!entry.paint || !entry.fit || !entry.drawn) return false;
   const block = entry.block;
   if (verticalWriting(block)) return false;
-  const paint = coverPaintLayout(block, entry.fit.width, entry.drawn, scale, pageWidth);
+  const paint = coverPaintLayout(
+    block,
+    entry.fit.width,
+    entry.drawn,
+    scale,
+    pageWidth,
+    entry.fit.expandedWidth,
+  );
   return paintCrossesColumn(block, entry.drawn, paint, pageWidth);
 }
 
@@ -1016,7 +1055,14 @@ export function paintIntegrityMetrics(
     if (!entry.paint || !entry.fit || !entry.drawn) continue;
     const block = entry.block;
     if (verticalWriting(block)) continue;
-    const paint = coverPaintLayout(block, entry.fit.width, entry.drawn, scale, pageWidth);
+    const paint = coverPaintLayout(
+      block,
+      entry.fit.width,
+      entry.drawn,
+      scale,
+      pageWidth,
+      entry.fit.expandedWidth,
+    );
     if (
       (entry.drawn.width < 8 && entry.fit.width > 24) ||
       paint.width > entry.drawn.width + PAINT_MISMATCH_PT

@@ -1427,7 +1427,7 @@ export class PdfReader {
     const pageWidth = this.geometryByIndex.get(pageIndex)?.width ?? 0;
     const drawn = drawnBox(block, fit, fit.width, pageWidth);
     const padTop = block.fontSize * COVER_PAD_TOP_EM * scale;
-    const painted = coverPaintLayout(block, fit.width, drawn, scale, pageWidth);
+    const painted = coverPaintLayout(block, fit.width, drawn, scale, pageWidth, fit.expandedWidth);
 
     // Layout wraps to `HINTING_WRAP` of `fit.width` so canvas measure at the source point
     // size and CSS at `fontSize * scale` px can disagree by a hair. The cover is at least

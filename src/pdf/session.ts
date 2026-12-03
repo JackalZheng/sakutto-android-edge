@@ -23,6 +23,7 @@ import {
   lineOverflows,
   resolveOverlaps,
   wrapWidth,
+  type PlacementObstacle,
 } from './place';
 import {
   hasTranslatableProse,
@@ -948,16 +949,13 @@ export class PdfSession {
     this.overlapDirty.add(page);
   }
 
-  private neighbourBoxes(
-    state: BlockState,
-    page: number,
-  ): { x: number; y: number; width: number; height: number }[] {
-    const below: { x: number; y: number; width: number; height: number }[] = [];
+  private neighbourBoxes(state: BlockState, page: number): PlacementObstacle[] {
+    const below: PlacementObstacle[] = [];
     for (const other of this.pages.get(page) ?? []) {
       if (other === state) continue;
       below.push(other.block.box);
     }
-    for (const kept of this.skipped.get(page) ?? []) below.push(kept.box);
+    for (const kept of this.skipped.get(page) ?? []) below.push({ ...kept.box, fixed: true });
     for (const obstacle of this.obstacles.get(page) ?? []) below.push(obstacle);
     return below;
   }

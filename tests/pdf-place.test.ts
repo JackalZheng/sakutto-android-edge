@@ -14,6 +14,7 @@ import {
   coverPaintOriginX,
   coverPaintWidth,
   drawnBox,
+  fitTranslation,
   hintingPadPt,
   overlapRegion,
   paintIntegrityMetrics,
@@ -176,6 +177,58 @@ describe('placePage', () => {
 
     const staggeredColumn = { x: 270, y: 280, width: 250, height: 60 };
     expect(wrapWidth(block, [...authors, rightColumn, staggeredColumn], 595)).toBe(212);
+  });
+
+  it('does not treat nearby fixed equations as a text column wall', () => {
+    const box = { x: 72, y: 281, width: 190.6, height: 12 };
+    const block: LayoutBlock = {
+      box,
+      room: box,
+      lines: groupLines([
+        piece('This lets us rewrite our expression as', 72, 293, 190.6, { em: 12 }),
+      ]),
+      text: 'This lets us rewrite our expression as',
+      role: 'prose',
+      fontSize: 12,
+      lineHeight: 1,
+      align: 'left',
+      bold: false,
+      italic: false,
+      column: 0,
+      advance: box.width,
+      writing: 0,
+    };
+    const fixedEquations = [
+      { x: 231.5, y: 259.9, width: 6.7, height: 12, fixed: true },
+      { x: 230.4, y: 293.4, width: 44.5, height: 20.7, fixed: true },
+    ];
+    const width = wrapWidth(block, fixedEquations, 612);
+    expect(width).toBeGreaterThan(box.width * 1.2);
+
+    const fit = fitTranslation(
+      block,
+      'これにより、表現を次のように書き換えることができます。',
+      'ja',
+      (text, size) => measure(text, size),
+      fixedEquations,
+      612,
+      792,
+    );
+    expect(fit.expandedWidth).toBe(true);
+    const drawn = drawnBox(block, fit, fit.width, 612);
+    const paint = coverPaintLayout(
+      block,
+      fit.width,
+      drawn,
+      DEFAULT_PAINT_SCALE,
+      612,
+      fit.expandedWidth,
+    );
+    expect(paint.width).toBeGreaterThan(box.width * 1.2);
+
+    const overlappingEquation = { x: 270, y: 281, width: 44.5, height: 12, fixed: true };
+    const bounded = wrapWidth(block, [overlappingEquation], 612);
+    expect(box.x + bounded).toBeLessThanOrEqual(overlappingEquation.x - 4 + 0.01);
   });
 
   it('keeps the Method heading beside a wide table label constrained by repeated cells', () => {

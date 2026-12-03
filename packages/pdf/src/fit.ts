@@ -56,6 +56,8 @@ export type FitResult =
       indentedLines?: number | undefined;
       /** Left indent applied to `indentedLines`, in points. */
       indentWidth?: number | undefined;
+      /** The width deliberately uses free space because the page has no column wall here. */
+      expandedWidth?: boolean | undefined;
     }
   | {
       /** Even the smallest size overflows; the caller must clip or offer the full text. */
@@ -70,6 +72,8 @@ export type FitResult =
       width: number;
       indentedLines?: number | undefined;
       indentWidth?: number | undefined;
+      /** The width deliberately uses free space because the page has no column wall here. */
+      expandedWidth?: boolean | undefined;
     };
 
 /** Never shrink below this fraction of the source size; below it the text is unreadable. */
