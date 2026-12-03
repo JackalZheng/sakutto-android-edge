@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test';
-import { DEFAULT_MODEL_ID, getModel } from '../src/engine/model/catalog';
+import { DEFAULT_MODEL_ID, getModel } from '@sakutto/models/catalog';
 import type { LoadedExtension } from './extension';
 
 export async function plantLicenseConsent(page: Page): Promise<void> {

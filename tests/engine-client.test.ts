@@ -6,9 +6,9 @@ import {
   OCR_DELETE_TIMEOUT_MS,
   OCR_HIGH_RECOGNITION_TIMEOUT_MS,
 } from '@/engine/offscreen/protocol';
-import { DEFAULT_LOCAL_SERVER_PARALLEL } from '@/engine/local-server/url';
-import { DEFAULT_MODEL_ID, HIGH_QUALITY_MODEL_ID } from '@/engine/model/catalog';
-import type { TranslateOptions, TranslationChunk } from '@/engine/types';
+import { DEFAULT_LOCAL_SERVER_PARALLEL } from '@sakutto/core/engine/local-server/url';
+import { DEFAULT_MODEL_ID, HIGH_QUALITY_MODEL_ID } from '@sakutto/models/catalog';
+import type { TranslateOptions, TranslationChunk } from '@sakutto/core/engine/types';
 import { normalizeSettings, SETTINGS_SCHEMA_VERSION } from '@/shared/settings';
 import { loadSettings, saveSettings } from '@/shared/storage';
 import { FakePort, flushTasks } from './support/ports';

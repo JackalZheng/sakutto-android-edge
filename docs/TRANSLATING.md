@@ -128,7 +128,7 @@ and stays inside 75 characters, because the store title has a hard limit. `exten
 
 - the revenue cap in `onboardingCommercialRevenue`
 - PFN's registration form in `plamoRegistrationLink`
-- the default model size in `onboardingModelNote`, which comes from `src/engine/model/catalog.ts`
+- the default model size in `onboardingModelNote`, which comes from `packages/models/src/catalog.ts`
 
 Translate them; do not round, soften, or restate the numbers.
 

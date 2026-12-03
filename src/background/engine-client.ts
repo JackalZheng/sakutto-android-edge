@@ -1,10 +1,10 @@
 import { browser, type Browser } from 'wxt/browser';
 import { bindPortDisconnectCleanup, readRuntimeLastError } from '@/shared/runtime-last-error';
-import { abortError, EngineError, isAbortError } from '@/engine/errors';
-import type { ModelId } from '@/engine/model/catalog';
-import type { OcrTier } from '@/engine/ocr/catalog';
-import type { OcrResult } from '@/engine/ocr/types';
-import type { AssetStatus } from '@/engine/model/asset';
+import { abortError, EngineError, isAbortError } from '@sakutto/core/engine/errors';
+import type { ModelId } from '@sakutto/models/catalog';
+import type { OcrTier } from '@sakutto/models/ocr-catalog';
+import type { OcrResult } from '@sakutto/ocr/types';
+import type { AssetStatus } from '@sakutto/models/asset';
 import { isOcrResult, isOcrStatus } from '@/shared/ocr';
 import {
   ENGINE_HOST_PORT,
@@ -38,8 +38,12 @@ import {
   type TierSetRequest,
   type TranslateRequest,
 } from '@/engine/offscreen/protocol';
-import { ChunkStream } from '@/engine/queue/chunk-stream';
-import type { TranslateOptions, TranslateSegment, TranslationChunk } from '@/engine/types';
+import { ChunkStream } from '@sakutto/core/engine/queue/chunk-stream';
+import type {
+  TranslateOptions,
+  TranslateSegment,
+  TranslationChunk,
+} from '@sakutto/core/engine/types';
 import { advanceModelStatus } from '@/shared/model-progress';
 import { isSharedFolderStatus, type SharedFolderStatus } from '@/engine/model/folder-status';
 import {

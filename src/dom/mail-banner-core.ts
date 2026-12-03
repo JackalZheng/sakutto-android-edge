@@ -1,5 +1,5 @@
-import { chunkForTranslation, joinTranslatedSentences } from '@/engine/text/sentences';
-import type { GlossaryEntry } from '@/engine/types';
+import { chunkForTranslation, joinTranslatedSentences } from '@sakutto/core/engine/text/sentences';
+import type { GlossaryEntry } from '@sakutto/core/engine/types';
 import {
   isGmailAutoTranslateLanguage,
   isGmailNeverTranslateLanguage,

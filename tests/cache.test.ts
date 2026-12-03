@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { CachingEngine } from '@/engine/cache/caching-engine';
-import { TranslationCache } from '@/engine/cache/cache';
-import { buildTranslationCacheKey, glossaryVersion } from '@/engine/cache/key';
-import { MemoryTranslationCacheStore } from '@/engine/cache/store';
-import type { TranslateOptions } from '@/engine/types';
-import { MAX_GLOSSARY_ENTRIES } from '@/shared/glossary';
+import { CachingEngine } from '@sakutto/core/engine/cache/caching-engine';
+import { TranslationCache } from '@sakutto/core/engine/cache/cache';
+import { buildTranslationCacheKey, glossaryVersion } from '@sakutto/core/engine/cache/key';
+import { MemoryTranslationCacheStore } from '@sakutto/core/engine/cache/store';
+import type { TranslateOptions } from '@sakutto/core/engine/types';
+import { MAX_GLOSSARY_ENTRIES } from '@sakutto/core/shared/glossary';
 import { collectChunks, fakeEngine } from './support/fakes';
 
 function options(overrides: Partial<TranslateOptions> = {}): TranslateOptions {

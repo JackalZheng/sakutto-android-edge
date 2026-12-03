@@ -1,11 +1,12 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
-import { afterEach, describe, expect, it } from 'vitest';
-import { CachingEngine } from '@/engine/cache/caching-engine';
-import { TranslationCache } from '@/engine/cache/cache';
-import { buildTranslationCacheKey } from '@/engine/cache/key';
-import { MemoryTranslationCacheStore } from '@/engine/cache/store';
-import { InBrowserEngine } from '@/engine/in-browser/engine';
-import { EngineError, isLocalServerError } from '@/engine/errors';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createLocalServerTranslator } from '@sakutto/core/server';
+import { CachingEngine } from '@sakutto/core/engine/cache/caching-engine';
+import { TranslationCache } from '@sakutto/core/engine/cache/cache';
+import { buildTranslationCacheKey } from '@sakutto/core/engine/cache/key';
+import { MemoryTranslationCacheStore } from '@sakutto/core/engine/cache/store';
+import { SakuttoTranslationEngine } from '@sakutto/core/engine/in-browser/engine';
+import { EngineError, isLocalServerError } from '@sakutto/core/engine/errors';
 import {
   completeOnServer,
   completionBody,
@@ -13,7 +14,7 @@ import {
   testLocalServer,
   type LocalServerConfig,
 } from '@/engine/local-server/client';
-import { LocalServerRuntime } from '@/engine/local-server/runtime';
+import { LocalServerRuntime } from '@sakutto/core/engine/local-server/runtime';
 import { PlamoSourceEngine } from '@/engine/local-server/source';
 import {
   DEFAULT_LOCAL_SERVER_PARALLEL,
@@ -25,10 +26,14 @@ import {
   parseServerUrl,
   primaryOriginPattern,
   serverOriginKey,
-} from '@/engine/local-server/url';
-import { buildTranslationPrompt, PFML3, TRANSLATION_STOP_TOKENS } from '@/engine/prompt/pfml3';
-import { ISSUE_73_HIDDEN } from '@/engine/text/sanitize';
-import type { TranslateOptions } from '@/engine/types';
+} from '@sakutto/core/engine/local-server/url';
+import {
+  buildTranslationPrompt,
+  PFML3,
+  TRANSLATION_STOP_TOKENS,
+} from '@sakutto/core/engine/prompt/pfml3';
+import { ISSUE_73_HIDDEN } from '@sakutto/core/engine/text/sanitize';
+import type { TranslateOptions } from '@sakutto/core/engine/types';
 import { collectChunks, FakeRuntime, fakeEngine } from './support/fakes';
 
 interface RecordedRequest {
@@ -102,6 +107,30 @@ function options(overrides: Partial<TranslateOptions> = {}): TranslateOptions {
 function jsonStop(text: string): string {
   return JSON.stringify({ choices: [{ text, finish_reason: 'stop' }] });
 }
+
+it('rejects redirects from the loopback-only SDK transport before forwarding the prompt', async () => {
+  const fetchImpl = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+    if (init?.redirect === 'error') throw new TypeError('Redirect rejected by fetch');
+    return new Response(jsonStop('こんにちは'));
+  });
+  const configSource = config('http://127.0.0.1:8080/v1');
+  const translator = createLocalServerTranslator(configSource, { tgt: 'ja' }, fetchImpl);
+
+  await expect(translator.translateText('Hello')).rejects.toMatchObject({
+    code: 'server-unavailable',
+  });
+  expect(fetchImpl).toHaveBeenCalledWith(
+    'http://127.0.0.1:8080/v1/completions',
+    expect.objectContaining({ redirect: 'error' }),
+  );
+
+  const remoteAllowed = createLocalServerTranslator(
+    { ...configSource, allowRemote: true },
+    { tgt: 'ja' },
+    fetchImpl,
+  );
+  await expect(remoteAllowed.translateText('Hello')).resolves.toBe('こんにちは');
+});
 
 function writeModels(response: ServerResponse, ids: readonly string[]): void {
   response.writeHead(200, { 'Content-Type': 'application/json' });
@@ -207,7 +236,7 @@ describe('local server completions', () => {
     const prompt = buildTranslationPrompt(promptInput);
 
     const wllama = new FakeRuntime(() => 'こんにちは');
-    const inBrowser = new InBrowserEngine(wllama);
+    const inBrowser = new SakuttoTranslationEngine(wllama);
     await collectChunks(inBrowser.translate([{ id: 'a', text: 'Hello.' }], options()));
     expect(wllama.requests).toHaveLength(1);
     expect(wllama.requests[0]?.prompt).toBe(prompt);
@@ -226,7 +255,7 @@ describe('local server completions', () => {
     };
 
     const runtime = new LocalServerRuntime(() => config(fake.url), fetchImpl);
-    const engine = new InBrowserEngine(runtime);
+    const engine = new SakuttoTranslationEngine(runtime);
     const chunks = await collectChunks(engine.translate([{ id: 'a', text: 'Hello.' }], options()));
 
     expect(captured).toHaveLength(1);
@@ -260,7 +289,7 @@ describe('local server completions', () => {
     servers.push(fake);
 
     const runtime = new LocalServerRuntime(() => config(fake.url, { parallel: 4 }));
-    const engine = new InBrowserEngine(runtime);
+    const engine = new SakuttoTranslationEngine(runtime);
     await Promise.all(
       ['a', 'b', 'c', 'd'].map((id) =>
         collectChunks(engine.translate([{ id, text: `Hello ${id}.` }], options({ priority: 10 }))),
@@ -283,7 +312,7 @@ describe('local server completions', () => {
 
     const wllama = new FakeRuntime(() => 'ランナー機能を開く。');
     await collectChunks(
-      new InBrowserEngine(wllama).translate(
+      new SakuttoTranslationEngine(wllama).translate(
         [{ id: 'a', text: 'Open Runner.' }],
         options({ glossary }),
       ),
@@ -301,10 +330,9 @@ describe('local server completions', () => {
       return fetch(input, init);
     };
     await collectChunks(
-      new InBrowserEngine(new LocalServerRuntime(() => config(fake.url), fetchImpl)).translate(
-        [{ id: 'a', text: 'Open Runner.' }],
-        options({ glossary }),
-      ),
+      new SakuttoTranslationEngine(
+        new LocalServerRuntime(() => config(fake.url), fetchImpl),
+      ).translate([{ id: 'a', text: 'Open Runner.' }], options({ glossary })),
     );
 
     expect(captured[0]?.prompt).toBe(prompt);
@@ -326,7 +354,7 @@ describe('local server completions', () => {
     });
 
     const wllama = new FakeRuntime(() => 'はい\nこんにちは');
-    await collectChunks(new InBrowserEngine(wllama).translate(segments, options()));
+    await collectChunks(new SakuttoTranslationEngine(wllama).translate(segments, options()));
     expect(wllama.requests).toHaveLength(1);
     expect(wllama.requests[0]?.prompt).toBe(prompt);
 
@@ -342,10 +370,9 @@ describe('local server completions', () => {
       return fetch(input, init);
     };
     await collectChunks(
-      new InBrowserEngine(new LocalServerRuntime(() => config(fake.url), fetchImpl)).translate(
-        segments,
-        options(),
-      ),
+      new SakuttoTranslationEngine(
+        new LocalServerRuntime(() => config(fake.url), fetchImpl),
+      ).translate(segments, options()),
     );
 
     expect(captured).toHaveLength(1);
@@ -681,7 +708,7 @@ describe('local server completions', () => {
     });
     servers.push(failing);
     const missEngine = new CachingEngine(
-      new InBrowserEngine(new LocalServerRuntime(() => config(failing.url))),
+      new SakuttoTranslationEngine(new LocalServerRuntime(() => config(failing.url))),
       cache,
       'local:test',
     );
@@ -696,7 +723,7 @@ describe('local server completions', () => {
     });
     servers.push(ok);
     const hitEngine = new CachingEngine(
-      new InBrowserEngine(new LocalServerRuntime(() => config(ok.url))),
+      new SakuttoTranslationEngine(new LocalServerRuntime(() => config(ok.url))),
       cache,
       'local:test',
     );
@@ -767,7 +794,7 @@ describe('local server completions', () => {
     });
     servers.push(failing);
     const missEngine = new CachingEngine(
-      new InBrowserEngine(new LocalServerRuntime(() => config(failing.url))),
+      new SakuttoTranslationEngine(new LocalServerRuntime(() => config(failing.url))),
       cache,
       'local:test',
     );

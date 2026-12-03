@@ -1,8 +1,8 @@
 import { pageHost } from '@/dom/sites';
 import { AsrChunkStream, asrDeltaOptions } from './asr-stream';
 import type { PageEngine } from '@/dom/session';
-import type { GlossaryEntry } from '@/engine/types';
-import { glossaryEquals } from '@/shared/glossary';
+import type { GlossaryEntry } from '@sakutto/core/engine/types';
+import { glossaryEquals } from '@sakutto/core/shared/glossary';
 import { canonicalLanguage, isCjkTarget, isPlamoOnlyTarget } from '@/shared/languages';
 import {
   VIDEO_CAPTION_SIZE_DEFAULT,

@@ -7,7 +7,7 @@ import {
   type TranslationClientMessage,
   type TranslationServerMessage,
 } from '@/engine/offscreen/protocol';
-import type { TranslateOptions, TranslationChunk } from '@/engine/types';
+import type { TranslateOptions, TranslationChunk } from '@sakutto/core/engine/types';
 import {
   TRANSLATION_PORT_PONG_TIMEOUT_MS,
   TRANSLATION_PORT_SILENCE_MS,

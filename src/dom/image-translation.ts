@@ -1,11 +1,15 @@
 import { browser } from 'wxt/browser';
-import type { AssetStatus } from '@/engine/model/asset';
-import type { OcrTier } from '@/engine/ocr/catalog';
+import type { AssetStatus } from '@sakutto/models/asset';
+import type { OcrTier } from '@sakutto/models/ocr-catalog';
 import { copyTextToClipboard } from '@/shared/clipboard-copy';
 import { encodeOcrImage } from '@/engine/ocr/codec';
-import type { OcrResult, ImageDataLike } from '@/engine/ocr/types';
-import { abortError } from '@/engine/errors';
-import type { TranslationChunk, TranslateOptions, TranslateSegment } from '@/engine/types';
+import type { OcrResult, ImageDataLike } from '@sakutto/ocr/types';
+import { abortError } from '@sakutto/core/engine/errors';
+import type {
+  TranslationChunk,
+  TranslateOptions,
+  TranslateSegment,
+} from '@sakutto/core/engine/types';
 import {
   MAX_OCR_PIXELS,
   ocrRecognitionTimeoutMs,

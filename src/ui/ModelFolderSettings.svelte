@@ -7,7 +7,7 @@
     SELECTABLE_MODEL_IDS,
     getModel,
     type ModelId,
-  } from '@/engine/model/catalog';
+  } from '@sakutto/models/catalog';
   import { FOLDER_PERMISSION_ERROR } from '@/engine/model/folder-permission';
   import {
     emptySharedFolderStatus,
@@ -29,7 +29,7 @@
     sharedFolderPickerAvailable,
     sharedFolderSupported,
   } from '@/engine/model/shared-folder';
-  import { isAbortError } from '@/engine/errors';
+  import { isAbortError } from '@sakutto/core/engine/errors';
   import FolderPermissionRestore from '@/ui/FolderPermissionRestore.svelte';
   import ModelStorageChoice, { type ModelStorageChoiceValue } from '@/ui/ModelStorageChoice.svelte';
   import { pickDirectoryFiles } from '@/ui/folder-input';

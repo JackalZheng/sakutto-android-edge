@@ -1,10 +1,14 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { browser } from 'wxt/browser';
-  import { DEFAULT_MODEL_ID } from '@/engine/model/catalog';
+  import { DEFAULT_MODEL_ID } from '@sakutto/models/catalog';
   import { sharedFolderNeedsUserAction, type EngineStatus } from '@/shared/engine-status';
   import FolderPermissionRestore from '@/ui/FolderPermissionRestore.svelte';
-  import { isEngineError, isLocalServerError, isModelChangedError } from '@/engine/errors';
+  import {
+    isEngineError,
+    isLocalServerError,
+    isModelChangedError,
+  } from '@sakutto/core/engine/errors';
   import { hasBuiltInTranslatorUi } from '@/shared/browser';
   import { currentUiLanguage, t } from '@/shared/i18n';
   import {

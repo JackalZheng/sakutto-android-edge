@@ -1,6 +1,6 @@
 import { browser } from 'wxt/browser';
-import type { GlossaryEntry } from '@/engine/types';
-import { normalizeGlossary } from '@/shared/glossary';
+import type { GlossaryEntry } from '@sakutto/core/engine/types';
+import { normalizeGlossary } from '@sakutto/core/shared/glossary';
 import { isTargetLanguage, type TargetLanguage } from '@/shared/languages';
 import { isRecord } from '@/shared/object';
 import {

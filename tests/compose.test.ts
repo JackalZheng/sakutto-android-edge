@@ -14,7 +14,7 @@ import {
 } from '@/dom/compose';
 import type { PageEngine } from '@/dom/session';
 import type { ComposePreferences } from '@/dom/compose';
-import { modelChangedError } from '@/engine/errors';
+import { modelChangedError } from '@sakutto/core/engine/errors';
 
 vi.mock('wxt/browser', () => ({
   browser: {

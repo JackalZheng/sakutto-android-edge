@@ -1,0 +1,11 @@
+{
+  "name": "sakutto-node-example",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "dependencies": {
+    "@sakutto/core": "0.1.0"
+  }
+}

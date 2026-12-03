@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { selectBackend } from '@/engine/in-browser/backend';
+import { selectBackend } from '@sakutto/core/engine/in-browser/backend';
 import {
   WEBGPU_LOAD_TIMEOUT_MS,
   createWllamaRuntime,
   gpuEvidence,
   isRuntimeDead,
 } from '@/engine/in-browser/runtime';
-import type { WllamaLogger } from '@/engine/wllama/module';
+import type { WllamaLogger } from '@sakutto/runtime-wllama/module';
 
 const native = vi.hoisted(() => ({
   log: [] as string[],

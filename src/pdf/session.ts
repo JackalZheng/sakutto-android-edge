@@ -1,10 +1,15 @@
-import { PriorityQueue } from '@/engine/queue/priority-queue';
-import { isAbortError } from '@/engine/errors';
-import { chunkForTranslation, sentenceSeparator } from '@/engine/text/sentences';
-import { estimateTokens } from '@/engine/text/tokens';
-import type { EngineKind, GlossaryEntry, TranslateOptions, TranslationChunk } from '@/engine/types';
+import { PriorityQueue } from '@sakutto/core/engine/queue/priority-queue';
+import { isAbortError } from '@sakutto/core/engine/errors';
+import { chunkForTranslation, sentenceSeparator } from '@sakutto/core/engine/text/sentences';
+import { estimateTokens } from '@sakutto/core/engine/text/tokens';
+import type {
+  EngineKind,
+  GlossaryEntry,
+  TranslateOptions,
+  TranslationChunk,
+} from '@sakutto/core/engine/types';
 import { MAX_PRIORITY } from '@/engine/offscreen/protocol';
-import { glossaryEquals } from '@/shared/glossary';
+import { glossaryEquals } from '@sakutto/core/shared/glossary';
 import { canonicalLanguage, isTargetLanguage } from '@/shared/languages';
 import type { Formality } from '@/shared/settings';
 import { pageRates, type ThroughputSample } from '@/dom/throughput';

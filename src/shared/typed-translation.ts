@@ -1,6 +1,6 @@
 import { MAX_SEGMENT_TEXT } from '@/engine/offscreen/protocol';
-import { sanitizeTranslationInput } from '@/engine/text/sanitize';
-import type { TranslationChunk } from '@/engine/types';
+import { sanitizeTranslationInput } from '@sakutto/core/engine/text/sanitize';
+import type { TranslationChunk } from '@sakutto/core/engine/types';
 import type { EngineSource } from './engine-status';
 import { isChromeOnlyLanguage, isTargetLanguage, type TargetLanguage } from './languages';
 

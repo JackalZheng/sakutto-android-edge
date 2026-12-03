@@ -37,7 +37,7 @@ import {
 import { FOLDER_PERMISSION_ERROR } from '@/engine/model/folder-permission';
 import { hasLicenseConsent } from '@/shared/agreement';
 import { sharedFolderNeedsUserAction, type ModelStatus } from '@/shared/engine-status';
-import { mergeGlossary } from '@/shared/glossary';
+import { mergeGlossary } from '@sakutto/core/shared/glossary';
 import { readRuntimeLastError } from '@/shared/runtime-last-error';
 import { currentUiLanguage, t } from '@/shared/i18n';
 import {

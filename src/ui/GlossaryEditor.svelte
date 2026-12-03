@@ -1,6 +1,6 @@
 <script lang="ts">
-  import type { GlossaryEntry } from '@/engine/types';
-  import { parseGlossary, serializeGlossary } from '@/shared/glossary';
+  import type { GlossaryEntry } from '@sakutto/core/engine/types';
+  import { parseGlossary, serializeGlossary } from '@sakutto/core/shared/glossary';
   import { t } from '@/shared/i18n';
 
   interface Props {

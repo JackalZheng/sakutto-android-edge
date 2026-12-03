@@ -1,5 +1,5 @@
-import { hasTranslatableText } from '@/engine/text/sanitize';
-import { estimateTokens } from '@/engine/text/tokens';
+import { hasTranslatableText } from '@sakutto/core/engine/text/sanitize';
+import { estimateTokens } from '@sakutto/core/engine/text/tokens';
 import {
   coveredBlocks,
   formatRate,
@@ -10,22 +10,27 @@ import {
   type PageRates,
   type ThroughputSample,
 } from './throughput';
-import { DEFAULT_BATCHING } from '@/engine/text/plan';
+import { DEFAULT_BATCHING } from '@sakutto/core/engine/text/plan';
 import {
   chunkForTranslation,
   hasSentenceTerminator,
   joinTranslatedSentences,
   sentenceSpans,
-} from '@/engine/text/sentences';
-import { PriorityQueue } from '@/engine/queue/priority-queue';
+} from '@sakutto/core/engine/text/sentences';
+import { PriorityQueue } from '@sakutto/core/engine/queue/priority-queue';
 import {
   isAbortError,
   isFolderPermissionError,
   isLocalServerError,
   isModelChangedError,
-} from '@/engine/errors';
-import type { EngineKind, GlossaryEntry, TranslateOptions, TranslationChunk } from '@/engine/types';
-import { glossaryKey, mergeGlossary } from '@/shared/glossary';
+} from '@sakutto/core/engine/errors';
+import type {
+  EngineKind,
+  GlossaryEntry,
+  TranslateOptions,
+  TranslationChunk,
+} from '@sakutto/core/engine/types';
+import { glossaryKey, mergeGlossary } from '@sakutto/core/shared/glossary';
 import { segmentSourceText } from '@/shared/source-break-marks';
 import {
   chooseTargetLanguage,

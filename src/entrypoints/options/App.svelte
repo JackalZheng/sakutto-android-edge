@@ -3,7 +3,7 @@
   import { browser } from 'wxt/browser';
   import { SHARED_FOLDER_CHANGED_EVENT } from '@/engine/model/folder-offer';
   import { shouldHintBuiltInFallback } from '@/engine/model/suggestion';
-  import type { GlossaryEntry } from '@/engine/types';
+  import type { GlossaryEntry } from '@sakutto/core/engine/types';
   import type { SiteAuto, SiteRule } from '@/dom/sites';
   import {
     deleteSiteRule,

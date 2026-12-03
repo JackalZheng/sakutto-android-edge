@@ -1,8 +1,12 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from 'vitest';
-import { isBrokenTranslation } from '@/engine/text/degenerate';
+import { isBrokenTranslation } from '@sakutto/core/engine/text/degenerate';
 import type { PageEngine } from '@/dom/session';
-import type { TranslateOptions, TranslateSegment, TranslationChunk } from '@/engine/types';
+import type {
+  TranslateOptions,
+  TranslateSegment,
+  TranslationChunk,
+} from '@sakutto/core/engine/types';
 import {
   CAPTION_LIVE_PRIORITY,
   CAPTION_PLAYHEAD_PRIORITY,

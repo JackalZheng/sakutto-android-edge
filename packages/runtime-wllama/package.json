@@ -1,0 +1,35 @@
+{
+  "name": "@sakutto/runtime-wllama",
+  "version": "0.1.0",
+  "type": "module",
+  "license": "MIT",
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    ".": "./src/index.ts",
+    "./assets": "./src/assets.ts",
+    "./client": "./src/client.ts",
+    "./gpu-log": "./src/gpu-log.ts",
+    "./module": "./src/module.ts",
+    "./progress-timeout": "./src/progress-timeout.ts",
+    "./runtime": "./src/runtime.ts"
+  },
+  "publishConfig": {
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js"
+      },
+      "./assets/*": "./dist/assets/*"
+    }
+  },
+  "dependencies": {
+    "@sakutto/core": "workspace:*"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jammaru/sakutto.git",
+    "directory": "packages/runtime-wllama"
+  }
+}

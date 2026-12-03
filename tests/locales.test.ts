@@ -1,6 +1,6 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_MODEL_ID, getModel } from '@/engine/model/catalog';
+import { DEFAULT_MODEL_ID, getModel } from '@sakutto/models/catalog';
 import { DEFAULT_UI_LOCALE, UI_LOCALES } from '@/shared/locales';
 import { PLAMO_OFFICIAL_LINKS, PROJECT_LINKS } from '@/shared/plamo-license';
 import { formatByteSize } from '@/ui/format';

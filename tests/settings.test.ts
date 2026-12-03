@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_MODEL_ID, HIGH_QUALITY_MODEL_ID } from '@/engine/model/catalog';
-import { MAX_GLOSSARY_ENTRIES } from '@/shared/glossary';
+import { DEFAULT_MODEL_ID, HIGH_QUALITY_MODEL_ID } from '@sakutto/models/catalog';
+import { MAX_GLOSSARY_ENTRIES } from '@sakutto/core/shared/glossary';
 import { displayLanguage, resolveTargetLanguage } from '@/shared/languages';
 import { defaultShortcutEnabled } from '@/shared/shortcuts';
 import {

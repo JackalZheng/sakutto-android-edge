@@ -1,5 +1,5 @@
 import { browser } from 'wxt/browser';
-import { EngineError, isAbortError } from '@/engine/errors';
+import { EngineError, isAbortError } from '@sakutto/core/engine/errors';
 import {
   TRANSLATION_PORT,
   errorFromPayload,
@@ -7,10 +7,14 @@ import {
   serializeTranslateOptions,
   type TranslationClientMessage,
 } from '@/engine/offscreen/protocol';
-import { ChunkStream } from '@/engine/queue/chunk-stream';
+import { ChunkStream } from '@sakutto/core/engine/queue/chunk-stream';
 import { trackContentPort } from './content-port-lifecycle';
 import { bindPortDisconnectCleanup, readRuntimeLastError } from './runtime-last-error';
-import type { TranslateOptions, TranslateSegment, TranslationChunk } from '@/engine/types';
+import type {
+  TranslateOptions,
+  TranslateSegment,
+  TranslationChunk,
+} from '@sakutto/core/engine/types';
 
 /** Silence window before probing whether the background worker is still alive. */
 export const TRANSLATION_PORT_SILENCE_MS = 6_000;

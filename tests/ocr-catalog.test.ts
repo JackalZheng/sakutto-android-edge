@@ -1,8 +1,13 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { OCR_CHARSET, OCR_MODEL_CATALOG, OCR_TIER_CATALOG, isOcrTier } from '@/engine/ocr/catalog';
-import { ORT_ASSETS, ORT_VERSION } from '@/engine/ocr/runtime-assets';
+import {
+  OCR_CHARSET,
+  OCR_MODEL_CATALOG,
+  OCR_TIER_CATALOG,
+  isOcrTier,
+} from '@sakutto/models/ocr-catalog';
+import { ORT_ASSETS, ORT_VERSION } from '@sakutto/ocr/runtime-assets';
 import packageJson from '../package.json';
 
 const EXPECTED = {

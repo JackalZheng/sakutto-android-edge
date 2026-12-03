@@ -9,7 +9,7 @@ import {
 import type { PdfDocument, PdfPage } from '@/pdf/extract';
 import type { PdfEngine } from '@/pdf/session';
 import { ocrPageTimeoutMs } from '@/engine/offscreen/protocol';
-import type { OcrResult } from '@/engine/ocr/types';
+import type { OcrResult } from '@sakutto/ocr/types';
 
 const labels: ReaderLabels = {
   translate: 'Translate',

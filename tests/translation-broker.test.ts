@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { browser } from 'wxt/browser';
 import type { EngineClient } from '@/background/engine-client';
 import { TranslationBroker } from '@/background/translation-broker';
-import type { TranslateOptions, TranslationChunk } from '@/engine/types';
+import type { TranslateOptions, TranslationChunk } from '@sakutto/core/engine/types';
 import { TRANSLATION_PORT, serializeTranslateOptions } from '@/engine/offscreen/protocol';
 import { FakePort, deferred, flushTasks } from './support/ports';
 

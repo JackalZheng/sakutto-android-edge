@@ -1,5 +1,5 @@
 import type { Box } from './geometry';
-import { figureAreas, rasterCoverage, type FigureAreas } from './figures';
+import { figureAreas, rasterCoverage, type FigureAreas, type PdfOperatorList } from './figures';
 import { traitsOfStyle, type FontTraits } from './fonts';
 import { groupLines, isRotated, type TextLine, type TextPiece } from './lines';
 
@@ -50,11 +50,7 @@ export interface PdfRenderTask {
   cancel?: () => void;
 }
 
-/** The operator list pdf.js builds for a page, as far as the reader reads it. */
-export interface PdfOperatorList {
-  fnArray: number[];
-  argsArray: unknown[][];
-}
+export type { PdfOperatorList } from './figures';
 
 /** The pdf.js operator codes the figure detection needs, passed in by the caller. */
 export interface PdfOperatorCodes {

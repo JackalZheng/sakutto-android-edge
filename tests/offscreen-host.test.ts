@@ -1,14 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
 import { browser } from 'wxt/browser';
-import { DEFAULT_MODEL_ID, HIGH_QUALITY_MODEL_ID, type ModelId } from '@/engine/model/catalog';
-import type { DownloadProgress } from '@/engine/model/download';
-import type { BackendSelection } from '@/engine/in-browser/backend';
-import { CachingEngine } from '@/engine/cache/caching-engine';
-import { TranslationCache } from '@/engine/cache/cache';
-import { buildTranslationCacheKey } from '@/engine/cache/key';
-import { MemoryTranslationCacheStore } from '@/engine/cache/store';
-import { EngineError } from '@/engine/errors';
-import { selectBackend } from '@/engine/in-browser/backend';
+import { DEFAULT_MODEL_ID, HIGH_QUALITY_MODEL_ID, type ModelId } from '@sakutto/models/catalog';
+import type { DownloadProgress } from '@sakutto/models/download';
+import type { BackendSelection } from '@sakutto/core/engine/in-browser/backend';
+import { CachingEngine } from '@sakutto/core/engine/cache/caching-engine';
+import { TranslationCache } from '@sakutto/core/engine/cache/cache';
+import { buildTranslationCacheKey } from '@sakutto/core/engine/cache/key';
+import { MemoryTranslationCacheStore } from '@sakutto/core/engine/cache/store';
+import { EngineError } from '@sakutto/core/engine/errors';
+import { selectBackend } from '@sakutto/core/engine/in-browser/backend';
 import {
   EngineHost,
   RETRY_RUNTIME_IDLE_MS,
@@ -25,7 +25,11 @@ import type { SharedFolderStatus } from '@/engine/model/folder-status';
 import type { ModelStatus } from '@/shared/engine-status';
 import { normalizeSettings } from '@/shared/settings';
 import * as storage from '@/shared/storage';
-import type { IdentifiedEngine, TranslateOptions, TranslateSegment } from '@/engine/types';
+import type {
+  IdentifiedEngine,
+  TranslateOptions,
+  TranslateSegment,
+} from '@sakutto/core/engine/types';
 import { serializeTranslateOptions } from '@/engine/offscreen/protocol';
 import { encodeOcrImage } from '@/engine/ocr/codec';
 import { FakeRuntime } from './support/fakes';

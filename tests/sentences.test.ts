@@ -5,7 +5,7 @@ import {
   joinTranslatedSentences,
   sentenceSeparator,
   splitForTranslation,
-} from '@/engine/text/sentences';
+} from '@sakutto/core/engine/text/sentences';
 
 const LONG_EN =
   'Modern browsers can translate pages on the device itself. ' +

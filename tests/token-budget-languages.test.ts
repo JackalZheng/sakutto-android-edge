@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { InBrowserEngine } from '@/engine/in-browser/engine';
-import { budgetTokens, completionTokenBudget, estimateTokens } from '@/engine/text/tokens';
-import type { TranslateOptions, TranslationChunk } from '@/engine/types';
+import { SakuttoTranslationEngine as InBrowserEngine } from '@sakutto/core/engine/in-browser/engine';
+import {
+  budgetTokens,
+  completionTokenBudget,
+  estimateTokens,
+} from '@sakutto/core/engine/text/tokens';
+import type { TranslateOptions, TranslationChunk } from '@sakutto/core/engine/types';
 import { collectChunks, FakeRuntime } from './support/fakes';
 import { promptSource } from './support/sim-runtime';
 

@@ -23,9 +23,9 @@ import {
 } from '@/dom/session';
 import { CAPTION_PLAYHEAD_PRIORITY } from '@/captions/engine';
 import { CaptionOverlay } from '@/captions/overlay';
-import { abortError, modelChangedError } from '@/engine/errors';
-import { JobScheduler } from '@/engine/queue/scheduler';
-import type { TranslateOptions } from '@/engine/types';
+import { abortError, modelChangedError } from '@sakutto/core/engine/errors';
+import { JobScheduler } from '@sakutto/core/engine/queue/scheduler';
+import type { TranslateOptions } from '@sakutto/core/engine/types';
 
 const labels = {
   original: '原文',

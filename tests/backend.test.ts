@@ -10,8 +10,8 @@ import {
   selectBackend,
   selectionForTier,
   WEBGPU_ALL_LAYERS,
-} from '@/engine/in-browser/backend';
-import { DEFAULT_MODEL_ID, getModel, isModelId, MODEL_CATALOG } from '@/engine/model/catalog';
+} from '@sakutto/core/engine/in-browser/backend';
+import { DEFAULT_MODEL_ID, getModel, isModelId, MODEL_CATALOG } from '@sakutto/models/catalog';
 
 describe('backend selection', () => {
   it('runs four slots on a GPU without the fast integer shaders', () => {

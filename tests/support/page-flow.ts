@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { vi } from 'vitest';
 import { uiShadow } from '@/dom/overlay';
 import { PageSession, type SessionPreferences } from '@/dom/session';
-import { InBrowserEngine } from '@/engine/in-browser/engine';
+import { SakuttoTranslationEngine } from '@sakutto/core/engine/in-browser/engine';
 import { SimRuntime, type SimCosts } from './sim-runtime';
 
 export const flowLabels = {
@@ -88,7 +88,7 @@ export async function runFlow(input: {
   translate?: (source: string) => string;
 }): Promise<FlowResult> {
   const runtime = new SimRuntime(input.costs, input.translate);
-  const engine = new InBrowserEngine(runtime, {
+  const engine = new SakuttoTranslationEngine(runtime, {
     contextTokens: 2048,
   });
   const preferences: SessionPreferences = {

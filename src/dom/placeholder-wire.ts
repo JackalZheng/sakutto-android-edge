@@ -1,4 +1,4 @@
-import { chunkForTranslation } from '@/engine/text/sentences';
+import { chunkForTranslation } from '@sakutto/core/engine/text/sentences';
 import { placeholderIds, type InlineFrame, type KeptPiece, type SegmentModel } from './segment';
 
 /**

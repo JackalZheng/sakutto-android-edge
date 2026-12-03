@@ -1,7 +1,7 @@
-import { DEFAULT_MODEL_ID, type ModelId } from '@/engine/model/catalog';
+import { DEFAULT_MODEL_ID, type ModelId } from '@sakutto/models/catalog';
 import { normalizeSelectedModelId } from '@/engine/model/selection';
-import { DEFAULT_OCR_TIER, isOcrTier, type OcrTier } from '@/engine/ocr/catalog';
-import type { GlossaryEntry } from '@/engine/types';
+import { DEFAULT_OCR_TIER, isOcrTier, type OcrTier } from '@sakutto/models/ocr-catalog';
+import type { GlossaryEntry } from '@sakutto/core/engine/types';
 import {
   DEFAULT_LOCAL_SERVER_PARALLEL,
   DEFAULT_LOCAL_SERVER_TIMEOUT_MS,
@@ -11,10 +11,10 @@ import {
   normalizeParallel,
   normalizeServerUrl,
   normalizeTimeoutMs,
-} from '@/engine/local-server/url';
+} from '@sakutto/core/engine/local-server/url';
 import type { EngineSource } from './engine-status';
 import { normalizeCaptionCustomHosts } from '@/captions/custom-hosts';
-import { normalizeGlossary } from './glossary';
+import { normalizeGlossary } from '@sakutto/core/shared/glossary';
 import {
   DEFAULT_TARGET_LANGUAGE,
   canonicalChromeLanguage,

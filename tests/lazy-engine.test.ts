@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import { abortError, EngineError } from '@/engine/errors';
-import type { BackendSelection } from '@/engine/in-browser/backend';
+import { abortError, EngineError } from '@sakutto/core/engine/errors';
+import type { BackendSelection } from '@sakutto/core/engine/in-browser/backend';
 import { LazyInBrowserEngine } from '@/engine/in-browser/lazy-engine';
-import type { TranslateOptions } from '@/engine/types';
+import type { TranslateOptions } from '@sakutto/core/engine/types';
 import { collectChunks, FakeRuntime } from './support/fakes';
 import { deferred, flushTasks } from './support/ports';
 import { promptSource } from './support/sim-runtime';

@@ -2,9 +2,9 @@
   import { onMount, tick } from 'svelte';
   import { browser } from 'wxt/browser';
   import { ocrReadyToRetry } from '@/background/ocr-readiness';
-  import { DEFAULT_MODEL_ID } from '@/engine/model/catalog';
+  import { DEFAULT_MODEL_ID } from '@sakutto/models/catalog';
   import { encodeOcrImage } from '@/engine/ocr/codec';
-  import { abortError } from '@/engine/errors';
+  import { abortError } from '@sakutto/core/engine/errors';
   import { readerEngine } from './engine';
   import { loadPdfjs, resolveExportFontUrl, resolvePdfjsAssetUrls } from '@/pdf/assets';
   import type { PdfDocument } from '@/pdf/extract';

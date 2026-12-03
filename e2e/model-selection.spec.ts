@@ -8,7 +8,7 @@ import {
   HIGH_QUALITY_MODEL_ID,
   getModel,
   type ModelId,
-} from '../src/engine/model/catalog';
+} from '@sakutto/models/catalog';
 
 /**
  * Model bytes are not the real GGUF weights. The engine treats a file as installed when

@@ -2,7 +2,11 @@ import { browser } from 'wxt/browser';
 import { allSitesGrantCoversOrigins } from '@/dom/all-sites';
 import type { EngineSource } from '@/shared/engine-status';
 import type { Settings, SettingsPatch } from '@/shared/settings';
-import { isRemoteServerUrl, parseServerUrl, primaryOriginPattern } from './url';
+import {
+  isRemoteServerUrl,
+  parseServerUrl,
+  primaryOriginPattern,
+} from '@sakutto/core/engine/local-server/url';
 
 /**
  * Optional host access for the local-server origin. `permissions.request` must be the

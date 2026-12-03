@@ -2,9 +2,10 @@ import { readFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { layoutPage } from '@sakutto/pdf';
 import { extractPage, normalizeGlyphRun, placeTextItem, type PdfPage } from '@/pdf/extract';
 import { groupByBaseline, gutterCandidates, staggeredGutterCandidates } from '@/pdf/gaps';
-import { layoutPage, orphanLineCount } from '@/pdf/layout';
+import { orphanLineCount } from '@/pdf/layout';
 import {
   clippedPaintWidth,
   coverPaintLayout,

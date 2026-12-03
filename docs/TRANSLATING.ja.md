@@ -105,7 +105,7 @@ pnpm i18n:fill --key <key> --force
 
 - `onboardingCommercialRevenue` の売上の上限
 - `plamoRegistrationLink` の PFN の登録フォーム
-- `onboardingModelNote` の標準モデルのサイズ（`src/engine/model/catalog.ts` が原典）
+- `onboardingModelNote` の標準モデルのサイズ（`packages/models/src/catalog.ts` が原典）
 
 訳すのは構いませんが、数値を丸めたり、やわらげたり、言い換えたりしないでください。
 

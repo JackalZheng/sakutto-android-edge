@@ -6,9 +6,9 @@ import {
   isModelIntegrityError,
   ModelManager,
 } from '@/engine/model/manager';
-import { sha256Hex, type HashOptions } from '@/engine/model/sha256';
-import type { ModelId } from '@/engine/model/catalog';
-import type { BackendSelection } from '@/engine/in-browser/backend';
+import { sha256Hex, type HashOptions } from '@sakutto/core/engine/model/sha256';
+import type { ModelId } from '@sakutto/models/catalog';
+import type { BackendSelection } from '@sakutto/core/engine/in-browser/backend';
 import type { ModelStatus } from '@/shared/engine-status';
 import { bytesOf, FakeRuntime, MemoryFileStore, entryRecord, makeEntry } from './support/fakes';
 import { deferred, flushTasks } from './support/ports';

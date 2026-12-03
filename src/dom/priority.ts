@@ -1,4 +1,4 @@
-import { hasSentenceTerminator } from '@/engine/text/sentences';
+import { hasSentenceTerminator } from '@sakutto/core/engine/text/sentences';
 import { shouldPreserveNewlines } from './x-post';
 
 export type VisibilityBand = 'visible' | 'near' | 'far';

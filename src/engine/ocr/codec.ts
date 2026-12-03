@@ -1,4 +1,4 @@
-import { EngineError } from '@/engine/errors';
+import { EngineError } from '@sakutto/core/engine/errors';
 import type { OcrImagePayload } from '@/engine/offscreen/protocol';
 
 export interface DecodedOcrImage {

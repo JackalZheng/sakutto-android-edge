@@ -1,5 +1,5 @@
-import { isModelChangedError } from '@/engine/errors';
-import type { GlossaryEntry, TranslateOptions } from '@/engine/types';
+import { isModelChangedError } from '@sakutto/core/engine/errors';
+import type { GlossaryEntry, TranslateOptions } from '@sakutto/core/engine/types';
 import {
   canonicalLanguage,
   isTargetLanguage,

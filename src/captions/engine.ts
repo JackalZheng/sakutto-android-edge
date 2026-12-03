@@ -1,7 +1,7 @@
 import type { PageEngine } from '@/dom/session';
-import { isBrokenTranslation } from '@/engine/text/degenerate';
-import { hasTranslatableText, isInvisibleRunawayOutput } from '@/engine/text/sanitize';
-import type { Formality, GlossaryEntry, TranslationChunk } from '@/engine/types';
+import { isBrokenTranslation } from '@sakutto/core/engine/text/degenerate';
+import { hasTranslatableText, isInvisibleRunawayOutput } from '@sakutto/core/engine/text/sanitize';
+import type { Formality, GlossaryEntry, TranslationChunk } from '@sakutto/core/engine/types';
 import { cuesInWindow, type CaptionCue } from './cues';
 import { cleanCaptionForMode, cleanCaptionSource } from './text-cleanup';
 import { numericLexemes, protectCaptionNumerics, restoreCaptionNumerics } from './vod-json3';

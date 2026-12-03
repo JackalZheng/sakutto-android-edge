@@ -1,6 +1,6 @@
 import { browser } from 'wxt/browser';
 import { readRuntimeLastError } from './runtime-last-error';
-import { isModelId, type ModelId } from '@/engine/model/catalog';
+import { isModelId, type ModelId } from '@sakutto/models/catalog';
 import { isSharedFolderStatus, type SharedFolderStatus } from '@/engine/model/folder-status';
 import {
   isEngineStatus,
@@ -9,16 +9,16 @@ import {
   type ModelStatus,
 } from '@/shared/engine-status';
 import { isEngineCapabilities, type EngineCapabilities } from './capabilities';
-import type { EngineKind } from '@/engine/types';
-import type { OcrTier } from '@/engine/ocr/catalog';
+import type { EngineKind } from '@sakutto/core/engine/types';
+import type { OcrTier } from '@sakutto/models/ocr-catalog';
 import {
   isOcrFailureResponse,
   ocrRecognitionTimeoutMs,
   type OcrFailureCode,
   type OcrImagePayload,
 } from '@/engine/offscreen/protocol';
-import type { OcrResult } from '@/engine/ocr/types';
-import type { AssetStatus } from '@/engine/model/asset';
+import type { OcrResult } from '@sakutto/ocr/types';
+import type { AssetStatus } from '@sakutto/models/asset';
 import { isOcrResult, isOcrStatus } from './ocr';
 import { isSiteHost, type SiteAuto } from '@/dom/sites';
 import type { QualitySample } from './quality';

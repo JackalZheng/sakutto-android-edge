@@ -1,13 +1,16 @@
-import { abortError, isEngineError } from '../errors';
-import { DEGENERATE_SESSION_BLOCKS } from '../text/degenerate';
+import { abortError, isEngineError } from '@sakutto/core/engine/errors';
+import { DEGENERATE_SESSION_BLOCKS } from '@sakutto/core/engine/text/degenerate';
 import type {
   IdentifiedEngine,
   TranslateOptions,
   TranslateSegment,
   TranslationChunk,
-} from '../types';
-import type { BackendSelection } from './backend';
-import { InBrowserEngine, type InBrowserEngineOptions } from './engine';
+} from '@sakutto/core/engine/types';
+import type { BackendSelection } from '@sakutto/core/engine/in-browser/backend';
+import {
+  SakuttoTranslationEngine,
+  type SakuttoTranslationEngineOptions,
+} from '@sakutto/core/engine/in-browser/engine';
 import type { LlamaRuntime } from './runtime';
 
 export interface LoadedRuntime {
@@ -27,7 +30,7 @@ export interface LazyInBrowserEngineOptions {
    * time. `degenerate` leaves WebGPU after several distinct collapsed pieces.
    */
   onGpuLost?: (reason: 'lost' | 'degenerate') => Promise<void>;
-  config?: InBrowserEngineOptions['config'];
+  config?: SakuttoTranslationEngineOptions['config'];
 }
 
 /** Enough to walk reload, four slots, CPU, even if every step loses the GPU again. */
@@ -36,8 +39,8 @@ const MAX_GPU_RECOVERIES = 3;
 export class LazyInBrowserEngine implements IdentifiedEngine {
   readonly kind = 'plamo' as const;
 
-  private engine: InBrowserEngine | null = null;
-  private engineTask: Promise<InBrowserEngine> | null = null;
+  private engine: SakuttoTranslationEngine | null = null;
+  private engineTask: Promise<SakuttoTranslationEngine> | null = null;
   private loadController: AbortController | null = null;
   private generation = 0;
   private waiting = 0;
@@ -94,7 +97,7 @@ export class LazyInBrowserEngine implements IdentifiedEngine {
   }
 
   /** Every request running on the lost GPU lands here; only the first one does the work. */
-  private recover(lost: InBrowserEngine, reason: 'lost' | 'degenerate'): Promise<void> {
+  private recover(lost: SakuttoTranslationEngine, reason: 'lost' | 'degenerate'): Promise<void> {
     if (this.engine === lost && this.options.onGpuLost) {
       this.reset();
       this.recovery = this.options.onGpuLost(reason).finally(() => {
@@ -104,7 +107,7 @@ export class LazyInBrowserEngine implements IdentifiedEngine {
     return this.recovery ?? Promise.resolve();
   }
 
-  private getEngine(options: TranslateOptions): Promise<InBrowserEngine> {
+  private getEngine(options: TranslateOptions): Promise<SakuttoTranslationEngine> {
     if (this.engine) return Promise.resolve(this.engine);
 
     if (!this.engineTask) {
@@ -133,14 +136,14 @@ export class LazyInBrowserEngine implements IdentifiedEngine {
    * down a load that later callers still need.
    */
   private async waitFor(
-    task: Promise<InBrowserEngine>,
+    task: Promise<SakuttoTranslationEngine>,
     signal: AbortSignal,
-  ): Promise<InBrowserEngine> {
+  ): Promise<SakuttoTranslationEngine> {
     if (signal.aborted) throw abortError();
 
     this.waiting += 1;
     try {
-      return await new Promise<InBrowserEngine>((resolve, reject) => {
+      return await new Promise<SakuttoTranslationEngine>((resolve, reject) => {
         const onAbort = (): void => reject(abortError());
         signal.addEventListener('abort', onAbort, { once: true });
 
@@ -161,11 +164,11 @@ export class LazyInBrowserEngine implements IdentifiedEngine {
     }
   }
 
-  private async createEngine(signal: AbortSignal): Promise<InBrowserEngine> {
+  private async createEngine(signal: AbortSignal): Promise<SakuttoTranslationEngine> {
     await this.recovery;
     const loaded = await this.options.loadRuntime(signal);
 
-    return new InBrowserEngine(loaded.runtime, {
+    return new SakuttoTranslationEngine(loaded.runtime, {
       contextTokens: Math.floor(loaded.selection.nCtx / Math.max(1, loaded.selection.nParallel)),
       ...(this.options.config ? { config: this.options.config } : {}),
       ...(this.options.loadRetryRuntime ? { loadRetryRuntime: this.options.loadRetryRuntime } : {}),

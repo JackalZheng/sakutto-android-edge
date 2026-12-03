@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { translationPriority } from '@/dom/priority';
-import { PriorityQueue } from '@/engine/queue/priority-queue';
-import { JobScheduler } from '@/engine/queue/scheduler';
+import { PriorityQueue } from '@sakutto/core/engine/queue/priority-queue';
+import { JobScheduler } from '@sakutto/core/engine/queue/scheduler';
 
 describe('PriorityQueue', () => {
   it('returns lower priority values first and preserves FIFO order within a priority', () => {

@@ -574,8 +574,12 @@ describe('shared folder activation and recovery', () => {
     expect(folderSettings).not.toContain('modelFolderDeleteOpfs');
     expect(folderSettings).toContain('requestModelFolderAdopt');
     expect(folderSettings).toContain('requestModelFolderToBrowser');
-    expect(source('engine/model/manager.ts')).toContain('adoptPresentModelsAndRemoveOpfs');
-    expect(source('engine/model/manager.ts')).toContain('copyPresentModelsToBrowser');
+    const manager = readFileSync(
+      new URL('../packages/models/src/manager.ts', import.meta.url),
+      'utf8',
+    );
+    expect(manager).toContain('adoptPresentModelsAndRemoveOpfs');
+    expect(manager).toContain('copyPresentModelsToBrowser');
     expect(source('engine/model/folder-session.ts')).toContain('moveOpfs');
     expect(source('engine/offscreen/host.ts')).toContain('copyPresentModelsToBrowser');
   });

@@ -1,7 +1,7 @@
-import type { AssetStatus } from '@/engine/model/asset';
-import { DEFAULT_OCR_TIER, type OcrTier } from '@/engine/ocr/catalog';
+import type { AssetStatus } from '@sakutto/models/asset';
+import { DEFAULT_OCR_TIER, type OcrTier } from '@sakutto/models/ocr-catalog';
 import type { Formality } from '@/shared/settings';
-import { isAbortError } from '@/engine/errors';
+import { isAbortError } from '@sakutto/core/engine/errors';
 import { MAX_OCR_DIMENSION, MAX_OCR_PIXELS } from '@/engine/offscreen/protocol';
 import {
   createPdfPageOcr,

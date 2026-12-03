@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { copyFileSync, mkdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ORT_ASSETS, ORT_ASSET_DIRECTORY, ORT_VERSION } from '../src/engine/ocr/runtime-assets.ts';
+import { ORT_ASSETS, ORT_ASSET_DIRECTORY, ORT_VERSION } from '@sakutto/ocr/runtime-assets';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const packageJson = JSON.parse(

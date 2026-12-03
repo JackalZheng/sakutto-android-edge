@@ -2,8 +2,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { uiShadow } from '@/dom/overlay';
 import { PageSession, type PageEngine, type SessionPreferences } from '@/dom/session';
-import { EngineError } from '@/engine/errors';
-import { estimateTokens } from '@/engine/text/tokens';
+import { EngineError } from '@sakutto/core/engine/errors';
+import { estimateTokens } from '@sakutto/core/engine/text/tokens';
 
 const labels = {
   original: '原文',

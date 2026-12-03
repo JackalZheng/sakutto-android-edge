@@ -1,4 +1,4 @@
-import type { EngineKind } from '@/engine/types';
+import type { EngineKind } from '@sakutto/core/engine/types';
 import { copyTextToClipboard } from '@/shared/clipboard-copy';
 import {
   normalizeTranslationPopupSize,

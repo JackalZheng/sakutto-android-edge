@@ -9,8 +9,8 @@
     isRemoteServerUrl,
     LOCAL_SERVER_PRESETS,
     serverOriginKey,
-  } from '@/engine/local-server/url';
-  import { EngineError } from '@/engine/errors';
+  } from '@sakutto/core/engine/local-server/url';
+  import { EngineError } from '@sakutto/core/engine/errors';
   import { t } from '@/shared/i18n';
   import type { EngineSource } from '@/shared/engine-status';
   import { PROJECT_LINKS } from '@/shared/plamo-license';

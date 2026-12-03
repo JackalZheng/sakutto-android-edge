@@ -1,9 +1,14 @@
-import { abortError, isAbortError } from '@/engine/errors';
+import { abortError, isAbortError } from '@sakutto/core/engine/errors';
 import { ocrRecognitionTimeoutMs } from '@/engine/offscreen/protocol';
-import { AssetManager } from '@/engine/model/asset-manager';
-import type { AssetStatus } from '@/engine/model/asset';
+import { AssetManager } from '@sakutto/models/asset-manager';
+import type { AssetStatus } from '@sakutto/models/asset';
 import { OpfsModelFileStore, type ModelFileStore } from '@/engine/model/file-store';
-import { DEFAULT_OCR_TIER, OCR_TIER_CATALOG, SELECTABLE_OCR_TIERS, type OcrTier } from './catalog';
+import {
+  DEFAULT_OCR_TIER,
+  OCR_TIER_CATALOG,
+  SELECTABLE_OCR_TIERS,
+  type OcrTier,
+} from '@sakutto/models/ocr-catalog';
 import type { DecodedOcrImage } from './codec';
 
 export interface OcrRuntimeLike {

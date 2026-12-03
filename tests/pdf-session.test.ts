@@ -10,13 +10,13 @@ import {
   type PdfEngine,
 } from '@/pdf/session';
 import { translationEchoesSource } from '@/pdf/language';
-import { abortError } from '@/engine/errors';
+import { abortError } from '@sakutto/core/engine/errors';
 import {
   MAX_PRIORITY,
   isEngineHostRequest,
   serializeTranslateOptions,
 } from '@/engine/offscreen/protocol';
-import type { TranslateOptions, TranslationChunk } from '@/engine/types';
+import type { TranslateOptions, TranslationChunk } from '@sakutto/core/engine/types';
 import { lineFrom } from '@/pdf/lines';
 import { piece } from './support/pdf-pieces';
 

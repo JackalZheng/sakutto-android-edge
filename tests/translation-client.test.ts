@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { browser } from 'wxt/browser';
 import { translateViaBackground } from '@/shared/translation-client';
-import type { TranslateOptions, TranslationChunk } from '@/engine/types';
+import type { TranslateOptions, TranslationChunk } from '@sakutto/core/engine/types';
 import { FakePort, flushTasks } from './support/ports';
 
 vi.mock('wxt/browser', () => ({

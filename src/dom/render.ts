@@ -1,5 +1,5 @@
 import { scriptTextVariants, type ScriptPosition } from '@/shared/scripts';
-import { splitForTranslation } from '@/engine/text/sentences';
+import { splitForTranslation } from '@sakutto/core/engine/text/sentences';
 import {
   parsePlaceholders,
   stripPlaceholderTokens,

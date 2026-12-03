@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { TranslationCache } from '@/engine/cache/cache';
-import { MemoryTranslationCacheStore } from '@/engine/cache/store';
-import { CachingEngine } from '@/engine/cache/caching-engine';
+import { CachingEngine } from '@sakutto/core/engine/cache/caching-engine';
+import { TranslationCache } from '@sakutto/core/engine/cache/cache';
+import { MemoryTranslationCacheStore } from '@sakutto/core/engine/cache/store';
 import type {
   IdentifiedEngine,
   TranslateOptions,
   TranslateSegment,
   TranslationChunk,
-} from '@/engine/types';
+} from '@sakutto/core/engine/types';
 
 function makeOptions(overrides: Partial<TranslateOptions> = {}): TranslateOptions {
   return {

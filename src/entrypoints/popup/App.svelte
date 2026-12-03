@@ -2,7 +2,7 @@
   import { readRuntimeLastError } from '@/shared/runtime-last-error';
   import { onMount, tick } from 'svelte';
   import { browser } from 'wxt/browser';
-  import { DEFAULT_MODEL_ID, HIGH_QUALITY_MODEL_ID, getModel } from '@/engine/model/catalog';
+  import { DEFAULT_MODEL_ID, HIGH_QUALITY_MODEL_ID, getModel } from '@sakutto/models/catalog';
   import { sharedFolderSettingsHref } from '@/engine/model/folder-offer';
   import { shouldSuggestHighQuality } from '@/engine/model/suggestion';
   import {

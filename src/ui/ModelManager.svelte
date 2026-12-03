@@ -6,14 +6,14 @@
     SELECTABLE_MODEL_IDS,
     getModel,
     type ModelId,
-  } from '@/engine/model/catalog';
+  } from '@sakutto/models/catalog';
   import {
     DEFAULT_OCR_TIER,
     OCR_TIER_CATALOG,
     SELECTABLE_OCR_TIERS,
     type OcrTier,
-  } from '@/engine/ocr/catalog';
-  import type { AssetStatus } from '@/engine/model/asset';
+  } from '@sakutto/models/ocr-catalog';
+  import type { AssetStatus } from '@sakutto/models/asset';
   import { FOLDER_PERMISSION_ERROR } from '@/engine/model/folder-permission';
   import {
     canDeleteBrowserCopy,

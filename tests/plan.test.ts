@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_PLAN_CONFIG, planWork } from '@/engine/text/plan';
-import { completionTokenBudget, estimateTokens } from '@/engine/text/tokens';
-import type { TranslateSegment } from '@/engine/types';
+import { DEFAULT_PLAN_CONFIG, planWork } from '@sakutto/core/engine/text/plan';
+import { completionTokenBudget, estimateTokens } from '@sakutto/core/engine/text/tokens';
+import type { TranslateSegment } from '@sakutto/core/engine/types';
 
 function segments(...texts: string[]): TranslateSegment[] {
   return texts.map((text, index) => ({ id: `s${String(index)}`, text }));

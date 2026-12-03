@@ -44,7 +44,7 @@ Firefox packages are built by the `firefox` CI job. AMO signing and listed submi
 5. Copy the publisher id from the dashboard publisher settings, and the extension id from the item.
 6. Store the five values as repository Actions secrets.
 
-The model stored in OPFS is not downloaded again on an extension update unless the model changes. A store update keeps the extension id, so the origin and its OPFS directory (`sakutto`, from `navigator.storage.getDirectory()`) remain. The saved file stays ready while its SHA-256 and size match `src/engine/model/catalog.ts`. A new catalog hash or size, or a delete by the user, downloads the model again. An unpacked extension with a different id does not share that storage.
+The model stored in OPFS is not downloaded again on an extension update unless the model changes. A store update keeps the extension id, so the origin and its OPFS directory (`sakutto`, from `navigator.storage.getDirectory()`) remain. The saved file stays ready while its SHA-256 and size match `packages/models/src/catalog.ts`. A new catalog hash or size, or a delete by the user, downloads the model again. An unpacked extension with a different id does not share that storage.
 
 ## chrome-webstore-upload-cli
 
