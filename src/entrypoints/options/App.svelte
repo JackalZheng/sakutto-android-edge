@@ -61,6 +61,7 @@
   let settingsError = $state<SettingsError>(null);
   let uiLanguage = $state(currentUiLanguage());
   let rules = $state<Record<string, SiteRule>>({});
+  let loadId = 0;
   let hostInput = $state('');
   let hostError = $state(false);
   let glossaryScope = $state('global');
@@ -127,7 +128,9 @@
   }
 
   async function loadRules() {
-    rules = await loadSiteRules();
+    const id = ++loadId;
+    const next = await loadSiteRules();
+    if (id === loadId) rules = next;
   }
 
   async function patchSite(host: string, patch: Partial<SiteRule>) {
