@@ -52,7 +52,7 @@ library 化は「拡張機能の内部実装を、拡張機能も利用する公
 
 ### 4.1 package 構成
 
-最初の公開 package は 4 つに絞る。
+最初の公開 package は 5 つに絞る。すべて拡張機能と同じ version に揃える。
 
 ```text
 packages/
@@ -60,6 +60,7 @@ packages/
   models/               PLaMo/OCR asset の download・verify・store abstraction。
   runtime-wllama/       patched wllama runtime adapter。browser/worker 向け。
   ocr/                  pure OCR pipeline と `/web` ONNX Runtime Web adapter。
+  pdf/                  pure PDF layout と text fitting。PDF viewer に依存しない。
 ```
 
 依存方向は一方向にする。
@@ -69,10 +70,10 @@ packages/
   ↑                    ↑
 @sakutto/models    @sakutto/runtime-wllama
   ↑                    ↑
-@sakutto/ocr       extension / consumer apps
+@sakutto/ocr       extension / consumer apps ─→ @sakutto/pdf
 ```
 
-正確には `models` は core の runtime interface や hash primitive を使ってよいが、core は models・OCR・extension を import しない。`runtime-wllama` は models を知らなくてよい。Blob を受け取って runtime を返すだけにし、model file の取得と runtime 作成の合成は利用アプリか facade が行う。
+正確には `models` は core の runtime interface や hash primitive を使ってよいが、core は models・OCR・pdf・extension を import しない。`runtime-wllama` は models を知らなくてよい。Blob を受け取って runtime を返すだけにし、model file の取得と runtime 作成の合成は利用アプリか facade が行う。`pdf` は他の package に依存しない leaf で、extension と consumer apps が直接使う。
 
 ### 4.2 package は TS source から直接読む
 
