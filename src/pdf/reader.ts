@@ -23,7 +23,7 @@ import { withoutPageBackground, type TableDecoration } from './figures';
 import { COVER_PAD_TOP_EM, HINTING_PAD_PX, coverPaintLayout, drawnBox } from './place';
 import { coverStyle, READER_STYLE, TextMeasurer } from './render';
 import { extractPage, renderPage, type ExtractedPage, type PdfDocument } from './extract';
-import { pngBytesFromDataUrl, type ExportPage } from './export';
+import { pngBytesFromDataUrl, type ExportPage, type ExportTextLine } from './export';
 import { rasterizeStage } from './raster-export';
 import { paintedScriptLines, scriptLineNodes, wrapScriptRuns } from './inline-script';
 import { paintTableBackground } from './table-background';
@@ -1805,6 +1805,7 @@ export class PdfReader {
       await renderPage(page, exportScale, base, { maxDimension: 4096 }).promise;
       const pixelRatio =
         geometry.width > 0 && base.width > 0 ? base.width / geometry.width : exportScale;
+      const paintedText = new Map<HTMLElement, ExportTextLine[]>();
       const stage = rasterizeStage({
         stage: element.translatedStage,
         base,
@@ -1812,20 +1813,42 @@ export class PdfReader {
         pageHeight: geometry.height,
         pixelRatio,
         viewerScale: this.scale,
+        onTextLine: (cover, line) => {
+          const lines = paintedText.get(cover);
+          if (lines) lines.push(line);
+          else paintedText.set(cover, [line]);
+        },
       });
       const image = pngBytesFromDataUrl(stage.toDataURL('image/png'));
-      // Every translation belongs in the search layer and in the snapshot, including ones
-      // that did not fit and are shown through a marker rather than a painted cover.
-      const texts = this.session
-        .pageBlocks(geometry.index)
-        .map((state) => state.translation.trim())
-        .filter((text) => text.length > 0);
+      const texts: string[] = [];
+      const textLines: ExportTextLine[] = [];
+      // Search follows session reading order even if asynchronous painting inserted the
+      // covers in another order. Marker-only translations stay searchable at their source.
+      for (const state of this.session.pageBlocks(geometry.index)) {
+        const text = state.translation.trim();
+        if (!text) continue;
+        texts.push(text);
+        const cover = element.covers.get(state)?.text;
+        const lines = (cover && paintedText.get(cover)) || [];
+        textLines.push(...lines);
+        const remaining = unpaintedSearchText(text, lines);
+        if (remaining) {
+          const { x, y, height } = state.block.box;
+          textLines.push({
+            text: remaining,
+            x: Math.max(0, x),
+            y: Math.min(geometry.height - 0.5, Math.max(1, y + height)),
+            size: 1,
+          });
+        }
+      }
       pages.push({
         index: geometry.index,
         width: geometry.width,
         height: geometry.height,
         image,
         texts,
+        textLines,
       });
     }
     return pages;
@@ -1835,6 +1858,23 @@ export class PdfReader {
   async exportPages(scale = 2): Promise<ExportPage[]> {
     return this.exportRasterPages({ scale });
   }
+}
+
+/** Keep any clipped suffix searchable without encoding the visible line twice. */
+function unpaintedSearchText(text: string, lines: readonly ExportTextLine[]): string {
+  if (lines.length === 0) return text;
+  const painted = lines
+    .map((line) => line.text)
+    .join('')
+    .replace(/\s/gu, '');
+  const full = text.replace(/\s/gu, '');
+  if (painted.length >= full.length || !full.startsWith(painted)) return '';
+  let length = 0;
+  for (const match of text.matchAll(/\S/gu)) {
+    if (length === painted.length) return text.slice(match.index);
+    length += match[0].length;
+  }
+  return '';
 }
 
 export interface CoverageEntry {

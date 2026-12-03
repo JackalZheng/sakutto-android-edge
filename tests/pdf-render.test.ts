@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MAX_OCR_DIMENSION, MAX_OCR_PIXELS } from '@/engine/offscreen/protocol';
+import type { ExportTextLine } from '@/pdf/export';
 import { renderPage, type PdfPage } from '@/pdf/extract';
 import { paintedScriptLines, scriptLineNodes, wrapScriptRuns } from '@/pdf/inline-script';
 import { rasterizeStage } from '@/pdf/raster-export';
@@ -66,6 +67,7 @@ describe('rasterizeStage translation layers', () => {
       fillText: (text: string, x: number, y: number) => draw(text, x, y, font),
     } as unknown as CanvasRenderingContext2D);
 
+    const record = vi.fn();
     rasterizeStage({
       stage,
       base: document.createElement('canvas'),
@@ -73,6 +75,7 @@ describe('rasterizeStage translation layers', () => {
       pageHeight: 100,
       pixelRatio: 1,
       viewerScale: 1,
+      onTextLine: record,
     });
 
     expect(draw.mock.calls).toEqual([
@@ -81,6 +84,64 @@ describe('rasterizeStage translation layers', () => {
       ['∗', 5, 5.8, 'normal 400 7.000px sans-serif'],
       ['next', 0, 21, 'normal 400 10.000px sans-serif'],
     ]);
+    expect(record.mock.calls).toEqual([
+      [cover, { text: 'Xi, j∗', x: 5, y: 19, size: 10, width: 19, rotation: 0 }],
+      [cover, { text: 'next', x: 5, y: 31, size: 10, width: 20, rotation: 0 }],
+    ]);
+  });
+
+  it.each([
+    { align: 'center', rotation: 90, x: 40.5, y: 55 },
+    { align: 'right', rotation: -90, x: 49.5, y: 10 },
+  ])('positions $align-aligned search text after a $rotation-degree rotation', (expected) => {
+    const stage = document.createElement('div');
+    const cover = document.createElement('div');
+    cover.className = 'sakutto-cover';
+    cover.style.cssText = `left:90px;top:80px;width:80px;height:36px;transform:rotate(${expected.rotation}deg)`;
+    cover.textContent = '訳文の行';
+    stage.append(cover);
+    vi.stubGlobal('getComputedStyle', () => ({
+      fontSize: '10px',
+      lineHeight: '12px',
+      textAlign: expected.align,
+    }));
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      save: vi.fn(),
+      restore: vi.fn(),
+      translate: vi.fn(),
+      rotate: vi.fn(),
+      beginPath: vi.fn(),
+      rect: vi.fn(),
+      clip: vi.fn(),
+      drawImage: vi.fn(),
+      fillRect: vi.fn(),
+      fillText: vi.fn(),
+      measureText: () => ({ width: 30, fontBoundingBoxAscent: 12, fontBoundingBoxDescent: 3 }),
+    } as unknown as CanvasRenderingContext2D);
+
+    const record = vi.fn<(node: HTMLElement, line: ExportTextLine) => void>();
+    rasterizeStage({
+      stage,
+      base: document.createElement('canvas'),
+      pageWidth: 100,
+      pageHeight: 100,
+      pixelRatio: 3,
+      viewerScale: 2,
+      onTextLine: record,
+    });
+
+    expect(record).toHaveBeenCalledExactlyOnceWith(
+      cover,
+      expect.objectContaining({
+        text: '訳文の行',
+        width: 10,
+        size: 5,
+        rotation: expected.rotation,
+      }),
+    );
+    const line = record.mock.lastCall?.[1];
+    expect(line?.x).toBeCloseTo(expected.x);
+    expect(line?.y).toBeCloseTo(expected.y);
   });
 
   it('paints both backgrounds before drawing text in overlapping covers', () => {

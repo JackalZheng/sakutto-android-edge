@@ -1,5 +1,10 @@
 import fontkit from '@pdf-lib/fontkit';
-import { PDFDocument } from 'pdf-lib';
+import {
+  concatTransformationMatrix,
+  PDFDocument,
+  popGraphicsState,
+  pushGraphicsState,
+} from 'pdf-lib';
 import type { Box } from './geometry';
 import {
   BODY_MIN_FONT_SIZE,
@@ -40,6 +45,17 @@ export interface ExportBlock {
   singleLine?: boolean | undefined;
 }
 
+/** One search-layer line, with its baseline in top-left page coordinates (points). */
+export interface ExportTextLine {
+  text: string;
+  x: number;
+  y: number;
+  size: number;
+  width?: number;
+  /** Clockwise rotation of the painted baseline, in degrees. */
+  rotation?: number;
+}
+
 export interface ExportPage {
   index: number;
   width: number;
@@ -48,6 +64,8 @@ export interface ExportPage {
   image: Uint8Array;
   /** Every non-empty session translation on the page, including overflowed blocks. */
   texts: readonly string[];
+  /** Positioned search text collected when compositing the page. */
+  textLines?: readonly ExportTextLine[];
   /** Kept for cached bench layouts; the PDF writer no longer uses blocks to draw. */
   blocks?: readonly ExportBlock[] | undefined;
 }
@@ -256,20 +274,41 @@ export async function buildTranslatedPdf(options: TranslatedPdfOptions): Promise
     const image = await document.embedPng(source.image);
     page.drawImage(image, { x: 0, y: 0, width: source.width, height: source.height });
 
-    // Search/copy support only. Opacity zero leaves the raster as the single visible source
-    // of truth; the positions are approximate because the screenshot owns the layout.
-    const texts: readonly string[] = source.texts ?? [];
-    for (const [index, translation] of texts.entries()) {
-      const text = translation.trim();
+    // Older snapshots carry plain search strings. Reader exports now supply the geometry of
+    // the rasterized lines, so the PDF selection can cover the same words and columns.
+    const lines: readonly ExportTextLine[] =
+      source.textLines ??
+      (source.texts ?? []).map((text, index) => ({
+        text,
+        x: 1,
+        y: Math.min(source.height - 0.5, 1 + (index % 8)),
+        size: 1,
+      }));
+    for (const line of lines) {
+      const text = line.text.trim().replace(/\s+/gu, ' ');
       if (text.length === 0) continue;
       try {
-        page.drawText(text, {
-          x: 1,
-          y: Math.max(0.5, source.height - 1 - (index % 8)),
-          size: 1,
-          font,
-          opacity: 0,
-        });
+        const fontWidth = font.widthOfTextAtSize(text, line.size);
+        const scale = line.width && fontWidth > 0 ? line.width / fontWidth : 1;
+        const angle = (-(line.rotation ?? 0) * Math.PI) / 180;
+        const cos = Math.cos(angle);
+        const sin = Math.sin(angle);
+        page.pushOperators(
+          pushGraphicsState(),
+          concatTransformationMatrix(
+            cos * scale,
+            sin * scale,
+            -sin,
+            cos,
+            line.x,
+            source.height - line.y,
+          ),
+        );
+        try {
+          page.drawText(text, { x: 0, y: 0, size: line.size, font, opacity: 0 });
+        } finally {
+          page.pushOperators(popGraphicsState());
+        }
       } catch {
         // A glyph outside the face cannot be encoded; the raster still shows it.
       }

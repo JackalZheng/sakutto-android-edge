@@ -1,5 +1,6 @@
 import { groupScriptRuns, paintedScriptLines, SCRIPT_OFFSETS, SCRIPT_SCALE } from './inline-script';
 import { rasterizeTableBackground } from './table-background';
+import type { ExportTextLine } from './export';
 
 /**
  * Composites the page the reader actually shows into one bitmap for export.
@@ -15,6 +16,8 @@ import { rasterizeTableBackground } from './table-background';
 
 import { PDF_PAPER_COLOR } from './render';
 
+type PaintedTextLine = ExportTextLine & { width: number };
+
 export interface RasterStageOptions {
   /** The translated pane stage, including its cover layer. */
   stage: HTMLElement;
@@ -27,6 +30,8 @@ export interface RasterStageOptions {
   pixelRatio: number;
   /** CSS pixels per page point used by the viewer layout. */
   viewerScale: number;
+  /** Receives the lines painted on each cover, in page points. */
+  onTextLine?: (cover: HTMLElement, line: PaintedTextLine) => void;
 }
 
 function px(value: string | undefined): number | null {
@@ -56,9 +61,11 @@ function paintCover(
   height: number,
   factor: number,
   layer: 'background' | 'text',
+  onTextLine?: RasterStageOptions['onTextLine'],
 ): void {
   const computed = typeof getComputedStyle === 'function' ? getComputedStyle(node) : null;
   const angle = rotationOf(node.style.transform || computed?.transform || undefined);
+  const radians = (angle * Math.PI) / 180;
 
   const cutX = (px(node.dataset.floatCutX) ?? 0) * factor;
   const cutY = (px(node.dataset.floatCutY) ?? 0) * factor;
@@ -67,7 +74,7 @@ function paintCover(
 
   context.save();
   context.translate(x, y);
-  if (angle !== 0) context.rotate((angle * Math.PI) / 180);
+  if (angle !== 0) context.rotate(radians);
   context.beginPath();
   if (hasCutout) {
     context.moveTo(cutX, 0);
@@ -133,6 +140,23 @@ function paintCover(
     const scriptFont = scripts ? fontAt(size * SCRIPT_SCALE) : font;
     context.font = font;
 
+    const alignment = canvasAlign === 'center' ? 0.5 : canvasAlign === 'right' ? 1 : 0;
+    const cos = Math.cos(radians);
+    const sin = Math.sin(radians);
+    const recordLine = (text: string, left: number, baseline: number, lineWidth: number) => {
+      // Keep the selectable width inside the same clip as the raster, even for a long line.
+      const start = Math.max(left, 0);
+      const end = Math.min(left + lineWidth, width);
+      if (end <= start) return;
+      onTextLine?.(node, {
+        text,
+        x: x + start * cos - baseline * sin,
+        y: y + start * sin + baseline * cos,
+        size,
+        width: end - start,
+        rotation: angle,
+      });
+    };
     for (const [index, line] of lines.entries()) {
       if (line.length === 0) continue;
       const baseline = firstBaseline + index * lineHeight;
@@ -142,6 +166,10 @@ function paintCover(
       const runs = scripts?.[index];
       if (!runs?.some((run) => run.script)) {
         context.fillText(line, lineX, baseline);
+        if (onTextLine) {
+          const lineWidth = context.measureText(line).width;
+          recordLine(line, lineX - lineWidth * alignment, baseline, lineWidth);
+        }
         continue;
       }
       const groups = groupScriptRuns(runs).map((group) => {
@@ -153,8 +181,8 @@ function paintCover(
         return { pieces, width: Math.max(...pieces.map((piece) => piece.width)) };
       });
       const lineWidth = groups.reduce((sum, group) => sum + group.width, 0);
-      let cursor =
-        lineX - lineWidth * (canvasAlign === 'center' ? 0.5 : canvasAlign === 'right' ? 1 : 0);
+      let cursor = lineX - lineWidth * alignment;
+      if (onTextLine) recordLine(line, cursor, baseline, lineWidth);
       context.textAlign = 'left';
       for (const group of groups) {
         for (const piece of group.pieces) {
@@ -202,6 +230,17 @@ export function rasterizeStage(options: RasterStageOptions): HTMLCanvasElement {
 
   // Reader CSS pixels to exported bitmap pixels. Both scales can carry the device ratio.
   const factor = options.pixelRatio / Math.max(0.01, options.viewerScale);
+  const onTextLine = options.onTextLine;
+  const collectLine: RasterStageOptions['onTextLine'] = onTextLine
+    ? (node, line) =>
+        onTextLine(node, {
+          ...line,
+          x: line.x / options.pixelRatio,
+          y: line.y / options.pixelRatio,
+          size: line.size / options.pixelRatio,
+          width: line.width / options.pixelRatio,
+        })
+    : undefined;
   context.save();
   context.beginPath();
   context.rect(0, 0, output.width, output.height);
@@ -223,6 +262,7 @@ export function rasterizeStage(options: RasterStageOptions): HTMLCanvasElement {
         height * factor,
         factor,
         layer,
+        collectLine,
       );
     }
   }
