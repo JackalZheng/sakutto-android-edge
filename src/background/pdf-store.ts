@@ -3,10 +3,10 @@ import { MAX_PDF_BYTES, PDF_STORE_DIRECTORY, looksLikePdfBytes } from '@/shared/
  * Reads the PDF the tab is showing and keeps it for the reader page.
  *
  * Chrome's PDF viewer is a browser-internal page, so a content script cannot read the
- * document. What the extension can do is request the same URL itself: `activeTab` grants the
- * page's origin for the click that opened the popup, and the bytes that come back are the file
- * the viewer is displaying. Nothing is written to the user's Downloads folder, and no server
- * is involved beyond the one that already served the page.
+ * document. What the extension can do is request the document URL itself: `activeTab` grants
+ * the page's origin for the click that opened the popup, while a preview URL can resolve to
+ * the host's canonical download URL first. Nothing is written to the user's Downloads folder,
+ * and no server is involved beyond the one that already served the page and its download host.
  *
  * The copy is keyed by a random id, because a PDF's URL is not unique enough: the same paper
  * can be open from two places, and two tabs must not read each other's document.
@@ -33,8 +33,30 @@ export function classifyFetchedPdf(
   return 'ok';
 }
 
+/**
+ * The URL whose bytes represent the document the page is previewing.
+ *
+ * GitHub's `/blob/…` pages end in `.pdf` but answer HTML: the PDF is only the preview inside
+ * that page. The matching `/raw/…` route is the document itself, and GitHub resolves the ref
+ * server-side even when a branch name contains slashes.
+ */
+export function pdfFetchUrl(url: string): string {
+  try {
+    const parsed = new URL(url);
+    if (parsed.hostname.toLowerCase() !== 'github.com') return url;
+    const blob = /^\/([^/]+\/[^/]+)\/blob\/(.+)$/u.exec(parsed.pathname);
+    if (!blob) return url;
+    parsed.pathname = `/${blob[1] ?? ''}/raw/${blob[2] ?? ''}`;
+    parsed.search = '';
+    parsed.hash = '';
+    return parsed.toString();
+  } catch {
+    return url;
+  }
+}
+
 export async function openPdfFromUrl(url: string): Promise<PdfStoreResult> {
-  const response = await fetchPdfBytes(url);
+  const response = await fetchPdfBytes(pdfFetchUrl(url));
   if (!response) return { ok: false, reason: 'fetch-failed' };
 
   const headerLength = Number(response.headers.get('content-length') ?? '');

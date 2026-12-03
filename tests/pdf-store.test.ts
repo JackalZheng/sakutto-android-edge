@@ -4,6 +4,7 @@ import {
   classifyFetchedPdf,
   fileNameFrom,
   openPdfFromUrl,
+  pdfFetchUrl,
   storedPdfRecord,
 } from '@/background/pdf-store';
 
@@ -85,6 +86,29 @@ describe('fileNameFrom', () => {
   });
 });
 
+describe('pdfFetchUrl', () => {
+  it('rewrites a GitHub blob preview URL to the raw document route', () => {
+    expect(
+      pdfFetchUrl(
+        'https://github.com/MiniMax-AI/MiniMax-M4/blob/main/docs/MiniMax_M4_Technical_Report.pdf?plain=1#page=2',
+      ),
+    ).toBe(
+      'https://github.com/MiniMax-AI/MiniMax-M4/raw/main/docs/MiniMax_M4_Technical_Report.pdf',
+    );
+  });
+
+  it('leaves other PDF URLs unchanged', () => {
+    for (const url of [
+      'https://example.org/paper.pdf',
+      'https://github.com/owner/repo/raw/main/paper.pdf',
+      'https://raw.githubusercontent.com/owner/repo/main/paper.pdf',
+      'not a URL',
+    ]) {
+      expect(pdfFetchUrl(url)).toBe(url);
+    }
+  });
+});
+
 describe('openPdfFromUrl reasons', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -115,6 +139,15 @@ describe('openPdfFromUrl reasons', () => {
     await expect(openPdfFromUrl('https://example.org/a.pdf')).resolves.toEqual({
       ok: false,
       reason: 'fetch-failed',
+    });
+  });
+
+  it('requests the raw route for a GitHub blob preview', async () => {
+    const fetch = vi.fn(async () => new Response(null, { status: 404 }));
+    vi.stubGlobal('fetch', fetch);
+    await openPdfFromUrl('https://github.com/owner/repo/blob/main/docs/paper.pdf');
+    expect(fetch).toHaveBeenCalledWith('https://github.com/owner/repo/raw/main/docs/paper.pdf', {
+      credentials: 'include',
     });
   });
 

@@ -7,7 +7,7 @@ This is the canonical guide for AI coding agents in this repository. Read [CONTR
 - Do not add steps for extension users or for development. Existing setup, build, test, and release commands must keep working unless the maintainer explicitly approves a new workflow.
 - Do not add a remote service, telemetry, analytics, account requirement, or hidden network call for page content. The existing experimental local server is the only user-controlled exception: text may go only to the address the user configured, and a non-local address requires the existing explicit consent. Do not weaken that consent path.
 - Do not commit secrets, model weights, generated wllama output, private fixtures, or private page content. Do not paste them into issues, PRs, screenshots, or logs.
-- Do not add browser or host permissions without a clear need and an explanation in the PR.
+- Do not add install-time host permissions (`host_permissions` or content script matches) or new manifest permissions without explicit repo owner approval. Runtime optional permissions are the only allowed path. Do not change permission tests to make them pass.
 - Do not disable tests, weaken assertions, broaden ignores, or narrow an input just to hide a failure.
 - Do not change release versions, tags, signing secrets, store metadata, or release workflows unless the task is explicitly about them.
 
