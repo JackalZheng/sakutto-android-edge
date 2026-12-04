@@ -51,9 +51,12 @@ Pagefind search index and `sitemap-index.xml`; do not restore a hand-maintained
 
 ## Image delivery
 
-The JA and EN 1200x630 OG cards are committed as static JPEGs in `public/`
-and copied into `dist/` by Astro. Update the files in place when the artwork
-changes; the build does not regenerate them.
+The JA and EN 1200x630 OG cards for the landing and privacy pages are committed
+as static JPEGs in `public/`, and the documentation card is
+`public/og-docs.png` (1200x630 PNG). Astro copies them into `dist/`. Update the
+files in place when the artwork changes; the build does not regenerate them.
+`astro.config.mjs` sets the docs card and its alt text on every Starlight page;
+the landing and privacy pages keep `og-ja.jpg` / `og-en.jpg`.
 
 `scripts/optimize-media.mjs` regenerates the right-sized hero AVIF/WebP
 variants (including an exact 1152w candidate for the 1x desktop wall), the
