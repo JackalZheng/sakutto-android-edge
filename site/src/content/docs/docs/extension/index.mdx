@@ -1,134 +1,30 @@
 ---
-title: 拡張機能の使い方
-description: Sakutto ブラウザ拡張機能のインストール、初回設定、ページ・PDF・画像・字幕・入力テキストの翻訳手順。
+title: 拡張機能ガイド
+description: Sakutto ブラウザ拡張機能の導入方法と機能別ガイドの入口。
 sidebar:
   order: 1
 ---
 
-import { Aside, Card, CardGrid, Steps } from '@astrojs/starlight/components';
+import { CardGrid, LinkCard } from '@astrojs/starlight/components';
 
-Sakutto は、Web ページ、PDF、画像、動画の字幕、選択範囲、入力中の文章をブラウザ内で翻訳する拡張機能です。既定では翻訳本文を外部サーバーへ送らず、PLaMo 3 Translate を端末上で実行します。
+Sakutto は、Web ページ、PDF、画像、動画の字幕、選択範囲、入力中の文章をブラウザ内で翻訳する拡張機能です。アカウントは不要で、既定では翻訳する本文を外部サーバーへ送りません。
 
-## インストールと初回設定
+<CardGrid>
+  <LinkCard
+    title="インストールと初回設定"
+    href="/docs/extension/setup/"
+    description="Chrome / Firefox への追加、ピン留め、ライセンス確認、初回モデル取得を実際の操作動画つきで案内します。"
+  />
+  <LinkCard
+    title="機能別の使い方"
+    href="/docs/extension/usage/"
+    description="Web ページ、PDF、画像の中の文字、動画字幕、選択範囲、入力中文章の翻訳手順を確認できます。"
+  />
+</CardGrid>
 
-<Steps>
+## 始める前に知っておくこと
 
-1. **拡張機能を追加する**  
-   [Chrome Web Store](https://chromewebstore.google.com/detail/sakutto-local-ai-translat/mhlbjjijfkoghmcjndgdimhdlfkhadfl)（Chrome 116+）または [Firefox Add-ons](https://addons.mozilla.org/ja/firefox/addon/sakutto-local-ai-translation/)（Firefox 153+）からインストールします。
-
-2. **ツールバーにピン留めする**  
-   拡張機能一覧から Sakutto をピン留めすると、ポップアップをすぐ開けます。
-
-3. **最初の翻訳を始める**  
-   翻訳したいページで **Alt+A**（Mac: Option+A、Firefox: Alt+Shift+A）を押すか、ポップアップで **このページを翻訳** を選びます。
-
-4. **モデルを一度だけ取得する**  
-   PLaMo Community License を確認して同意すると、PLaMo 0.8B（約 546 MB）がダウンロードされます。SHA-256 で検証され、中断した場合は再開できます。
-
-</Steps>
-
-<Aside type="note">
-  翻訳モデルの重みは拡張機能パッケージには含まれていません。初回取得後は、翻訳処理のために本文を外部へ送る必要はありません。
-</Aside>
-
-## Web ページを翻訳する
-
-<figure className="doc-media doc-media-wide">
-  <img src="/media/capture-page-translation.webp" width="1280" height="800" alt="英語の記事が日本語に置き換わった Sakutto のページ翻訳画面" loading="lazy" decoding="async" />
-  <figcaption>ページ内の文章をその場で置き換えます。レイアウトの高さを保つため、読む位置がずれにくくなっています。</figcaption>
-</figure>
-
-1. 翻訳したいページを開きます。
-2. **Alt+A** を押すか、ツールバーの Sakutto アイコンから **このページを翻訳** を選びます。
-3. **Alt+B** で、置き換え表示と原文併記表示を切り替えます。
-4. 一部だけ訳したいときは、テキストを選択して **Alt+S** を押します。
-
-サイトごとに訳先言語、表示方法、自動翻訳、用語集を変えられます。自動翻訳を有効にしたサイトだけ、必要なホスト権限が要求されます。
-
-## 入力中の文章を翻訳する
-
-<figure className="doc-media doc-media-demo">
-  <img src="/media/story-write.webp" width="720" height="720" alt="入力欄の日本語を英語に翻訳して置き換える Sakutto の操作アニメーション" loading="lazy" decoding="async" />
-  <figcaption>入力欄で翻訳プレビューを開き、訳文をそのまま挿入するイメージです。</figcaption>
-</figure>
-
-1. 入力欄、テキストエリア、メッセージボックスにカーソルを置きます。
-2. **Alt+T**（Mac: Option+T、Firefox: Alt+Shift+T）を押します。
-3. フィールドの上に表示されるプレビューを確認します。
-4. もう一度 **Alt+T**、または **Ctrl+Enter**（Mac: ⌘+Enter）で訳文に置き換えます。
-
-専用のテキスト翻訳ページでは、最大 100,000 文字を扱えます。パスワード欄や「翻訳しない」に設定したサイトでは動作しません。
-
-## PDF を翻訳する
-
-<figure className="doc-media doc-media-wide">
-  <img src="/media/capture-pdf.webp" width="1280" height="800" alt="二段組み PDF をレイアウトを保って翻訳した Sakutto PDF リーダー" loading="lazy" decoding="async" />
-  <figcaption>二段組みや表のレイアウトを保ったまま翻訳し、訳文付き PDF として保存できます。</figcaption>
-</figure>
-
-1. ブラウザで PDF を開きます。
-2. Sakutto のポップアップまたは右クリックメニューから **この PDF を翻訳** を選びます。
-3. Sakutto 内蔵の PDF リーダーで翻訳結果を確認します。
-4. 必要なら訳文付き PDF をダウンロードします。
-
-テキスト層のないスキャン PDF だけ、端末内の PP-OCRv6 で文字を認識します。標準 OCR は約 23 MB、高精度版は約 140 MB で、どちらも初回だけ取得します。
-
-## 画像の中の文字を翻訳する
-
-<figure className="doc-media doc-media-wide">
-  <img src="/media/capture-ocr-image.webp" width="1280" height="800" alt="画像内の文字を認識して訳文を表示した Sakutto のパネル" loading="lazy" decoding="async" />
-  <figcaption>右クリックした画像だけを対象に、認識した原文と訳文を並べて表示します。</figcaption>
-</figure>
-
-1. 画像を右クリックします。
-2. **Sakutto で画像を翻訳** を選びます。
-3. パネルで訳文と認識結果を確認します。
-
-日本語と英語の横書き・縦書きに対応しています。OCR も端末内で実行されます。
-
-## 動画の字幕を翻訳する
-
-<div className="doc-media-grid">
-  <figure className="doc-media">
-    <img src="/media/capture-captions.webp" width="1280" height="800" alt="動画プレーヤーに翻訳字幕が表示された画面" loading="lazy" decoding="async" />
-    <figcaption>翻訳した字幕をプレーヤー上に重ねます。</figcaption>
-  </figure>
-  <figure className="doc-media">
-    <img src="/media/story-captions.webp" width="720" height="720" alt="字幕の位置をドラッグしながら翻訳字幕を表示する操作アニメーション" loading="lazy" decoding="async" />
-    <figcaption>字幕はドラッグで移動できます。</figcaption>
-  </figure>
-</div>
-
-YouTube（ライブ含む）と X の字幕を翻訳できます。字幕翻訳は既定でオフです。使いたいサイトで有効にすると、そのサイトへの権限が要求されます。字幕のサイズ変更、原文を隠す設定、位置のドラッグとリセットができます。
-
-## 設定とプライバシー
-
-<div className="doc-media-grid">
-  <figure className="doc-media">
-    <img src="/media/capture-settings-glossary.webp" width="1280" height="800" alt="Sakutto のサイト別用語集設定画面" loading="lazy" decoding="async" />
-    <figcaption>用語集は全体とサイトごとに設定できます。</figcaption>
-  </figure>
-  <figure className="doc-media">
-    <img src="/media/capture-settings-easy-japanese.webp" width="1280" height="800" alt="やさしい日本語を訳先に選んだ Sakutto の設定画面" loading="lazy" decoding="async" />
-    <figcaption>訳先には「やさしい日本語」も選べます。</figcaption>
-  </figure>
-</div>
-
-- 用語集は 1 リスト最大 5,000 語。CSV でインポート／エクスポートできます。
-- やさしい日本語は PLaMo だけが生成する訳先です。Chrome 内蔵翻訳には切り替わりません。
-- 実験的な OpenAI 互換ローカルサーバーは、自分で有効にしたときだけ使われます。
-- ページ本文、選択範囲、用語集、訳文は既定で開発者へ送信されません。
-
-詳しくは [プライバシーポリシー](/privacy/) を確認してください。
-
-## ショートカット早見表
-
-| 操作 | Windows / Linux | Mac |
-| --- | --- | --- |
-| ページを翻訳／原文に戻す | Alt+A（Firefox: Alt+Shift+A） | Option+A（Firefox: Alt+Shift+A） |
-| 置き換え表示／原文併記を切り替え | Alt+B（Firefox: Alt+Shift+B） | Option+B（Firefox: Alt+Shift+B） |
-| 選択範囲を翻訳 | Alt+S（Firefox: Alt+Shift+S） | Option+S（Firefox: Alt+Shift+S） |
-| 入力中の文章を翻訳 | Alt+T（Firefox: Alt+Shift+T） | Option+T（Firefox: Alt+Shift+T） |
-| テキスト翻訳ページで確定 | Ctrl+Enter | ⌘+Enter |
-
-ショートカットはブラウザの拡張機能ショートカット設定から変更できます。ポップアップと設定ページにも案内があります。
+- Chrome 116 以降または Firefox 153 以降で使えます。
+- 初回だけ翻訳モデルなどをダウンロードします。合計約 600 MB あるため、Wi-Fi など安定した通信環境がおすすめです。
+- 2 回目以降はダウンロード済みのモデルを端末内から読み込みます。
+- 翻訳結果やページ本文が開発者へ自動送信されることはありません。詳しくは [プライバシーポリシー](/privacy/) を確認してください。

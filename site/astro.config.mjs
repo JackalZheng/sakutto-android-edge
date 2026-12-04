@@ -42,7 +42,16 @@ export default defineConfig({
         {
           label: "ガイド",
           translations: { en: "Guide" },
-          items: ["docs", "docs/extension"],
+          items: ["docs"],
+        },
+        {
+          label: "拡張機能",
+          translations: { en: "Extension" },
+          items: [
+            "docs/extension",
+            "docs/extension/setup",
+            "docs/extension/usage",
+          ],
         },
         {
           label: "npm SDK",

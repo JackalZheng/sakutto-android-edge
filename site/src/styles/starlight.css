@@ -36,7 +36,8 @@
   box-shadow: var(--sl-shadow-md);
 }
 
-.doc-media img {
+.doc-media img,
+.doc-media video {
   display: block;
   width: 100%;
   height: auto;
@@ -63,12 +64,24 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
   gap: 1rem;
-  align-items: start;
+  align-items: stretch;
   margin: 1.5rem 0;
 }
 
 .doc-media-grid .doc-media {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
   margin: 0;
+}
+
+.doc-media-grid .doc-media img {
+  aspect-ratio: 16 / 10;
+  object-fit: contain;
+}
+
+.doc-media-grid .doc-media figcaption {
+  flex: 1;
 }
 
 .sl-markdown-content table {
@@ -85,7 +98,8 @@
     border-radius: 0.9rem;
   }
 
-  .doc-media img {
+  .doc-media img,
+  .doc-media video {
     border-radius: 0.55rem;
   }
 }

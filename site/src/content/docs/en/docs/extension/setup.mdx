@@ -1,0 +1,58 @@
+---
+title: Install and first-run setup
+description: Add Sakutto to Chrome or Firefox, download the local model, and complete your first translation.
+sidebar:
+  order: 2
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+
+This page walks through installation, first-run setup, and the first translation. The initial model download is large, so start when you have time and a stable connection.
+
+## Real setup recording
+
+<figure className="doc-media doc-media-wide">
+  <video controls preload="metadata" playsinline poster="/media/sakutto-setup-poster.webp" width="1280" height="960">
+    <source src="/media/sakutto-setup-guide.mp4" type="video/mp4" />
+    Your browser cannot play this video. Follow the written steps below instead.
+  </video>
+  <figcaption>A real first-run setup in Chrome. Long checks and downloads are shortened for readability; the actual process can take several minutes.</figcaption>
+</figure>
+
+## Steps
+
+<Steps>
+
+1. **Install Sakutto**  
+   Open the [Chrome Web Store](https://chromewebstore.google.com/detail/sakutto-local-ai-translat/mhlbjjijfkoghmcjndgdimhdlfkhadfl) (Chrome 116+) or [Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/sakutto-local-ai-translation/) (Firefox 153+), then choose **Add to Chrome** / **Add to Firefox**. Confirm the browser's installation prompt.
+
+2. **Show it in the toolbar**  
+   If Sakutto is not visible after installation, open the browser's extensions (puzzle) menu and pin it. Chrome may pin it automatically.
+
+3. **Open first-run setup**  
+   The setup screen opens after installation. If it does not, click the Sakutto toolbar icon.
+
+4. **Review and accept the license**  
+   Sakutto uses the PLaMo translation model. Review the displayed PLaMo Community License and continue only if you accept it.
+
+5. **Wait for the model download**  
+   The first setup downloads about 600 MB across the translation and OCR models. The screen shows the translation model as about 573 MB. Sakutto automatically checks that the download is intact, and an interrupted download can resume instead of starting over.
+
+6. **Translate your first page**  
+   When “You're ready.” appears, open a page and choose **Translate this page** from the Sakutto popup. You can also press **Alt+A** (Mac: Option+A, Firefox: Alt+Shift+A).
+
+</Steps>
+
+<Aside type="tip">
+  The first run can take several minutes because Sakutto downloads and prepares the model. Later runs load the model already stored on your device, so translation starts faster.
+</Aside>
+
+## Troubleshooting
+
+- **The Sakutto icon is missing**: Check that it is pinned in the extensions menu.
+- **Nothing happens when you click translate**: Reload the page. Browser-internal pages, the Chrome Web Store, and other protected pages cannot be translated.
+- **The download stalls**: Check your connection and resume. Sakutto continues from the downloaded part instead of starting over.
+- **Translation is slow**: Devices without WebGPU support use the CPU path, so the first translation can take longer. Keep the browser open and wait.
+- **You want to start over**: Settings lets you delete downloaded models and the translation cache.
+
+Continue to the [feature guide](/en/docs/extension/usage/) after setup.

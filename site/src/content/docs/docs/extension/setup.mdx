@@ -1,0 +1,58 @@
+---
+title: インストールと初回設定
+description: Sakutto を Chrome / Firefox に追加し、初回モデル取得から最初の翻訳まで行う手順。
+sidebar:
+  order: 2
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+
+このページでは、拡張機能の追加から最初の翻訳までを順番に行います。初回は大きなモデルを取得するため、通信量と時間に余裕があるときに始めてください。
+
+## 実際の操作動画
+
+<figure className="doc-media doc-media-wide">
+  <video controls preload="metadata" playsinline poster="/media/sakutto-setup-poster.webp" width="1280" height="960">
+    <source src="/media/sakutto-setup-guide.mp4" type="video/mp4" />
+    お使いのブラウザでは動画を再生できません。下の手順に沿って設定してください。
+  </video>
+  <figcaption>Chrome での実際の初回導入です。長い確認・ダウンロード時間は見やすく短縮しています。実際には数分かかることがあります。</figcaption>
+</figure>
+
+## 手順
+
+<Steps>
+
+1. **Sakutto をインストールする**  
+   [Chrome Web Store](https://chromewebstore.google.com/detail/sakutto-local-ai-translat/mhlbjjijfkoghmcjndgdimhdlfkhadfl)（Chrome 116+）または [Firefox Add-ons](https://addons.mozilla.org/ja/firefox/addon/sakutto-local-ai-translation/)（Firefox 153+）を開き、**Chrome に追加** / **Firefox へ追加** を選びます。確認ダイアログでも追加を許可してください。
+
+2. **ツールバーに表示する**  
+   インストール後に Sakutto が見えない場合は、ブラウザ右上の拡張機能（パズル）アイコンを開き、Sakutto のピン留めをオンにします。Chrome では最初からピン留めされることもあります。
+
+3. **初回設定を開く**  
+   インストール直後に設定画面が開きます。開かない場合は、ツールバーの Sakutto アイコンを押してください。
+
+4. **ライセンスを確認して同意する**  
+   翻訳モデル PLaMo を使うため、表示される PLaMo Community License を確認します。内容に同意できる場合だけ進めてください。
+
+5. **モデルのダウンロードが終わるまで待つ**  
+   初回は翻訳モデルと文字認識（OCR）モデルで合計約 600 MB を取得します。画面では翻訳モデル約 573 MB と表示されます。破損していないかは拡張機能が自動で確認し、途中で止まっても続きから再開できます。
+
+6. **最初のページを翻訳する**  
+   「準備ができました」と表示されたら、翻訳したいページを開き、Sakutto アイコンから **このページを翻訳** を選びます。ショートカットなら **Alt+A**（Mac: Option+A、Firefox: Alt+Shift+A）です。
+
+</Steps>
+
+<Aside type="tip">
+  初回はモデルのダウンロードと翻訳準備に数分かかることがあります。2 回目以降は、端末に保存されたモデルを使うため短時間で始まります。
+</Aside>
+
+## うまくいかないとき
+
+- **Sakutto アイコンが見つからない**: 拡張機能メニューでピン留めがオンか確認してください。
+- **ボタンを押しても反応しない**: ページを再読み込みしてください。Chrome Web Store やブラウザ内部のページなど、拡張機能が動かないページでは翻訳できません。
+- **ダウンロードが止まる**: ネットワークを確認して再開してください。最初からではなく続きから取得できます。
+- **翻訳が遅い**: GPU が使えない環境では CPU で動くため、初回は特に時間がかかります。ブラウザを閉じずに待ってください。
+- **やり直したい**: 設定画面から保存済みモデルと翻訳キャッシュを削除できます。
+
+設定が終わったら [機能別の使い方](/docs/extension/usage/) に進んでください。

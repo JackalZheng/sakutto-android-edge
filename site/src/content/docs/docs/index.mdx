@@ -8,8 +8,8 @@ hero:
   title: Sakutto Docs
   tagline: ページも PDF も字幕も、端末の中で翻訳する拡張機能の公式ガイド。開発者向け npm SDK の手順もここから。
   actions:
-    - text: 拡張機能の使い方
-      link: /docs/extension/
+    - text: インストールと初回設定
+      link: /docs/extension/setup/
       icon: right-arrow
     - text: npm SDK を使う
       link: /docs/sdk/
@@ -21,9 +21,14 @@ import { Card, CardGrid, LinkCard, Steps } from '@astrojs/starlight/components';
 
 <CardGrid>
   <LinkCard
-    title="拡張機能の使い方"
-    href="/docs/extension/"
-    description="インストール、初回のモデル取得、ページ・PDF・画像・字幕・入力テキストの翻訳手順。"
+    title="インストールと初回設定"
+    href="/docs/extension/setup/"
+    description="実際の操作動画、ライセンス確認、初回モデル取得、最初の翻訳まで。"
+  />
+  <LinkCard
+    title="機能別の使い方"
+    href="/docs/extension/usage/"
+    description="ページ・PDF・画像・字幕・選択範囲・入力テキストの翻訳手順。"
   />
   <LinkCard
     title="npm SDK"
@@ -49,8 +54,8 @@ Sakutto の主役はブラウザ拡張機能です。アカウント不要で、
 <Steps>
 
 1. [Chrome Web Store](https://chromewebstore.google.com/detail/sakutto-local-ai-translat/mhlbjjijfkoghmcjndgdimhdlfkhadfl) または [Firefox Add-ons](https://addons.mozilla.org/ja/firefox/addon/sakutto-local-ai-translation/) からインストールします。
-2. ツールバーにピン留めし、翻訳したいページで **Alt+A**（Mac は Option+A）を押します。
-3. PLaMo のライセンスを確認し、初回のモデルダウンロードが終わるまで待ちます。
+2. [インストールと初回設定](/docs/extension/setup/) に沿ってライセンスを確認し、モデルを取得します。
+3. 翻訳したいページで **Alt+A**（Mac は Option+A）を押すか、ポップアップで **このページを翻訳** を選びます。
 
 </Steps>
 

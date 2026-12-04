@@ -8,8 +8,8 @@ hero:
   title: Sakutto Docs
   tagline: The official guide to translating pages, PDFs, and captions on your device — plus the npm SDK for developers.
   actions:
-    - text: Use the extension
-      link: /en/docs/extension/
+    - text: Install and set up
+      link: /en/docs/extension/setup/
       icon: right-arrow
     - text: Use the npm SDK
       link: /en/docs/sdk/
@@ -21,9 +21,14 @@ import { CardGrid, LinkCard, Steps } from '@astrojs/starlight/components';
 
 <CardGrid>
   <LinkCard
-    title="Extension guide"
-    href="/en/docs/extension/"
-    description="Install, first-run model download, and page, PDF, image, caption, and typed-text translation."
+    title="Install and first-run setup"
+    href="/en/docs/extension/setup/"
+    description="Real setup recording, license review, first model download, and the first translation."
+  />
+  <LinkCard
+    title="Extension feature guide"
+    href="/en/docs/extension/usage/"
+    description="Page, PDF, image, caption, selection, and typed-text translation."
   />
   <LinkCard
     title="npm SDK"
@@ -49,8 +54,8 @@ The extension is the main Sakutto product. It is available for Chrome and Firefo
 <Steps>
 
 1. Install Sakutto from the [Chrome Web Store](https://chromewebstore.google.com/detail/sakutto-local-ai-translat/mhlbjjijfkoghmcjndgdimhdlfkhadfl) or [Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/sakutto-local-ai-translation/).
-2. Pin it to the toolbar, then press **Alt+A** (Option+A on a Mac) on a page you want to read.
-3. Review the PLaMo license and wait for the first model download to finish.
+2. Follow [installation and first-run setup](/en/docs/extension/setup/) to review the license and download the local model.
+3. Open a page and press **Alt+A** (Option+A on a Mac), or choose **Translate this page** in the popup.
 
 </Steps>
 
