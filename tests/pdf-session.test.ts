@@ -136,6 +136,90 @@ describe('PdfSession stream handling', () => {
 
   it.each([
     {
+      authors: '[7] IEEE Computer Society,',
+      first: 'IEEE Standard Glossary of Software Engineer-',
+      last: 'ing Terminology',
+      title: 'IEEE Standard Glossary of Software Engineering Terminology',
+      imprint: '. IEEE, 1983, vol. 729, no. 1983.',
+      translation: 'IEEE標準ソフトウェア工学用語辞典',
+    },
+    {
+      authors: '[8] Norman L. Johnson, Adrienne W. Kemp, and Samuel Kotz.',
+      first: 'Univariate Discrete',
+      last: 'Distributions',
+      title: 'Univariate Discrete Distributions',
+      imprint: '. Third edition, Wiley, 2005. doi:10.1002/0471715816.',
+      translation: '一変量離散分布',
+    },
+    {
+      authors: '[8] Norman L. Johnson ,  Adrienne W. Kemp, et al.',
+      first: 'Univariate Discrete',
+      last: 'Distributions',
+      title: 'Univariate Discrete Distributions',
+      imprint: '.  Third edition,\n Wiley, 2005.',
+      translation: '一変量離散分布',
+    },
+  ])('translates only the unquoted book title $title', async (example) => {
+    const source = `${example.authors} ${example.title}${example.imprint}`;
+    const requests: string[] = [];
+    const session = sessionOf(
+      engineOf(async function* (segments) {
+        for (const segment of segments) {
+          requests.push(segment.text);
+          yield { id: segment.id, final: example.translation };
+        }
+      }),
+    );
+    const layout = layoutOf(source);
+    layout.blocks[0]!.lines = [
+      lineFrom([
+        piece(example.authors, 40, 100, 185),
+        { ...piece(example.first, 230, 100, 70), fontName: 'book' },
+      ]),
+      lineFrom([
+        { ...piece(example.last, 40, 112, 65), fontName: 'book' },
+        piece(example.imprint, 105, 112, 125),
+      ]),
+    ];
+    session.addPage(0, layout);
+    await waitFor(() => session.pageBlocks(0).some(isPdfBlockSettled));
+    expect(requests).toEqual([example.title]);
+    expect(session.pageBlocks(0)[0]).toMatchObject({
+      state: 'done',
+      translation: `${example.authors} ${example.translation}${example.imprint}`,
+    });
+    expect(session.sweepIncompleteBlocks()).toBe(0);
+  });
+
+  it('sends a chapter as a whole when only its collection uses a different font', async () => {
+    const authorsAndTitle = '[9] A. Example. Early Systems.';
+    const collection = 'Collected Studies of Software';
+    const tail = '. Springer, 2026.';
+    const source = `${authorsAndTitle} ${collection}${tail}`;
+    const layout = layoutOf(source);
+    layout.blocks[0]!.lines = [
+      lineFrom([
+        piece(authorsAndTitle, 40, 100, 160),
+        { ...piece(collection, 205, 100, 65), fontName: 'collection' },
+        piece(tail, 270, 100, 90),
+      ]),
+    ];
+    const requests: string[] = [];
+    const session = sessionOf(
+      engineOf(async function* (segments) {
+        for (const segment of segments) {
+          requests.push(segment.text);
+          yield { id: segment.id, final: 'ソフトウェア工学に関する研究。' };
+        }
+      }),
+    );
+    session.addPage(0, layout);
+    await waitFor(() => session.pageBlocks(0).some(isPdfBlockSettled));
+    expect(requests).toEqual([source]);
+  });
+
+  it.each([
+    {
       source:
         '[37] As noted by Smith, "the results are consistent with prior work," and the effect persists.',
       request:
