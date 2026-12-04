@@ -84,13 +84,3 @@ No new third-party or copyrighted material was introduced.
 The strength-card visuals are live, localized HTML/CSS staged in the three
 cards; no strength-card images are generated or shipped.
 
-## Setup recording (2026-12-04)
-
-`sakutto-setup-guide.mp4` and `sakutto-setup-poster.webp` were captured from a
-real first-run installation of the production Chrome Web Store build in a clean
-Google Chrome 158 profile. The recording shows the store install confirmation,
-the extension's onboarding, license review, model download, and translation of
-the public `https://sakutto.jammaru.com/en/` page. No account, private page, or
-third-party page content appears. Long waits are shortened in the committed
-85-second edit; the unedited local capture is not committed. The mp4 is small
-(about 1.1 MB) and is explicitly allowlisted in the repository `.gitignore`.

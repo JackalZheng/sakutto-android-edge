@@ -3,7 +3,6 @@ video/
 launch-video/
 *.mp4
 !e2e/fixtures/dummy.mp4
-!site/public/media/sakutto-setup-guide.mp4
 *.webm
 *.mov
 *.mkv
