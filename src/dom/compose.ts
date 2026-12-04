@@ -2014,6 +2014,7 @@ export class ComposeController {
         priority: 0,
         signal,
         eager: true,
+        preempt: true,
         ...(this.prefs.glossary && this.prefs.glossary.length > 0
           ? { glossary: this.prefs.glossary }
           : {}),

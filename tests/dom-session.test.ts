@@ -7851,7 +7851,7 @@ describe('community board comments', () => {
     await session.translate();
     await session.whenIdle();
 
-    expect(seen).toEqual([article, ...commentLines, ...replyLines]);
+    expect([...seen].sort()).toEqual([article, ...commentLines, ...replyLines].sort());
     expect(seen.every((text) => !text.includes('\n'))).toBe(true);
     expect(document.querySelector('#article > sakutto-line')?.textContent).toBe(`EN:${article}`);
     expect(document.querySelector('#comment-body')?.textContent).toBe(

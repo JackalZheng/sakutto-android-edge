@@ -661,7 +661,7 @@ describe('JobScheduler in staged mode', () => {
     };
   }
 
-  it('lets a live caption cancel the running page jobs and take a free slot at once', async () => {
+  it('lets a live caption take a free slot at once without cancelling unrelated running jobs', async () => {
     const scheduler = new JobScheduler(16, 'staged');
     const page = preemptedPage(scheduler);
     page.produceAll();
@@ -669,20 +669,21 @@ describe('JobScheduler in staged mode', () => {
     expect(page.started).toHaveLength(6);
 
     page.live();
-    expect(page.cancelled()).toBe(6);
+    expect(page.cancelled()).toBe(0);
     expect(page.started.at(-1)).toBe('live');
 
+    page.endAll();
     await scheduler.waitForIdle();
   });
 
-  it('starts a live caption ahead of the page once a full stage has been cancelled', async () => {
+  it('starts a live caption ahead of the page by cancelling only one worse job when a stage is full', async () => {
     const scheduler = new JobScheduler(16, 'staged');
     const page = preemptedPage(scheduler);
     page.produceFirst();
     expect(page.started).toHaveLength(4);
 
     page.live();
-    expect(page.cancelled()).toBe(4);
+    expect(page.cancelled()).toBe(1);
     expect(page.started).toHaveLength(4);
 
     await settle();

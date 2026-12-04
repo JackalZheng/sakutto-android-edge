@@ -141,9 +141,20 @@ export class JobScheduler {
   }
 
   private preemptWorse(priority: number): void {
+    // If a slot is already free inside the current stage/limit, let the urgent job start
+    // without killing active work; otherwise cancel only the single worst lower-priority job.
+    const cap =
+      this.mode === 'staged'
+        ? Math.min(this.limit, START_WIDTHS[this.stage] ?? this.limit)
+        : this.limit;
+    if (this.running < cap) return;
+    let worst: QueuedJob | null = null;
     for (const running of this.active) {
-      if (running.job.priority > priority) running.job.cancel?.();
+      if (running.job.priority > priority) {
+        if (!worst || running.job.priority > worst.job.priority) worst = running;
+      }
     }
+    worst?.job.cancel?.();
   }
 
   private pump(): void {

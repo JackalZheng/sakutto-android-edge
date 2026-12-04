@@ -115,11 +115,14 @@ const PACK_TOKEN_LIMIT = DEFAULT_BATCHING.maxBatchTokens;
 const PACK_SEGMENT_TOKENS = DEFAULT_BATCHING.maxSegmentTokens;
 /** How many blocks one packed completion may carry. */
 const MAX_BATCH_SEGMENTS = 8;
+/** Keep visible batches narrower on parallel tiers so viewport lines fan out across slots. */
+const MAX_VISIBLE_BATCH_SEGMENTS = 4;
 /** Placeholder tags one packed request may carry before the line match gets unreliable. */
 const MAX_BATCH_PLACEHOLDERS = 16;
 /** How far behind the head of the queue a block may sit and still join its request. */
-const PACK_PRIORITY_SLACK = 24;
-const SLICE_SIZE = 24;
+const PACK_PRIORITY_SLACK = 10;
+const SLICE_SIZE = 64;
+const SLICE_BUDGET_MS = 8;
 const MAX_PAGE_FAILURES = 2;
 /**
  * How many viewport blocks stream their tokens before their first sentence ends. Only
@@ -231,7 +234,7 @@ export interface PageViewState {
   skipped: number;
 }
 
-type LiveState = 'idle' | 'queued' | 'running' | 'done';
+type LiveState = 'idle' | 'deferred' | 'queued' | 'running' | 'done';
 type LiveRole = 'page' | 'selection';
 
 interface Live {
@@ -819,8 +822,12 @@ export class PageSession {
 
   setPreferences(next: SessionPreferences): void {
     const previous = this.prefs;
+    const wasEco = this.isReaderScopedEco();
     const tier = next.tier ?? previous.tier;
     this.prefs = { ...next, tier };
+    if (this.active && wasEco !== this.isReaderScopedEco()) {
+      this.reprioritize();
+    }
     if (
       lookaheadScreens(previous.tier, previous.pace, previous.engineSource) !==
       lookaheadScreens(tier, this.prefs.pace, this.prefs.engineSource)
@@ -860,7 +867,7 @@ export class PageSession {
   }
 
   state(): PageViewState {
-    const tracked = this.trackedPages();
+    const tracked = this.trackedPages().filter((item) => item.state !== 'deferred');
     const lives = [...this.live.values()];
     // Chrome appears here only for a pair the model cannot translate at all; it is never a
     // stand-in for a warming model. Until something has painted, the engine is still null.
@@ -939,6 +946,7 @@ export class PageSession {
   async translate(): Promise<void> {
     if (this.disposed || this.active) return;
     this.active = true;
+    this.overlay.showStatus(this.labels.translating ?? this.labels.selectionPending);
     if (this.prefs.reveal === 'smooth') this.revealer.prime();
     this.serverFault = false;
     this.folderPermissionFault = false;
@@ -1021,6 +1029,7 @@ export class PageSession {
     this.overlay.hideOriginal();
     this.overlay.hideSelection();
     this.overlay.hideSelectionIcon();
+    this.overlay.hideStatus();
     this.overlay.hideBar();
     this.perf?.remove();
     this.perf = null;
@@ -1394,6 +1403,7 @@ export class PageSession {
     }
 
     let index = 0;
+    let sliceStart = performance.now();
     for (const root of roots) {
       for (const block of eachTranslatableBlock(root)) {
         if (this.disposed || !this.active || this.navigating) return;
@@ -1401,8 +1411,11 @@ export class PageSession {
         index += 1;
         if (index % SLICE_SIZE === 0) {
           if (this.hasVisibleProse()) this.pump();
-          await new Promise((resolve) => setTimeout(resolve, 0));
-          if (this.disposed || !this.active || this.navigating) return;
+          if (performance.now() - sliceStart >= SLICE_BUDGET_MS) {
+            await new Promise((resolve) => setTimeout(resolve, 0));
+            if (this.disposed || !this.active || this.navigating) return;
+            sliceStart = performance.now();
+          }
         }
       }
     }
@@ -1639,6 +1652,10 @@ export class PageSession {
     return `s${String(this.nextId)}`;
   }
 
+  private isReaderScopedEco(): boolean {
+    return this.prefs.tier === 'c1' && this.prefs.engineSource !== 'local-server';
+  }
+
   private enqueue(item: Live, force = false): void {
     if (this.modelMissingFault) return;
     if (item.state === 'running') return;
@@ -1648,6 +1665,10 @@ export class PageSession {
       if (this.coalesceLeaderOf.has(item)) return;
       this.queue.remove((candidate) => candidate === item);
     } else if (item.state === 'done' && !force) {
+      return;
+    }
+    if (this.shouldDeferFar(item)) {
+      item.state = 'deferred';
       return;
     }
     if (item.role === 'page' && this.tryCoalesce(item)) return;
@@ -1842,6 +1863,12 @@ export class PageSession {
     return false;
   }
 
+  private shouldDeferFar(item: Live): boolean {
+    if (!this.isReaderScopedEco() || item.role !== 'page' || item.band !== 'far') return false;
+    const rect = item.model?.block.getBoundingClientRect();
+    return rect !== undefined && (rect.width > 0 || rect.height > 0);
+  }
+
   /**
    * Blocks still showing source text, either because no translation job could be built for
    * them or because every attempt failed and the block fell back to its source. A block
@@ -1972,8 +1999,10 @@ export class PageSession {
     // requests; below the fold every short heading may do so.
     const eager = this.eagerOnce;
     this.eagerOnce = false;
-    const limit = PACK_TOKEN_LIMIT;
-    const firstTokens = estimateTokens(first.source);
+    const wireTextOf = (item: Live): string =>
+      item.flatten ? stripPlaceholderTokens(item.source) : (wireOf(item)?.text ?? item.source);
+    const firstWire = wireTextOf(first);
+    const firstTokens = estimateTokens(firstWire);
     const immediateHeading =
       first.heading && first.band === 'visible' && !this.visibleHeadingStarted;
     const immediateProse =
@@ -2001,9 +2030,22 @@ export class PageSession {
     if (firstTokens > PACK_SEGMENT_TOKENS) return batch;
 
     let tokens = firstTokens;
-    let placeholders = openPlaceholderCount(first.source);
+    let placeholders = openPlaceholderCount(firstWire);
+    const isVisible = first.band === 'visible';
+    const limit =
+      isVisible && this.prefs.tier === 'c1' ? Math.min(PACK_TOKEN_LIMIT, 96) : PACK_TOKEN_LIMIT;
+    const maxSegments =
+      !isVisible || first.kind === 'chrome'
+        ? MAX_BATCH_SEGMENTS
+        : this.prefs.tier === 'c1'
+          ? 2
+          : this.prefs.tier === 'c4' || this.prefs.tier === 'c8'
+            ? 3
+            : this.prefs.tier === 'g' || this.prefs.engineSource === 'local-server'
+              ? MAX_VISIBLE_BATCH_SEGMENTS
+              : MAX_BATCH_SEGMENTS;
     const firstPriority = this.priorityOf(first);
-    while (this.queue.size > 0 && batch.length < MAX_BATCH_SEGMENTS) {
+    while (this.queue.size > 0 && batch.length < maxSegments) {
       const peeked = this.queue.peek();
       if (!peeked) break;
       const next = peeked.value;
@@ -2029,8 +2071,9 @@ export class PageSession {
       }
       if ((first.band === 'visible') !== (next.band === 'visible')) break;
       if (peeked.priority > firstPriority + PACK_PRIORITY_SLACK) break;
-      const added = estimateTokens(next.source);
-      const nextPlaceholders = openPlaceholderCount(next.source);
+      const nextWire = wireTextOf(next);
+      const added = estimateTokens(nextWire);
+      const nextPlaceholders = openPlaceholderCount(nextWire);
       if (
         added > PACK_SEGMENT_TOKENS ||
         tokens + added > limit ||
@@ -2631,8 +2674,9 @@ export class PageSession {
     const visibleProse =
       priority < 24 &&
       batch.some((item) => item.role === 'page' && item.kind === 'prose' && !item.heading);
-    const eager = this.eagerOnce && visibleProse;
-    if (eager) this.eagerOnce = false;
+    const isSelection = batch.some((item) => item.role === 'selection');
+    const eager = isSelection || (this.eagerOnce && visibleProse);
+    if (this.eagerOnce && visibleProse) this.eagerOnce = false;
 
     return {
       tgt: this.prefs.targetLanguage,
@@ -2643,6 +2687,7 @@ export class PageSession {
       ...(glossary.length > 0 ? { glossary } : {}),
       ...(context ? { context } : {}),
       ...(eager ? { eager: true } : {}),
+      ...(isSelection ? { preempt: true } : {}),
     };
   }
 
@@ -3068,7 +3113,7 @@ export class PageSession {
       item,
       this.outputRatio ?? this.usualOutputRatio(item),
       this.pace,
-      this.decodesAlone(item),
+      this.decodesAlone(item) || this.prefs.tier === 'c1',
     );
   }
 
@@ -4385,8 +4430,23 @@ export class PageSession {
   private reprioritize(): void {
     const queued: Live[] = [];
     this.queue.clear();
+    const eco = this.isReaderScopedEco();
     for (const item of this.live.values()) {
-      if (item.state === 'queued' && !this.coalesceLeaderOf.has(item)) queued.push(item);
+      if (this.coalesceLeaderOf.has(item)) continue;
+      if (eco && item.role === 'page') {
+        if (item.state === 'deferred' && !this.shouldDeferFar(item)) {
+          if (this.tryCoalesce(item)) continue;
+          item.state = 'queued';
+        } else if (item.state === 'queued' && this.shouldDeferFar(item)) {
+          this.removeCoalescedItem(item);
+          item.state = 'deferred';
+          continue;
+        }
+      } else if (!eco && item.state === 'deferred') {
+        if (item.role === 'page' && this.tryCoalesce(item)) continue;
+        item.state = 'queued';
+      }
+      if (item.state === 'queued') queued.push(item);
     }
     if (this.selection?.state === 'queued') queued.push(this.selection);
     let hasQueuedVisible = false;
@@ -4395,14 +4455,10 @@ export class PageSession {
       this.queue.enqueue(item, this.priorityOf(item));
     }
     if (hasQueuedVisible) {
-      const cpuTier = this.prefs.tier !== 'g' && this.prefs.engineSource !== 'local-server';
-      // When scrolling brings untranslated text into view, yield queued far-only batches
-      // immediately; on single-slot CPU tiers also preempt a streaming far-only batch so
-      // the reader does not wait tens of seconds behind off-screen work.
+      // When scrolling or jumping brings untranslated text into view, cancel running
+      // far-only batches immediately so llama.cpp releases their slots for the viewport.
       this.abortBatches(
-        (batch) =>
-          (cpuTier || !batch.streaming) &&
-          batch.items.every((item) => item.role === 'page' && item.band === 'far'),
+        (batch) => batch.items.every((item) => item.role === 'page' && item.band === 'far'),
         true,
       );
     }
@@ -4516,7 +4572,7 @@ function locationChanged(before: string, url: string | URL | null | undefined): 
 }
 
 function openPlaceholderCount(source: string): number {
-  return [...source.matchAll(/<i\d+>/g)].length;
+  return [...source.matchAll(/<(?:i\d+|b|i|u|s|span|strong|small|sub|sup)>/g)].length;
 }
 
 /**

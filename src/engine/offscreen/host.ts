@@ -58,8 +58,10 @@ import { SakuttoTranslationEngine } from '@sakutto/core/engine/in-browser/engine
 import { LazyInBrowserEngine } from '../in-browser/lazy-engine';
 import {
   WEBGPU_LOAD_MAX_MS,
+  clearCachedWebGpuProbe,
   createWllamaRuntime,
   lastWebGpuLoadLog,
+  webGpuAdapterFingerprint,
   type LlamaRuntime,
 } from '../in-browser/runtime';
 import { localServerConfigFromSettings, type LocalServerConfig } from '../local-server/client';
@@ -301,6 +303,82 @@ async function openCache(): Promise<TranslationCache> {
   }
 }
 
+const WARMUP_VERIFIED_KEY = 'sakutto:warmup-verified-v2';
+/** Re-verify warm-up output periodically so driver updates cannot stay stale indefinitely. */
+export const WARMUP_VERIFIED_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+interface WarmupVerifiedRecord {
+  key: string;
+  savedAt: number;
+}
+
+function warmupKey(modelId: ModelId, backend: string, adapterKey: string): string {
+  const version = browser.runtime?.getManifest?.().version ?? 'v1';
+  const adapter = backend === 'webgpu' ? adapterKey : '';
+  return `${modelId}|${backend}|${version}|${adapter}`;
+}
+
+function parseWarmupRecords(raw: string | null): WarmupVerifiedRecord[] {
+  if (!raw) return [];
+  const parsed = JSON.parse(raw) as unknown;
+  if (!Array.isArray(parsed)) return [];
+  return parsed.filter(
+    (entry): entry is WarmupVerifiedRecord =>
+      typeof entry === 'object' &&
+      entry !== null &&
+      typeof (entry as WarmupVerifiedRecord).key === 'string' &&
+      typeof (entry as WarmupVerifiedRecord).savedAt === 'number' &&
+      Number.isFinite((entry as WarmupVerifiedRecord).savedAt),
+  );
+}
+
+export function isWarmupVerified(
+  modelId: ModelId,
+  backend: string,
+  adapterKey = backend === 'webgpu' ? webGpuAdapterFingerprint() : '',
+  now = Date.now(),
+): boolean {
+  try {
+    if (typeof localStorage === 'undefined') return false;
+    const key = warmupKey(modelId, backend, adapterKey);
+    const records = parseWarmupRecords(localStorage.getItem(WARMUP_VERIFIED_KEY));
+    return records.some(
+      (entry) =>
+        entry.key === key && now >= entry.savedAt && now - entry.savedAt < WARMUP_VERIFIED_TTL_MS,
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function markWarmupVerified(
+  modelId: ModelId,
+  backend: string,
+  adapterKey = backend === 'webgpu' ? webGpuAdapterFingerprint() : '',
+  now = Date.now(),
+): void {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    const key = warmupKey(modelId, backend, adapterKey);
+    const records = parseWarmupRecords(localStorage.getItem(WARMUP_VERIFIED_KEY)).filter(
+      (entry) =>
+        entry.key !== key && now >= entry.savedAt && now - entry.savedAt < WARMUP_VERIFIED_TTL_MS,
+    );
+    records.push({ key, savedAt: now });
+    localStorage.setItem(WARMUP_VERIFIED_KEY, JSON.stringify(records.slice(-8)));
+  } catch {
+    // Ignore storage errors.
+  }
+}
+
+export function clearWarmupVerified(): void {
+  try {
+    if (typeof localStorage !== 'undefined') localStorage.removeItem(WARMUP_VERIFIED_KEY);
+  } catch {
+    // Ignore storage errors.
+  }
+}
+
 export async function warmup(
   runtime: LlamaRuntime,
   tgt: string,
@@ -463,6 +541,7 @@ export async function loadWithFallback(
 export class EngineHost {
   private readonly idleReleaseMs: number;
   private readonly openServices: () => Promise<EngineServices>;
+  private readonly customServices: boolean;
   private servicesTask: Promise<EngineServices> | null = null;
   private readonly requests = new Map<string, HostRequest>();
   private readonly downloads = new Map<ModelId, ActiveDownload>();
@@ -508,6 +587,7 @@ export class EngineHost {
 
   constructor(options: EngineHostOptions = {}) {
     this.idleReleaseMs = options.idleReleaseMs ?? IDLE_RELEASE_MS;
+    this.customServices = options.createServices !== undefined;
     this.openServices = options.createServices ?? (() => this.createServices());
 
     if (browser.storage?.onChanged) {
@@ -598,7 +678,12 @@ export class EngineHost {
   }
 
   private async createServices(): Promise<EngineServices> {
-    const capabilities = await probeCapabilities();
+    const [capabilities, stored, store, cache] = await Promise.all([
+      probeCapabilities(),
+      browser.storage?.local ? loadSettings().catch(() => null) : Promise.resolve(null),
+      OpfsModelFileStore.open(),
+      openCache(),
+    ]);
     this.gpuDiagnostic = mergeGpuDiagnostic(lastGpuDiagnostic(), null);
     const gpuProbeTimedOut =
       capabilities.webgpu === 'unavailable' && /timed out/i.test(this.gpuDiagnostic?.error ?? '');
@@ -608,7 +693,6 @@ export class EngineHost {
       fastBatches: capabilities.gpuFastBatches === true,
       sharedMemory: capabilities.crossOriginIsolated,
     };
-    const stored = browser.storage?.local ? await loadSettings().catch(() => null) : null;
     // Chrome's offscreen document has no chrome.storage. The service worker pushes
     // engineSource, the selected model, and the idle/prewarm snapshot. A record read
     // here only exists where storage is actually available (Firefox's engine frame).
@@ -627,7 +711,6 @@ export class EngineHost {
     const firstProbeCanRetry = !isHardWebGpuFailure(lastWebGpuAdapterInfo());
     const autoOrGpu = tier === 'auto' || tier === 'g';
     let probeResetForLoad = false;
-    const store = await OpfsModelFileStore.open();
     const manager = new ModelManager({
       store,
       createRuntime: createWllamaRuntime,
@@ -639,7 +722,6 @@ export class EngineHost {
     } catch {
       manager.setStores(store);
     }
-    const cache = await openCache();
     const chrome = new ChromeTranslatorEngine();
     const load = async (signal: AbortSignal): Promise<LoadedModel> => {
       if (
@@ -715,6 +797,8 @@ export class EngineHost {
     const loadRetryRuntime = (signal: AbortSignal): Promise<LlamaRuntime | null> =>
       cpuRetry.load(signal);
     const onGpuLost = async (reason: 'lost' | 'degenerate' = 'lost'): Promise<void> => {
+      clearCachedWebGpuProbe();
+      clearWarmupVerified();
       if (reason === 'degenerate') {
         const next = cpuFallback(selectionState.current);
         if (next && next !== selectionState.current) {
@@ -1093,20 +1177,29 @@ export class EngineHost {
         loaded = await services.load(controller.signal);
       }
       if (controller.signal.aborted) return;
-      try {
-        await warmup(loaded.runtime, 'ja', controller.signal);
-      } catch (error) {
-        if (controller.signal.aborted) throw error;
-        if (!isDegenerateWarmup(error)) {
-          // The short warm-up is optional when it is not a collapsed kernel.
-        } else if (!services.leaveWebGpu) {
-          throw error;
-        } else {
-          services.lazy.reset();
-          await services.leaveWebGpu('degenerate');
-          if (controller.signal.aborted) throw error;
-          loaded = await services.load(controller.signal);
+      const skipWarmup =
+        !this.customServices && isWarmupVerified(this.activeModelId, loaded.runtime.backend);
+      if (!skipWarmup) {
+        try {
           await warmup(loaded.runtime, 'ja', controller.signal);
+          if (!this.customServices) markWarmupVerified(this.activeModelId, loaded.runtime.backend);
+        } catch (error) {
+          if (controller.signal.aborted) throw error;
+          if (!isDegenerateWarmup(error)) {
+            // The short warm-up is optional when it is not a collapsed kernel.
+          } else if (!services.leaveWebGpu) {
+            throw error;
+          } else {
+            clearWarmupVerified();
+            clearCachedWebGpuProbe();
+            services.lazy.reset();
+            await services.leaveWebGpu('degenerate');
+            if (controller.signal.aborted) throw error;
+            loaded = await services.load(controller.signal);
+            await warmup(loaded.runtime, 'ja', controller.signal);
+            if (!this.customServices)
+              markWarmupVerified(this.activeModelId, loaded.runtime.backend);
+          }
         }
       }
       if (controller.signal.aborted) return;

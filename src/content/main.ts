@@ -552,9 +552,7 @@ export function contentMain(): void {
     let settings: Settings;
     let rule: SiteRule;
     try {
-      settings = await loadSettings();
-      if (checkInvalidated()) return null;
-      rule = await loadSiteRule(host);
+      [settings, rule] = await Promise.all([loadSettings(), loadSiteRule(host)]);
       if (checkInvalidated()) return null;
     } catch {
       checkInvalidated();
@@ -575,7 +573,7 @@ export function contentMain(): void {
       modelStatusKnown = true;
       return true;
     };
-    if (!__SAKUTTO_FAKE_ENGINE__) await readModelStatus();
+    const initialModelStatusTask = !__SAKUTTO_FAKE_ENGINE__ ? readModelStatus() : null;
     if (checkInvalidated()) return null;
     shortcutsEnabled = settings.shortcutsEnabled;
     const session = new PageSession(document, {
@@ -682,6 +680,27 @@ export function contentMain(): void {
     });
 
     let liveRule = rule;
+    if (initialModelStatusTask) {
+      void initialModelStatusTask.then((ok) => {
+        if (!ok || checkInvalidated() || invalidationToreDown) return;
+        session.setFolderGrantUiActive(folderNeedsUserAction);
+        const nextReadiness = composeReadiness(
+          liveSettings,
+          modelState ? { state: modelState } : null,
+          plamoReady,
+          modelStatusKnown,
+        );
+        compose?.setLabels(composeLabels(nextReadiness));
+        compose?.setPreferences(
+          composePreferencesFor(
+            liveSettings,
+            liveRule,
+            nextReadiness,
+            displayShortcut(shortcutFor(shortcutSnapshot, shortcutsEnabled, 'translate-compose')),
+          ),
+        );
+      });
+    }
     // A passive all-sites injection must not surface the selection button on a host the
     // reader turned Sakutto off for. An explicit activation (recorded by the message
     // listener) or a rule change lifts it again; the explicit command paths still run.

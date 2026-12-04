@@ -13,9 +13,13 @@ import {
   EngineHost,
   RETRY_RUNTIME_IDLE_MS,
   TRANSLATION_CHUNK_COALESCE_MS,
+  WARMUP_VERIFIED_TTL_MS,
   canReuseLoadedRuntimeForRetry,
+  clearWarmupVerified,
   gpuFallbackReasonForError,
+  isWarmupVerified,
   loadWithFallback,
+  markWarmupVerified,
   modelStatusForSharedFolder,
   sharedFolderAllowsModelLoad,
   warmup,
@@ -1997,6 +2001,48 @@ describe('CPU retry runtime', () => {
       expect(reset).not.toHaveBeenCalled();
     } finally {
       vi.useRealTimers();
+    }
+  });
+
+  it('scopes warmup verification by adapter fingerprint and expires after TTL', () => {
+    const store = new Map<string, string>();
+    const prevStorage = globalThis.localStorage;
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      value: {
+        getItem: (key: string) => store.get(key) ?? null,
+        setItem: (key: string, value: string) => {
+          store.set(key, value);
+        },
+        removeItem: (key: string) => {
+          store.delete(key);
+        },
+      },
+    });
+    try {
+      clearWarmupVerified();
+      const baseMs = 1_700_000_000_000;
+      markWarmupVerified(DEFAULT_MODEL_ID, 'webgpu', 'nvidia|ada|rtx4090', baseMs);
+      expect(
+        isWarmupVerified(DEFAULT_MODEL_ID, 'webgpu', 'nvidia|ada|rtx4090', baseMs + 1000),
+      ).toBe(true);
+      expect(isWarmupVerified(DEFAULT_MODEL_ID, 'webgpu', 'amd|rdna3|rx7900', baseMs + 1000)).toBe(
+        false,
+      );
+      expect(
+        isWarmupVerified(
+          DEFAULT_MODEL_ID,
+          'webgpu',
+          'nvidia|ada|rtx4090',
+          baseMs + WARMUP_VERIFIED_TTL_MS + 1,
+        ),
+      ).toBe(false);
+    } finally {
+      clearWarmupVerified();
+      Object.defineProperty(globalThis, 'localStorage', {
+        configurable: true,
+        value: prevStorage,
+      });
     }
   });
 });

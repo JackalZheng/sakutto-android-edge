@@ -139,6 +139,7 @@ export declare function assetBundleSize(files: readonly Pick<AssetPin, 'size'>[]
 import { type ModelFileStat, type ModelFileStore, type ModelFileWriter, type StorageEstimate } from './file-store.js';
 export declare class OpfsModelFileStore implements ModelFileStore {
     private readonly root;
+    private readonly opfsPrefix?;
     private constructor();
     /** Wraps an already-opened directory, including a user-chosen Folder Access handle. */
     static fromHandle(root: FileSystemDirectoryHandle): OpfsModelFileStore;

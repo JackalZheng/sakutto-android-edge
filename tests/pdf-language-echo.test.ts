@@ -133,6 +133,22 @@ describe('translationEchoesSource', () => {
     // An unchanged CJK sentence must not be accepted into the copy cache.
     expect(translationStaysInSourceLanguage(source, source, 'en')).toBe(true);
     expect(translationEchoesSource(source, source, 'en')).toBe(true);
+    // A rewritten Easy Japanese sentence stays in Japanese script and must be cacheable,
+    // while an unchanged echo is still rejected.
+    expect(
+      translationStaysInSourceLanguage(
+        '気象庁は明日朝から大雨になると発表しました。',
+        'きしょうちょうは あしたの あさから つよい あめが ふると いいました。',
+        'ja-easy',
+      ),
+    ).toBe(false);
+    expect(
+      translationStaysInSourceLanguage(
+        '気象庁は明日朝から大雨になると発表しました。',
+        '気象庁は明日朝から大雨になると発表しました。',
+        'ja-easy',
+      ),
+    ).toBe(true);
     // A space the model added does not make a same-language answer a translation.
     expect(
       translationEchoesSource(
