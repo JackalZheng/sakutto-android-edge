@@ -1,0 +1,134 @@
+---
+title: Using the extension
+description: Install Sakutto, finish first-run setup, and translate pages, PDFs, images, captions, selections, and typed text.
+sidebar:
+  order: 1
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+
+Sakutto translates web pages, PDFs, images, video captions, selections, and the text you type inside your browser. By default it runs PLaMo 3 Translate on your device instead of sending page text to a translation server.
+
+## Install and first-run setup
+
+<Steps>
+
+1. **Add the extension**  
+   Install it from the [Chrome Web Store](https://chromewebstore.google.com/detail/sakutto-local-ai-translat/mhlbjjijfkoghmcjndgdimhdlfkhadfl) (Chrome 116+) or [Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/sakutto-local-ai-translation/) (Firefox 153+).
+
+2. **Pin it to the toolbar**  
+   Pin Sakutto so the popup is one click away.
+
+3. **Start the first translation**  
+   Open a page and press **Alt+A** (Mac: Option+A, Firefox: Alt+Shift+A), or choose **Translate this page** in the popup.
+
+4. **Download the model once**  
+   Review and accept the PLaMo Community License. The PLaMo 0.8B model is about 546 MB. It is verified with SHA-256, and an interrupted download can resume.
+
+</Steps>
+
+<Aside type="note">
+  Model weights are not bundled with the extension. After the initial download, your text does not need to be sent anywhere for translation.
+</Aside>
+
+## Translate a web page
+
+<figure className="doc-media doc-media-wide">
+  <img src="/media/capture-page-translation.webp" width="1280" height="800" alt="Sakutto replacing an English article with Japanese text in place" loading="lazy" decoding="async" />
+  <figcaption>Text is replaced in place. Sakutto preserves block height so your reading position is less likely to jump.</figcaption>
+</figure>
+
+1. Open the page you want to read.
+2. Press **Alt+A**, or open the Sakutto popup and choose **Translate this page**.
+3. Press **Alt+B** to switch between replacement and bilingual views.
+4. To translate only part of the page, select text and press **Alt+S**.
+
+The target language, reading style, automatic translation, and glossary can be configured per site. Host access is requested only when a feature needs it, such as automatic translation on that site.
+
+## Translate text you are writing
+
+<figure className="doc-media doc-media-demo">
+  <img src="/media/story-write.webp" width="720" height="720" alt="Animated demo showing Sakutto replacing Japanese draft text with an English translation" loading="lazy" decoding="async" />
+  <figcaption>Preview a translation above the input field, then insert it.</figcaption>
+</figure>
+
+1. Focus an input, textarea, or message field.
+2. Press **Alt+T** (Mac: Option+T, Firefox: Alt+Shift+T).
+3. Check the preview above the field.
+4. Press **Alt+T** again, or **Ctrl+Enter** (⌘+Enter on a Mac), to replace the draft with the translation.
+
+The dedicated typed-text page accepts up to 100,000 characters. Password fields and sites marked “never translate” are left alone.
+
+## Translate PDFs
+
+<figure className="doc-media doc-media-wide">
+  <img src="/media/capture-pdf.webp" width="1280" height="800" alt="Sakutto PDF reader translating a two-column PDF while preserving its layout" loading="lazy" decoding="async" />
+  <figcaption>Columns and tables keep their structure. The translated result can be saved as a PDF.</figcaption>
+</figure>
+
+1. Open a PDF in the browser.
+2. Choose **Translate this PDF** from the Sakutto popup or the right-click menu.
+3. Read the translation in Sakutto's built-in PDF reader.
+4. Download the translated PDF if you need a copy.
+
+Only scanned pages without a usable text layer are recognized with on-device PP-OCRv6. The standard OCR bundle is about 23 MB; the optional high-accuracy bundle is about 140 MB.
+
+## Translate text inside images
+
+<figure className="doc-media doc-media-wide">
+  <img src="/media/capture-ocr-image.webp" width="1280" height="800" alt="Sakutto image translation panel with recognized text and its translation" loading="lazy" decoding="async" />
+  <figcaption>The image you clicked is processed locally, with the recognized source text beside the translation.</figcaption>
+</figure>
+
+1. Right-click an image.
+2. Choose **Translate image with Sakutto**.
+3. Compare the translation and recognized text in the panel.
+
+Horizontal and vertical Japanese and English are supported. OCR runs on your device.
+
+## Translate video captions
+
+<div className="doc-media-grid">
+  <figure className="doc-media">
+    <img src="/media/capture-captions.webp" width="1280" height="800" alt="Translated captions displayed over a video player" loading="lazy" decoding="async" />
+    <figcaption>Translated captions appear over the player.</figcaption>
+  </figure>
+  <figure className="doc-media">
+    <img src="/media/story-captions.webp" width="720" height="720" alt="Animated demo showing draggable translated captions" loading="lazy" decoding="async" />
+    <figcaption>Drag captions out of the way when needed.</figcaption>
+  </figure>
+</div>
+
+Captions on YouTube (including live streams) and X can be translated. Caption translation is off by default. When you enable it for a site, Sakutto requests access to that site. You can resize captions, hide the original text, drag them to another position, and reset the position.
+
+## Settings and privacy
+
+<div className="doc-media-grid">
+  <figure className="doc-media">
+    <img src="/media/capture-settings-glossary.webp" width="1280" height="800" alt="Sakutto per-site glossary settings" loading="lazy" decoding="async" />
+    <figcaption>Use global and per-site glossaries.</figcaption>
+  </figure>
+  <figure className="doc-media">
+    <img src="/media/capture-settings-easy-japanese.webp" width="1280" height="800" alt="Sakutto settings with Easy Japanese selected as the target" loading="lazy" decoding="async" />
+    <figcaption>Easy Japanese is available as a target language.</figcaption>
+  </figure>
+</div>
+
+- Each glossary list holds up to 5,000 terms and can be imported or exported as CSV.
+- Easy Japanese is produced only by PLaMo; Chrome's built-in translator is never substituted for it.
+- The experimental OpenAI-compatible local server is used only when you configure and enable it.
+- Page text, selections, glossaries, and translations are not sent to the developer by default.
+
+Read the [privacy policy](/en/privacy/) for the full data-handling rules.
+
+## Shortcut reference
+
+| Action | Windows / Linux | Mac |
+| --- | --- | --- |
+| Translate page / restore original | Alt+A (Firefox: Alt+Shift+A) | Option+A (Firefox: Alt+Shift+A) |
+| Switch replacement / bilingual view | Alt+B (Firefox: Alt+Shift+B) | Option+B (Firefox: Alt+Shift+B) |
+| Translate selection | Alt+S (Firefox: Alt+Shift+S) | Option+S (Firefox: Alt+Shift+S) |
+| Translate typed text | Alt+T (Firefox: Alt+Shift+T) | Option+T (Firefox: Alt+Shift+T) |
+| Confirm on the typed-text page | Ctrl+Enter | ⌘+Enter |
+
+Shortcuts can be changed in the browser's extension shortcut editor. The popup and settings page link to the right place.

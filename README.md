@@ -24,6 +24,7 @@ For PLaMo's 53 languages, every translated line comes from PLaMo. On Chrome, Chr
 - [Why Sakutto](#why-sakutto)
 - [Features](#features)
 - [Install](#install)
+- [npm libraries](#npm-libraries)
 - [Shortcuts](#shortcuts)
 - [FAQ](#faq)
 - [Privacy](#privacy)
@@ -143,6 +144,21 @@ Sakutto is published on both stores:
 3. Accept the PLaMo licence and let the one-time model download finish. After that, translation runs on your device and works offline.
 
 No account is needed. The model weights are not in this repository or in the store package.
+
+## npm libraries
+
+The browser extension is the main Sakutto product. For developers, the TypeScript building blocks used by the extension are also published on npm as `@sakutto/*` packages:
+
+| Use case                              | Install                                                                  |
+| ------------------------------------- | ------------------------------------------------------------------------ |
+| Browser translation with PLaMo        | `npm install @sakutto/core @sakutto/models @sakutto/runtime-wllama`      |
+| Browser OCR with PP-OCRv6             | `npm install @sakutto/core @sakutto/models @sakutto/ocr onnxruntime-web` |
+| OpenAI-compatible local server client | `npm install @sakutto/core`                                              |
+| PDF layout and text fitting helpers   | `npm install @sakutto/pdf`                                               |
+
+`@sakutto/core` contains the runtime-independent translation pipeline, prompts, batching, caching, and local-server client. `@sakutto/models` downloads and verifies PLaMo and PP-OCRv6 assets. `@sakutto/runtime-wllama` runs PLaMo in a browser, `@sakutto/ocr` provides the OCR pipeline, and `@sakutto/pdf` provides pure PDF layout helpers. See the [npm SDK documentation](https://sakutto.jammaru.com/en/docs/sdk/) and the runnable [examples](examples/) for browser and Node.js setups.
+
+The package code is MIT-licensed, but model weights are not included. PLaMo remains under the PLaMo Community License; users must review and accept it before a model download.
 
 ## Shortcuts
 

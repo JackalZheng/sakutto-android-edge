@@ -148,6 +148,25 @@ button, summary { color: inherit; }
   border-inline-end: 1px solid var(--border);
 }
 
+.nav-docs-link {
+  color: var(--muted);
+  min-height: 2.35rem;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  padding-inline: 0.75rem;
+  text-decoration: none;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  transition: background 0.12s ease-out, color 0.12s ease-out;
+}
+
+.nav-docs-link:hover {
+  background: var(--accent-soft);
+  color: var(--fg);
+}
+
 .icon-link {
   color: var(--muted);
   width: 2.35rem;
@@ -511,6 +530,21 @@ h2:lang(ja) {
 
 .store-actions { margin-top: clamp(1.5rem, 3vw, 2.75rem); }
 
+.hero-docs-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 0.95rem;
+  color: var(--muted);
+  font-size: 0.92rem;
+  font-weight: 650;
+  text-decoration-thickness: 1px;
+}
+
+.hero-docs-link:hover {
+  color: var(--fg);
+}
+
 .store-cta-pair {
   display: inline-flex;
   flex-wrap: wrap;
@@ -638,6 +672,7 @@ h2:lang(ja) {
 }
 
 @media (max-width: 640px) {
+  .nav-docs-link { display: none; }
   .site-header-inner { align-items: flex-start; }
   .header-actions {
     width: auto;

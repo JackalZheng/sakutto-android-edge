@@ -1,0 +1,147 @@
+---
+title: ブラウザで翻訳・OCRする
+description: "@sakutto/core、models、runtime-wllama、ocr をブラウザアプリで使う最小手順。"
+sidebar:
+  order: 3
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+
+このガイドでは、Vite などで作るブラウザアプリに Sakutto SDK を組み込み、PLaMo によるローカル翻訳と、必要に応じて PP-OCRv6 による OCR を動かします。
+
+## 前提
+
+- Node.js 20.3 以降（依存インストールとビルド用）
+- モダンブラウザ。WebGPU が使える環境では GPU、使えない環境では CPU/WASM にフォールバックします
+- 翻訳モデル約 546 MB、標準 OCR モデル約 23 MB を初回だけダウンロードできるネットワーク
+- 利用者による PLaMo Community License の確認と同意
+
+## 1. パッケージをインストールする
+
+翻訳だけなら次の 3 パッケージです。
+
+```sh
+npm install @sakutto/core @sakutto/models @sakutto/runtime-wllama
+```
+
+OCR も使う場合は `@sakutto/ocr` と peer dependency の `onnxruntime-web` を追加します。
+
+```sh
+npm install @sakutto/ocr onnxruntime-web
+```
+
+## 2. worker / WASM / 辞書を自分のオリジンへ置く
+
+wllama と ONNX Runtime Web の実行ファイルは CDN から読み込まず、アプリと同じオリジンから配信します。リポジトリの [`examples/web-vite/prepare-assets.mjs`](https://github.com/jammaru/sakutto/blob/main/examples/web-vite/prepare-assets.mjs) は、必要なファイルを `public/` にコピーする完全な例です。
+
+```js
+import { cp, mkdir } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const publicDir = join(import.meta.dirname, 'public');
+await mkdir(join(publicDir, 'vendor'), { recursive: true });
+await cp(
+  dirname(fileURLToPath(import.meta.resolve('@sakutto/runtime-wllama/assets/wllama.js'))),
+  join(publicDir, 'vendor', 'wllama'),
+  { recursive: true },
+);
+```
+
+OCR を使う場合は、同じ example にある `pp-ocrv6-chars.txt` と `onnxruntime-web` の WASM ファイルのコピー手順も入れてください。OCR 実行時の既定パスは `/ocr/ort/` です。別パスに置く場合は `assetBase` を指定します。
+
+## 3. cross-origin isolation を有効にする
+
+マルチスレッド WASM を使うには COOP / COEP ヘッダーが必要です。Vite の開発・プレビューサーバーでは次のように設定できます。
+
+```js
+import { defineConfig } from 'vite';
+
+const headers = {
+  'Cross-Origin-Opener-Policy': 'same-origin',
+  'Cross-Origin-Embedder-Policy': 'require-corp',
+};
+
+export default defineConfig({
+  server: { headers },
+  preview: { headers },
+  optimizeDeps: { exclude: ['@sakutto/models'] },
+});
+```
+
+互換ビルドは共有メモリなしでも動きますが、可能ならヘッダーを設定してください。
+
+## 4. モデルをダウンロードして翻訳する
+
+```ts
+import { createTranslator } from '@sakutto/core';
+import {
+  createModelManager,
+  DEFAULT_MODEL_ID,
+} from '@sakutto/models';
+import { openOpfsModelStore } from '@sakutto/models/browser';
+import { createWllamaRuntime } from '@sakutto/runtime-wllama';
+
+const store = await openOpfsModelStore('my-app');
+const models = createModelManager({ store });
+
+// 実際のアプリでは、チェックボックスなどでユーザーがライセンスに同意した後だけ呼びます。
+await models.download(DEFAULT_MODEL_ID, {
+  acceptLicense: 'plamo-community',
+  onProgress: ({ received, total }) => {
+    console.log(`${received} / ${total} bytes`);
+  },
+});
+
+const runtime = await createWllamaRuntime(await models.open());
+try {
+  const translator = createTranslator({ runtime });
+  const translated = await translator.translateText('こんにちは', {
+    src: 'ja',
+    tgt: 'en',
+  });
+  console.log(translated);
+} finally {
+  await runtime.dispose();
+}
+```
+
+初回のモデル読み込みは翻訳そのものより時間がかかります。アプリ内では runtime を再利用し、終了時だけ `dispose()` してください。`backend: 'auto'` は WebGPU を試し、使えない場合は CPU/WASM へフォールバックします。CPU を明示するには `backend: 'cpu-wasm'` を指定します。
+
+## 5. OCR を追加する
+
+OCR モデルは翻訳モデルとは別にダウンロードします。`OCR_TIER_CATALOG` と `AssetManager` を使うと、ピン留めされたリビジョンと SHA-256 検証が適用されます。
+
+```ts
+import { AssetManager, OCR_TIER_CATALOG } from '@sakutto/models';
+import { createWebOcr } from '@sakutto/ocr/web';
+
+const ocrModels = new AssetManager({ store, bundles: OCR_TIER_CATALOG });
+await ocrModels.download('standard', {
+  signal: new AbortController().signal,
+});
+
+const response = await fetch('/ocr/pp-ocrv6-chars.txt');
+if (!response.ok) throw new Error('OCR dictionary was not found');
+
+const ocr = await createWebOcr({
+  assets: ocrModels,
+  dictionary: await response.text(),
+});
+try {
+  const result = await ocr.recognize(imageData);
+  console.log(result.text);
+} finally {
+  await ocr.release();
+}
+```
+
+`imageData` は canvas から取得した `ImageData` です。画像と OCR 結果はローカルで処理されます。WebGPU が使える場合は opportunistic に使われ、使えない場合はシングルスレッド WASM にフォールバックします。
+
+## 6. 完全な example を動かす
+
+リポジトリの [`examples/web-vite`](https://github.com/jammaru/sakutto/tree/main/examples/web-vite) は、モデルと OCR のダウンロード、ライセンス同意、翻訳、画像認識までを確認できる完全な例です。npm 公開版ではバージョン番号で依存をインストールし、example の `npm run dev` と `npm run build` がそのまま使えます。
+
+<Aside type="tip">
+  モデルファイルは npm パッケージにもビルド成果物にも含めないでください。ダウンロードは明示的なユーザー操作の後に行い、OPFS などアプリ固有の保存領域に保存します。
+</Aside>

@@ -24,6 +24,7 @@ PLaMo が対応する 53 言語では、訳文はすべて PLaMo が生成しま
 - [Sakutto を選ぶ理由](#sakutto-を選ぶ理由)
 - [機能](#機能)
 - [インストール](#インストール)
+- [npm ライブラリ](#npm-ライブラリ)
 - [ショートカット](#ショートカット)
 - [よくある質問](#よくある質問)
 - [プライバシー](#プライバシー)
@@ -143,6 +144,21 @@ Sakutto は両方のストアで公開しています。
 3. PLaMo のライセンスに同意し、初回だけのモデルのダウンロードが終わるまで待ちます。そのあとは端末内で翻訳され、オフラインでも使えます。
 
 アカウントは不要です。モデルの重みは、このリポジトリにもストアのパッケージにも含まれません。
+
+## npm ライブラリ
+
+Sakutto の主役はブラウザ拡張機能です。開発者向けには、拡張機能で使っている TypeScript の構成部品を `@sakutto/*` パッケージとして npm に公開しています。
+
+| 用途                                      | インストール                                                             |
+| ----------------------------------------- | ------------------------------------------------------------------------ |
+| ブラウザで PLaMo 翻訳                     | `npm install @sakutto/core @sakutto/models @sakutto/runtime-wllama`      |
+| ブラウザで PP-OCRv6 OCR                   | `npm install @sakutto/core @sakutto/models @sakutto/ocr onnxruntime-web` |
+| OpenAI 互換ローカルサーバーのクライアント | `npm install @sakutto/core`                                              |
+| PDF レイアウトとテキストフィット          | `npm install @sakutto/pdf`                                               |
+
+`@sakutto/core` はランタイムに依存しない翻訳パイプライン、プロンプト、バッチ処理、キャッシュ、ローカルサーバークライアントを持ちます。`@sakutto/models` は PLaMo と PP-OCRv6 の資産をダウンロード・検証します。`@sakutto/runtime-wllama` はブラウザで PLaMo を動かし、`@sakutto/ocr` は OCR パイプライン、`@sakutto/pdf` は純粋な PDF レイアウト関数を提供します。ブラウザと Node.js の動く例は [npm SDK ドキュメント](https://sakutto.jammaru.com/docs/sdk/) と [examples](examples/) にあります。
+
+パッケージのコードは MIT ライセンスですが、モデルの重みは含まれていません。PLaMo は PLaMo Community License で配布されます。モデルをダウンロードする前に、利用者がライセンスを確認して同意する必要があります。
 
 ## ショートカット
 

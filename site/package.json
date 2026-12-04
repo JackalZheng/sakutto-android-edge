@@ -17,6 +17,7 @@
     "test": "node scripts/check-metadata.mjs"
   },
   "dependencies": {
+    "@astrojs/starlight": "^0.43.2",
     "@fontsource-variable/outfit": "^5.3.0",
     "@lucide/astro": "^1.41.0",
     "astro": "^7.4.13",

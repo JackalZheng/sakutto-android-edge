@@ -1,0 +1,91 @@
+:root {
+  --sl-color-accent-low: hsl(191 64% 18%);
+  --sl-color-accent: hsl(191 83% 42%);
+  --sl-color-accent-high: hsl(191 78% 82%);
+  --sl-font:
+    "Outfit Variable", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP",
+    "Yu Gothic UI", "Yu Gothic", "Segoe UI", system-ui, sans-serif;
+  --sl-content-width: 48rem;
+}
+
+:root[data-theme="light"] {
+  --sl-color-accent-high: hsl(192 82% 24%);
+  --sl-color-accent: hsl(191 83% 32%);
+  --sl-color-accent-low: hsl(187 72% 90%);
+}
+
+.sl-markdown-content {
+  font-size: 1rem;
+}
+
+.sl-markdown-content h1,
+.sl-markdown-content h2,
+.sl-markdown-content h3,
+.sl-markdown-content h4,
+.hero h1,
+.site-title {
+  letter-spacing: -0.025em;
+}
+
+.doc-media {
+  margin: 1.5rem 0;
+  padding: 0.75rem;
+  border: 1px solid var(--sl-color-hairline-light);
+  border-radius: 1.15rem;
+  background: var(--sl-color-bg-nav);
+  box-shadow: var(--sl-shadow-md);
+}
+
+.doc-media img {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 0 !important;
+  border-radius: 0.75rem;
+}
+
+.doc-media figcaption {
+  margin-top: 0.65rem;
+  color: var(--sl-color-gray-3);
+  font-size: var(--sl-text-sm);
+  line-height: 1.55;
+}
+
+.doc-media-wide {
+  max-width: 58rem;
+}
+
+.doc-media-demo {
+  max-width: 32rem;
+}
+
+.doc-media-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: 1rem;
+  align-items: start;
+  margin: 1.5rem 0;
+}
+
+.doc-media-grid .doc-media {
+  margin: 0;
+}
+
+.sl-markdown-content table {
+  font-size: var(--sl-text-sm);
+}
+
+.sl-markdown-content table code {
+  white-space: nowrap;
+}
+
+@media (max-width: 40rem) {
+  .doc-media {
+    padding: 0.5rem;
+    border-radius: 0.9rem;
+  }
+
+  .doc-media img {
+    border-radius: 0.55rem;
+  }
+}

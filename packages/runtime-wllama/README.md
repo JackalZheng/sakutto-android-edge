@@ -2,6 +2,14 @@
 
 Run a verified PLaMo GGUF Blob in the browser with Sakutto's patched wllama.
 
+## Install
+
+```sh
+npm install @sakutto/runtime-wllama
+```
+
+## Browser example
+
 ```ts
 import { createTranslator } from '@sakutto/core';
 import { createWllamaRuntime } from '@sakutto/runtime-wllama';

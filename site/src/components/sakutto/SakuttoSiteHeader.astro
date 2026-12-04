@@ -13,6 +13,7 @@ const currentPath = Astro.url.pathname;
 const pagePath = currentPath.replace(/^\/en(?=\/|$)/, "") || "/";
 const jaPath = pagePath;
 const enPath = pagePath === "/" ? "/en/" : `/en${pagePath}`;
+const docsHref = ja ? "/docs/" : "/en/docs/";
 ---
 <header class="site-header" aria-label={ja ? "サイト" : "Site"}>
   <div class="container site-header-inner">
@@ -22,7 +23,8 @@ const enPath = pagePath === "/" ? "/en/" : `/en${pagePath}`;
     </a>
 
     <div class="header-actions">
-      <nav class="nav-site" aria-label={ja ? "外部リンク" : "External links"}>
+      <nav class="nav-site" aria-label={ja ? "サイトリンク" : "Site links"}>
+        <a class="nav-docs-link" href={docsHref}>{ja ? "使い方" : "Docs"}</a>
         <a class="icon-link" href={SAKUTTO_LINKS.github} aria-label={copy.nav.github}>
           <Github size={18} />
         </a>
@@ -67,6 +69,7 @@ const enPath = pagePath === "/" ? "/en/" : `/en${pagePath}`;
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
         </summary>
         <div class="nav-mobile-menu">
+          <a href={docsHref}>{ja ? "使い方" : "Docs"}</a>
           <a href={SAKUTTO_LINKS.chrome}>Chrome</a>
           <a href={firefoxHref(locale)}>Firefox</a>
           <a href={SAKUTTO_LINKS.github}>GitHub</a>

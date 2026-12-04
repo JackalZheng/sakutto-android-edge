@@ -6,6 +6,12 @@ This package contains the runtime-independent translation engine, PFML3 prompt h
 glossary normalization, translation cache keys/stores, scheduling, and an OpenAI-compatible
 local-server runtime. Use `@sakutto/models` and `@sakutto/runtime-wllama` for browser inference.
 
+## Install
+
+```sh
+npm install @sakutto/core
+```
+
 ## Local server example
 
 ```ts

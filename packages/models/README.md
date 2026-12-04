@@ -2,6 +2,14 @@
 
 Verified PLaMo and PP-OCRv6 downloads, resumable files and storage adapters.
 
+## Install
+
+```sh
+npm install @sakutto/models
+```
+
+## Browser example
+
 ```ts
 import { createModelManager, DEFAULT_MODEL_ID } from '@sakutto/models';
 import { openOpfsModelStore } from '@sakutto/models/browser';

@@ -1,0 +1,83 @@
+---
+title: Sakutto ドキュメント
+description: Sakutto ブラウザ拡張機能の使い方と、npm で公開している Sakutto SDK の導入方法。
+template: splash
+sidebar:
+  order: 0
+hero:
+  title: Sakutto Docs
+  tagline: ページも PDF も字幕も、端末の中で翻訳する拡張機能の公式ガイド。開発者向け npm SDK の手順もここから。
+  actions:
+    - text: 拡張機能の使い方
+      link: /docs/extension/
+      icon: right-arrow
+    - text: npm SDK を使う
+      link: /docs/sdk/
+      icon: external
+      variant: minimal
+---
+
+import { Card, CardGrid, LinkCard, Steps } from '@astrojs/starlight/components';
+
+<CardGrid>
+  <LinkCard
+    title="拡張機能の使い方"
+    href="/docs/extension/"
+    description="インストール、初回のモデル取得、ページ・PDF・画像・字幕・入力テキストの翻訳手順。"
+  />
+  <LinkCard
+    title="npm SDK"
+    href="/docs/sdk/"
+    description="@sakutto/core、models、runtime-wllama、ocr、pdf の役割とインストール方法。"
+  />
+  <LinkCard
+    title="ブラウザで推論"
+    href="/docs/sdk/browser/"
+    description="PLaMo をブラウザ内で動かし、必要なら OCR まで組み込む最小手順。"
+  />
+  <LinkCard
+    title="Node / ローカルサーバー"
+    href="/docs/sdk/node/"
+    description="OpenAI 互換のローカル推論サーバーへ PFML3 プロンプトを送る方法。"
+  />
+</CardGrid>
+
+## まず拡張機能として使う
+
+Sakutto の主役はブラウザ拡張機能です。アカウント不要で、Chrome と Firefox にインストールできます。初回だけ翻訳モデルをダウンロードすれば、あとはページ本文を外部の翻訳サーバーへ送らずに使えます。
+
+<Steps>
+
+1. [Chrome Web Store](https://chromewebstore.google.com/detail/sakutto-local-ai-translat/mhlbjjijfkoghmcjndgdimhdlfkhadfl) または [Firefox Add-ons](https://addons.mozilla.org/ja/firefox/addon/sakutto-local-ai-translation/) からインストールします。
+2. ツールバーにピン留めし、翻訳したいページで **Alt+A**（Mac は Option+A）を押します。
+3. PLaMo のライセンスを確認し、初回のモデルダウンロードが終わるまで待ちます。
+
+</Steps>
+
+<figure className="doc-media doc-media-wide">
+  <img src="/media/capture-page-translation.webp" width="1280" height="800" alt="英語の記事が日本語に置き換わった Sakutto のページ翻訳画面" loading="lazy" decoding="async" />
+  <figcaption>ページ翻訳は、開いているタブの中で原文を訳文に置き換えます。</figcaption>
+</figure>
+
+## 動くデモで全体像を見る
+
+<div className="doc-media-grid">
+  <figure className="doc-media">
+    <img src="/media/story-write.webp" width="720" height="720" alt="入力中の文章を Sakutto で翻訳する操作アニメーション" loading="lazy" decoding="async" />
+    <figcaption>入力テキストの翻訳イメージ</figcaption>
+  </figure>
+  <figure className="doc-media">
+    <img src="/media/story-captions.webp" width="720" height="720" alt="動画の字幕を Sakutto で翻訳する操作アニメーション" loading="lazy" decoding="async" />
+    <figcaption>字幕翻訳イメージ</figcaption>
+  </figure>
+</div>
+
+## npm SDK は開発者向け
+
+`@sakutto/*` パッケージは、Sakutto の翻訳パイプライン、モデル管理、ブラウザ推論、OCR、PDF レイアウトを再利用したい開発者向けです。拡張機能を使うだけならインストールする必要はありません。
+
+```sh
+npm install @sakutto/core @sakutto/models @sakutto/runtime-wllama
+```
+
+モデルの重みは npm パッケージに含まれません。PLaMo をダウンロードする前に、利用者が PLaMo Community License を確認・同意する必要があります。詳しくは [npm SDK の概要](/docs/sdk/) を見てください。

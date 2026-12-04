@@ -1,0 +1,83 @@
+---
+title: Sakutto documentation
+description: How to use the Sakutto browser extension and install the npm Sakutto SDK.
+template: splash
+sidebar:
+  order: 0
+hero:
+  title: Sakutto Docs
+  tagline: The official guide to translating pages, PDFs, and captions on your device — plus the npm SDK for developers.
+  actions:
+    - text: Use the extension
+      link: /en/docs/extension/
+      icon: right-arrow
+    - text: Use the npm SDK
+      link: /en/docs/sdk/
+      icon: external
+      variant: minimal
+---
+
+import { CardGrid, LinkCard, Steps } from '@astrojs/starlight/components';
+
+<CardGrid>
+  <LinkCard
+    title="Extension guide"
+    href="/en/docs/extension/"
+    description="Install, first-run model download, and page, PDF, image, caption, and typed-text translation."
+  />
+  <LinkCard
+    title="npm SDK"
+    href="/en/docs/sdk/"
+    description="What @sakutto/core, models, runtime-wllama, ocr, and pdf do, and how to install them."
+  />
+  <LinkCard
+    title="Browser inference"
+    href="/en/docs/sdk/browser/"
+    description="Run PLaMo in a browser app, with optional on-device OCR."
+  />
+  <LinkCard
+    title="Node / local server"
+    href="/en/docs/sdk/node/"
+    description="Send PFML3 prompts to an OpenAI-compatible local inference server."
+  />
+</CardGrid>
+
+## Start with the browser extension
+
+The extension is the main Sakutto product. It is available for Chrome and Firefox, with no account required. After a one-time model download, page text does not need to leave your device for translation.
+
+<Steps>
+
+1. Install Sakutto from the [Chrome Web Store](https://chromewebstore.google.com/detail/sakutto-local-ai-translat/mhlbjjijfkoghmcjndgdimhdlfkhadfl) or [Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/sakutto-local-ai-translation/).
+2. Pin it to the toolbar, then press **Alt+A** (Option+A on a Mac) on a page you want to read.
+3. Review the PLaMo license and wait for the first model download to finish.
+
+</Steps>
+
+<figure className="doc-media doc-media-wide">
+  <img src="/media/capture-page-translation.webp" width="1280" height="800" alt="Sakutto page translation replacing an English article with Japanese" loading="lazy" decoding="async" />
+  <figcaption>Page translation replaces the text in the tab you already have open.</figcaption>
+</figure>
+
+## Watch the main flows
+
+<div className="doc-media-grid">
+  <figure className="doc-media">
+    <img src="/media/story-write.webp" width="720" height="720" alt="Animated demo of translating typed text with Sakutto" loading="lazy" decoding="async" />
+    <figcaption>Typed-text translation</figcaption>
+  </figure>
+  <figure className="doc-media">
+    <img src="/media/story-captions.webp" width="720" height="720" alt="Animated demo of translating video captions with Sakutto" loading="lazy" decoding="async" />
+    <figcaption>Caption translation</figcaption>
+  </figure>
+</div>
+
+## The npm SDK is for developers
+
+The `@sakutto/*` packages expose Sakutto's translation pipeline, model management, browser inference, OCR, and PDF layout helpers as reusable TypeScript libraries. You do not need them just to use the browser extension.
+
+```sh
+npm install @sakutto/core @sakutto/models @sakutto/runtime-wllama
+```
+
+Model weights are not included in the npm packages. Users must review and accept the PLaMo Community License before downloading PLaMo. See the [npm SDK overview](/en/docs/sdk/) for details.

@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://sakutto.jammaru.com/sitemap.xml
+Sitemap: https://sakutto.jammaru.com/sitemap-index.xml

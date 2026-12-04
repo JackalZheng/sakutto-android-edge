@@ -1,5 +1,11 @@
 # @sakutto/ocr
 
+## Install
+
+```sh
+npm install @sakutto/ocr onnxruntime-web
+```
+
 Use `OcrPipeline` with your own tensor runner, or import the browser PP-OCRv6 runtime:
 
 ```ts
