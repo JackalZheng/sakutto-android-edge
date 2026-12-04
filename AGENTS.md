@@ -18,6 +18,16 @@ This is the canonical guide for AI coding agents in this repository. Read [CONTR
 - Keep one PR to one understandable change. Do not mix in unrelated cleanup, formatting, dependency updates, or renames.
 - Make the smallest maintainable change that fixes the root cause, following the surrounding style.
 
+## Library releases
+
+The five `@sakutto/*` libraries under `packages/` are released with Changesets as one fixed group, independently from the extension.
+
+- Every library-affecting PR adds a changeset with `pnpm changeset`. Extension-only changes do not bump library versions.
+- Libraries follow semver. Breaking changes go only in a major release. Deprecate an API first with `@deprecated` JSDoc and a runtime warning where reasonable, keep it for at least one minor, then remove it in the next major.
+- Mark experimental APIs clearly in their names, JSDoc, or documentation.
+- Run `pnpm api:check`. For an intentional public API change, run `pnpm api:update` and commit the updated `packages/*/api-report.txt` reports in the same PR.
+- Release with `pnpm changeset version`, then `pnpm release:libraries` and the `libs-vX.Y.Z` tag. `pnpm release` does not create library tags. See `docs/RELEASING.md`.
+
 ## Verification
 
 The default local gate is:

@@ -34,16 +34,17 @@ Measured before `checks` was split (GitHub-hosted `ubuntu-latest`). The miss is 
 
 ## Workflows
 
-| Workflow               | Trigger                                                                                         | Purpose                                                                                                          | Needed on           |
-| ---------------------- | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ------------------- |
-| `ci.yml`               | `pull_request` (including drafts and `ready_for_review`), `push` to `main`, `workflow_dispatch` | Lint, format, typecheck, unit tests, e2e, pinned-wllama check, Chrome/Firefox package when the zip inputs change | PRs and main        |
-| `model-pins.yml`       | same PR/main events, plus daily `17 3 * * *`                                                    | Range-check upstream `resolve/main` GGUF hash/size against the catalog's known revisions                         | PRs, main, schedule |
-| `release.yml`          | `v*` tags, `workflow_dispatch`                                                                  | Recheck the tag, compile wllama from source, zip Chrome, draft GitHub Release, optional CWS upload               | Tags only           |
-| `chrome-web-store.yml` | `workflow_dispatch` only                                                                        | Upload (and optionally publish) the Chrome zip                                                                   | Manual              |
-| `amo.yml`              | `workflow_dispatch` only                                                                        | Sign and submit the Firefox zip to AMO listed                                                                    | Manual              |
-| `pr-labeler.yml`       | `pull_request_target`                                                                           | Path labels from `.github/labeler.yml` on the base branch                                                        | PRs                 |
-| `community.yml`        | new issues / PRs                                                                                | Welcome comment and `needs-triage` on first issues                                                               | Issues/PRs          |
-| `labels.yml`           | changes to `.github/labels.yml`                                                                 | Sync issue labels; dry-run on PRs                                                                                | Rare                |
+| Workflow                | Trigger                                                                                         | Purpose                                                                                                          | Needed on           |
+| ----------------------- | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ------------------- |
+| `ci.yml`                | `pull_request` (including drafts and `ready_for_review`), `push` to `main`, `workflow_dispatch` | Lint, format, typecheck, unit tests, e2e, pinned-wllama check, Chrome/Firefox package when the zip inputs change | PRs and main        |
+| `model-pins.yml`        | same PR/main events, plus daily `17 3 * * *`                                                    | Range-check upstream `resolve/main` GGUF hash/size against the catalog's known revisions                         | PRs, main, schedule |
+| `release.yml`           | `v*` tags, `workflow_dispatch`                                                                  | Recheck the tag, compile wllama from source, zip Chrome, draft GitHub Release, optional CWS upload               | Tags only           |
+| `publish-libraries.yml` | `libs-v*.*.*` tags                                                                              | Check the library tag, build wllama from source, publish missing `@sakutto/*` versions to npm                    | Library tags only   |
+| `chrome-web-store.yml`  | `workflow_dispatch` only                                                                        | Upload (and optionally publish) the Chrome zip                                                                   | Manual              |
+| `amo.yml`               | `workflow_dispatch` only                                                                        | Sign and submit the Firefox zip to AMO listed                                                                    | Manual              |
+| `pr-labeler.yml`        | `pull_request_target`                                                                           | Path labels from `.github/labeler.yml` on the base branch                                                        | PRs                 |
+| `community.yml`         | new issues / PRs                                                                                | Welcome comment and `needs-triage` on first issues                                                               | Issues/PRs          |
+| `labels.yml`            | changes to `.github/labels.yml`                                                                 | Sync issue labels; dry-run on PRs                                                                                | Rare                |
 
 Do not dispatch `chrome-web-store.yml` or `amo.yml` from a pull request.
 
@@ -52,7 +53,7 @@ Do not dispatch `chrome-web-store.yml` or `amo.yml` from a pull request.
 | Job                                  | Typical duration               | When it runs                                                                                                                                                         |
 | ------------------------------------ | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `changes`                            | ~10 s                          | Always. Classifies the diff (`scripts/ci-changed.ts`). Docs-only diffs set `code=false`.                                                                             |
-| `checks-static`                      | ~45 s                          | Always. `lint`, `format:check`, and `typecheck`, in parallel with the other checks.                                                                                  |
+| `checks-static`                      | ~45 s                          | Always. `lint`, `format:check`, `typecheck`, and `api:check` (public API reports), in parallel with the other checks.                                                |
 | `checks-unit`                        | ~2 min                         | Always. Full clone (`fetch-depth: 0`) so `tests/bench-fixtures.test.ts` can see history; runs `pnpm test` and `bench:equality --check`.                              |
 | `e2e` (shards `1/4`–`4/4`)           | ~1–1.5 min per shard           | Always, except docs-only pull requests (`code=false`). Four Playwright `--shard=i/4` jobs split individual tests, not files, and share the pnpm and Chromium caches. |
 | `caption-quality`                    | ~1 min                         | Always. Deterministic YouTube caption harness (`pnpm caption:quality`) with the same Playwright Chromium cache.                                                      |
@@ -142,7 +143,7 @@ PR pushes cancel the previous run on that branch. `main` and tags do not cancel.
 
 These run on every PR (including drafts, once the PR is mergeable):
 
-- `checks-static`: `pnpm lint`, `pnpm format:check`, `pnpm typecheck`
+- `checks-static`: `pnpm lint`, `pnpm format:check`, `pnpm typecheck`, `pnpm api:check`
 - `checks-unit`: `pnpm test`, `pnpm bench:equality --check`
 - `e2e`: `pnpm test:e2e` in four Playwright shards, unless the PR is docs-only (`code=false`)
 - `caption-quality`: `pnpm caption:quality` — deterministic caption regression metrics

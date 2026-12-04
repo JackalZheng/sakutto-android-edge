@@ -19,7 +19,6 @@ import {
   hasChangelogSection,
   insertChangelogSection,
   latestReleaseTag,
-  LIBRARY_PACKAGE_NAMES,
   parseCommand,
   parseVersion,
   pushCommand,
@@ -31,6 +30,14 @@ import {
   tagName,
   versionFromTag,
 } from '../scripts/release/plan.ts';
+import {
+  LIBRARY_PACKAGE_NAMES,
+  checkLibraryTag,
+  createLibraryTag,
+  libraryTag,
+  parseLibraryCommand,
+  versionFromLibraryTag,
+} from '../scripts/release/libraries.ts';
 import { checkRelease, releaseVersion } from '../scripts/release/run.ts';
 import { STORE_SECRET_NAMES } from '../scripts/chrome-web-store.ts';
 
@@ -59,13 +66,13 @@ describe('version and tag', () => {
     expect(() => assertTagMatches('v0.1.0', '0.1.0')).not.toThrow();
     expect(() => assertTagMatches('v0.1.1', '0.1.0')).toThrow(/v0\.1\.0/);
     expect(() => assertTagMatches('V0.1.0', '0.1.0')).toThrow(/V0\.1\.0/);
-    expect(pushCommand('v0.1.1')).toBe('git push origin main v0.1.1');
+    expect(pushCommand('v0.1.1')).toBe('git push --atomic origin main v0.1.1');
     expect(
-      releaseReport({ tag: 'v0.1.1', pushCommand: 'git push origin main v0.1.1' })
+      releaseReport({ tag: 'v0.1.1', pushCommand: 'git push --atomic origin main v0.1.1' })
         .trim()
         .split('\n')
         .at(-1),
-    ).toBe('git push origin main v0.1.1');
+    ).toBe('git push --atomic origin main v0.1.1');
   });
 
   it('picks the highest merged release tag and ignores other names', () => {
@@ -105,10 +112,15 @@ describe('version and tag', () => {
 describe('changelog', () => {
   it('builds a section from commit subjects and skips release commits', () => {
     expect(formatUtcDate(new Date('2026-11-05T15:30:00-10:00'))).toBe('2026-11-06');
-    expect(changelogSubjects([' fix: one ', '', 'chore: release v0.1.0', 'fix: two'])).toEqual([
-      'fix: one',
-      'fix: two',
-    ]);
+    expect(
+      changelogSubjects([
+        ' fix: one ',
+        '',
+        'chore: release v0.1.0',
+        'chore: release libraries v1.2.3',
+        'fix: two',
+      ]),
+    ).toEqual(['fix: one', 'fix: two']);
     expect(renderChangelogSection('0.1.1', '2026-11-06', ['fix: one'])).toBe(
       '## [0.1.1] - 2026-11-06\n\n- fix: one',
     );
@@ -211,7 +223,7 @@ describe('release command', () => {
       expect(result).toEqual({
         version: '0.1.1',
         tag: 'v0.1.1',
-        pushCommand: 'git push origin main v0.1.1',
+        pushCommand: 'git push --atomic origin main v0.1.1',
       });
       expect(readPackageVersion(readFileSync(join(root, 'package.json'), 'utf8'))).toBe('0.1.1');
       expect(readFileSync(join(root, 'CHANGELOG.md'), 'utf8')).toContain('## [0.1.1] - 2026-11-06');
@@ -236,7 +248,7 @@ describe('release command', () => {
     });
   });
 
-  it('bumps the extension and every library package to the same version', () => {
+  it('bumps the extension without touching the library packages', () => {
     withRepo((root) => {
       const first = releaseVersion({
         root,
@@ -244,16 +256,10 @@ describe('release command', () => {
         now: new Date('2026-11-05T15:30:00Z'),
       });
       expect(first.version).toBe('0.1.1');
-      expect(libraryVersions(root)).toEqual(LIBRARY_PACKAGE_NAMES.map(() => '0.1.1'));
+      expect(libraryVersions(root)).toEqual(LIBRARY_PACKAGE_NAMES.map(() => '0.1.0'));
       expect(
         git(root, ['show', '--pretty=', '--name-only', 'HEAD']).trim().split('\n').sort(),
-      ).toEqual(
-        [
-          'CHANGELOG.md',
-          'package.json',
-          ...LIBRARY_PACKAGE_NAMES.map((name) => `packages/${name}/package.json`),
-        ].sort(),
-      );
+      ).toEqual(['CHANGELOG.md', 'package.json'].sort());
 
       const second = releaseVersion({
         root,
@@ -261,7 +267,7 @@ describe('release command', () => {
         now: new Date('2026-12-01T00:00:00Z'),
       });
       expect(second.version).toBe('0.2.0');
-      expect(libraryVersions(root)).toEqual(LIBRARY_PACKAGE_NAMES.map(() => '0.2.0'));
+      expect(libraryVersions(root)).toEqual(LIBRARY_PACKAGE_NAMES.map(() => '0.1.0'));
     });
   });
 
@@ -377,6 +383,97 @@ describe('release command', () => {
   });
 });
 
+describe('library release', () => {
+  it('uses one libs-v tag for the shared fixed-group version', () => {
+    expect(libraryTag('1.13.0')).toBe('libs-v1.13.0');
+    expect(versionFromLibraryTag('libs-v1.13.0')).toBe('1.13.0');
+    expect(versionFromLibraryTag('v1.13.0')).toBeNull();
+    expect(versionFromLibraryTag('libs-v01.13.0')).toBeNull();
+    expect(parseLibraryCommand([])).toEqual({ kind: 'tag' });
+    expect(parseLibraryCommand(['tag'])).toEqual({ kind: 'tag' });
+    expect(parseLibraryCommand(['check', '--tag', 'libs-v1.13.0'])).toEqual({
+      kind: 'check',
+      tag: 'libs-v1.13.0',
+    });
+    expect(() => parseLibraryCommand(['check', '--tag'])).toThrow(/--tag/);
+  });
+
+  it('creates the annotated tag from a clean main with no pending changesets', () => {
+    withRepo((root) => {
+      mkdirSync(join(root, '.changeset'));
+      const result = createLibraryTag({ root });
+      expect(result).toEqual({
+        version: '0.1.0',
+        tag: 'libs-v0.1.0',
+        pushCommand: 'git push --atomic origin main libs-v0.1.0',
+      });
+      expect(git(root, ['cat-file', '-t', 'libs-v0.1.0']).trim()).toBe('tag');
+      expect(git(root, ['status', '--porcelain'])).toBe('');
+      git(root, [
+        'update-ref',
+        'refs/remotes/origin/main',
+        git(root, ['rev-parse', 'HEAD']).trim(),
+      ]);
+      expect(checkLibraryTag({ root, tag: 'libs-v0.1.0' })).toEqual({ version: '0.1.0' });
+      expect(() => checkLibraryTag({ root, tag: 'libs-v0.1.1' })).toThrow(/libs-v0\.1\.0/);
+      expect(() => createLibraryTag({ root })).toThrow(/already exists/);
+    });
+  });
+
+  it('refuses to check a tag that is not an ancestor of origin/main', () => {
+    withRepo((root) => {
+      mkdirSync(join(root, '.changeset'));
+      const mainCommit = git(root, ['rev-parse', 'HEAD']).trim();
+      git(root, ['update-ref', 'refs/remotes/origin/main', mainCommit]);
+      git(root, ['checkout', '-b', 'side']);
+      commitFile(root, 'side.txt', 'side\n', 'feat: side only');
+      git(root, ['tag', '-a', 'libs-v0.1.0', '-m', 'libs-v0.1.0']);
+      expect(() => checkLibraryTag({ root, tag: 'libs-v0.1.0' })).toThrow(
+        /not an ancestor of origin\/main/,
+      );
+    });
+  });
+
+  it('asks for origin/main when the ancestry check cannot run', () => {
+    withRepo((root) => {
+      mkdirSync(join(root, '.changeset'));
+      createLibraryTag({ root });
+      expect(() => checkLibraryTag({ root, tag: 'libs-v0.1.0' })).toThrow(
+        /origin\/main is missing.*git fetch origin main/,
+      );
+    });
+  });
+
+  it('refuses to tag while changesets are pending', () => {
+    withRepo((root) => {
+      mkdirSync(join(root, '.changeset'));
+      commitFile(
+        root,
+        '.changeset/next.md',
+        '---\n"@sakutto/core": patch\n---\n\nnext\n',
+        'docs: add a changeset',
+      );
+      expect(() => createLibraryTag({ root })).toThrow(/pending/);
+    });
+  });
+
+  it('refuses mismatched library versions and a dirty tree', () => {
+    withRepo((root) => {
+      mkdirSync(join(root, '.changeset'));
+      writeFileSync(
+        join(root, 'packages', 'pdf', 'package.json'),
+        `${JSON.stringify({ name: '@sakutto/pdf', version: '0.2.0' }, null, 2)}\n`,
+      );
+      git(root, ['add', '--', 'packages/pdf/package.json']);
+      git(root, ['commit', '-m', 'chore: drift the library version']);
+      expect(() => createLibraryTag({ root })).toThrow(/share one version/);
+
+      writeFileSync(join(root, 'extra.txt'), 'x\n');
+      expect(() => createLibraryTag({ root })).toThrow(/dirty/);
+    });
+  });
+});
+
 describe('release workflow', () => {
   it('reuses the package action and publishes to the store only from the workflow input', () => {
     const workflow = normalizeEol(
@@ -384,6 +481,9 @@ describe('release workflow', () => {
     );
     const ci = normalizeEol(
       readFileSync(new URL('../.github/workflows/ci.yml', import.meta.url), 'utf8'),
+    );
+    const publishLibraries = normalizeEol(
+      readFileSync(new URL('../.github/workflows/publish-libraries.yml', import.meta.url), 'utf8'),
     );
     expect(workflow).toContain("tags: ['v*']");
     expect(workflow).toContain('workflow_dispatch:');
@@ -399,6 +499,7 @@ describe('release workflow', () => {
     expect(workflow).toContain('pnpm lint');
     expect(workflow).toContain('pnpm format:check');
     expect(workflow).toContain('pnpm typecheck');
+    expect(workflow).toContain('pnpm api:check');
     expect(workflow).toContain('pnpm test');
     expect(workflow).toContain('pnpm test:e2e');
     expect(workflow).toContain('node scripts/chrome-web-store.ts dist-zip');
@@ -414,6 +515,12 @@ describe('release workflow', () => {
     expect(workflow).not.toMatch(/run:.*\$\{\{\s*secrets\./);
     expect(ci).not.toContain('pnpm release');
     expect(ci).not.toContain('chrome-web-store');
+    expect(ci).toContain('pnpm api:check');
+    expect(publishLibraries).toContain("tags:\n      - 'libs-v*.*.*'");
+    expect(publishLibraries).toContain('fetch-depth: 0');
+    expect(publishLibraries).toContain('git fetch origin main');
+    expect(publishLibraries).toContain('node scripts/release/libraries.ts check');
+    expect(publishLibraries).toContain('pnpm publish --access public --provenance --no-git-checks');
     const runSource = normalizeEol(
       readFileSync(new URL('../scripts/release/run.ts', import.meta.url), 'utf8'),
     );
@@ -428,17 +535,32 @@ describe('release workflow', () => {
     const english = normalizeEol(
       readFileSync(new URL('../docs/RELEASING.en.md', import.meta.url), 'utf8'),
     );
+    const changesetReadme = normalizeEol(
+      readFileSync(new URL('../.changeset/README.md', import.meta.url), 'utf8'),
+    );
     expect(japanese).toContain('pnpm release patch');
-    expect(japanese).toContain('git push origin main vX.Y.Z');
+    expect(japanese).toContain('git push --atomic origin main vX.Y.Z');
+    expect(japanese).toContain('git push --atomic origin main libs-vX.Y.Z');
+    expect(japanese).toContain('pnpm changeset');
+    expect(japanese).toContain('libs-vX.Y.Z');
+    expect(japanese).toContain('pnpm api:check');
     expect(japanese).toContain('CWS_REFRESH_TOKEN');
     expect(japanese).toContain('CWS_PUBLISHER_ID');
     expect(japanese).toContain('OPFS');
     expect(japanese).toContain('です。');
     expect(japanese).not.toMatch(/GOCSPX|ya29\./);
-    expect(english).toContain('git push origin main vX.Y.Z');
+    expect(japanese).not.toContain('git push origin main');
+    expect(english).toContain('git push --atomic origin main vX.Y.Z');
+    expect(english).toContain('git push --atomic origin main libs-vX.Y.Z');
+    expect(english).toContain('pnpm changeset');
+    expect(english).toContain('libs-vX.Y.Z');
+    expect(english).toContain('pnpm api:check');
     expect(english).toContain('CWS_CLIENT_SECRET');
     expect(english).toContain('OPFS');
     expect(english).toContain('does not publish');
+    expect(english).not.toContain('git push origin main');
+    expect(changesetReadme).toContain('git push --atomic origin main libs-vX.Y.Z');
+    expect(changesetReadme).not.toContain('git push origin main');
   });
 });
 

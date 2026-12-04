@@ -313,7 +313,7 @@ Sakutto の再利用できる部分は `@sakutto/*` パッケージとして npm
 
 [npm SDK ドキュメント](https://sakutto.jammaru.com/docs/sdk/) と、ブラウザと Node.js 向けの動く例 [examples](examples/) を参照してください。パッケージのコードは MIT ライセンスですが、モデルの重みは含まれていません。PLaMo は PLaMo Community License で配布され、モデルをダウンロードする前に利用者がライセンスを確認して同意する必要があります。
 
-各パッケージの README は [`packages/`](packages/) 配下（`packages/<name>/README.md`）にあり、設計の背景は [`docs/design/core-library.md`](docs/design/core-library.md) にあります。5 つのパッケージは同じバージョンで、`libs-v*` タグから拡張機能と一緒にリリースします。手順は [`docs/RELEASING.md`](docs/RELEASING.md) にあります。
+各パッケージの README は [`packages/`](packages/) 配下（`packages/<name>/README.md`）にあり、設計の背景は [`docs/design/core-library.md`](docs/design/core-library.md) にあります。5 つのパッケージは同じ semver で、拡張機能とは別に Changesets で管理し、`libs-v*` タグからリリースします。手順は [`docs/RELEASING.md`](docs/RELEASING.md) にあります。
 
 ## 貢献
 

@@ -9,7 +9,7 @@ install the four local tarballs for core, models, OCR and runtime-wllama togethe
 `npm run typecheck` and `npm run dev`. For example:
 
 ```sh
-npm install /absolute/path/to/tarballs/sakutto-{core,models,ocr,runtime-wllama}-1.12.0.tgz
+npm install /absolute/path/to/tarballs/sakutto-{core,models,ocr,runtime-wllama}-1.13.0.tgz
 npm run dev
 ```
 
@@ -24,7 +24,7 @@ For the Node server, install only the core tarball. Start your PLaMo 3 (PFML3) s
 `/v1/completions` endpoint (for example, a recent llama.cpp server and the pinned GGUF), then run:
 
 ```sh
-npm install /absolute/path/to/tarballs/sakutto-core-1.12.0.tgz
+npm install /absolute/path/to/tarballs/sakutto-core-1.13.0.tgz
 PFML3_URL=http://127.0.0.1:8080/v1 npm start
 curl --json '{"text":"猫が窓のそばで眠っています。"}' http://127.0.0.1:4174/translate
 ```

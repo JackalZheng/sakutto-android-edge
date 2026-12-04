@@ -109,6 +109,7 @@ jobs:
       - run: pnpm lint
       - run: pnpm format:check
       - run: pnpm typecheck
+      - run: pnpm api:check
 
       - name: Job summary
         if: always()
@@ -116,7 +117,7 @@ jobs:
           {
             echo "## checks-static"
             echo ""
-            echo "- lint / format / typecheck"
+            echo "- lint / format / typecheck / public API reports"
           } >> "$GITHUB_STEP_SUMMARY"
 
   checks-unit:

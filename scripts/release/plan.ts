@@ -7,8 +7,6 @@ export class ReleaseError extends Error {
 
 export const USAGE = 'Usage: pnpm release patch|minor|major';
 
-export const LIBRARY_PACKAGE_NAMES = ['core', 'models', 'runtime-wllama', 'ocr', 'pdf'] as const;
-
 export const CHANGELOG_HEADER = `# Changelog
 
 Release sections are added by \`pnpm release\`. Each section lists commit subjects since the previous \`vX.Y.Z\` tag.
@@ -43,7 +41,7 @@ export interface NotesCommand {
 export type Command = ReleaseCommand | CheckCommand | NotesCommand;
 
 const VERSION_PATTERN = /^(\d+)\.(\d+)\.(\d+)$/;
-const RELEASE_COMMIT = /^chore: release v\d+\.\d+\.\d+$/;
+const RELEASE_COMMIT = /^chore: release (?:libraries )?v\d+\.\d+\.\d+$/;
 
 export function formatVersion(version: Version): string {
   return `${version.major}.${version.minor}.${version.patch}`;
@@ -116,7 +114,7 @@ export function pushCommand(tag: string): string {
   if (version === null || tagName(version) !== tag) {
     throw new ReleaseError(`tag ${tag} is not a release tag`);
   }
-  return `git push origin main ${tag}`;
+  return `git push --atomic origin main ${tag}`;
 }
 
 export function compareVersions(left: Version, right: Version): number {

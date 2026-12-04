@@ -52,7 +52,7 @@ library 化は「拡張機能の内部実装を、拡張機能も利用する公
 
 ### 4.1 package 構成
 
-最初の公開 package は 5 つに絞る。すべて拡張機能と同じ version に揃える。
+最初の公開 package は 5 つに絞る。5 package は同じ version に揃え、拡張機能とは独立して semver でリリースする。
 
 ```text
 packages/
@@ -371,7 +371,7 @@ cache key が変わると cache 全消し、OPFS path が変わると 546 MB〜1
 - license / third-party notices の整理
 - npm publish workflow
 
-5 package はすべて拡張機能と同じ version（現在は `1.12.0`）に揃え、export surface を絞る。`pnpm release` が拡張機能と 5 package の version を同時に上げ、`libs-v*.*.*` tag の push で `.github/workflows/publish-libraries.yml` が npm に公開する。手動 dispatch は使わない。
+5 package は Changesets の fixed グループとして同じ version に揃え、export surface を絞る。拡張機能とは独立して semver でリリースし、library に影響する変更には changeset を追加する。`pnpm changeset version` が 5 package の version と各 `packages/<name>/CHANGELOG.md` を更新し、`pnpm release:libraries` が `libs-vX.Y.Z` tag を作る。その tag の push で `.github/workflows/publish-libraries.yml` が npm に公開する。拡張機能の `pnpm release` はルートの `package.json` だけを上げ、library の version は変えない。手動 dispatch は使わない。
 
 ### Phase 6: PDF core
 
@@ -425,7 +425,7 @@ server runtime は `temperature: 0`、raw `/v1/completions`、PFML3 stop token �
 
 ## 12. patched wllama と ONNX Runtime の配布
 
-拡張機能は `pnpm build:wllama`（Docker）で作った `vendor/wllama/dist` を `verify-wllama.mjs` で検証して同梱する。npm 公開は `libs-v*.*.*` tag の push で `.github/workflows/publish-libraries.yml` を動かし、`.github/actions/build-wllama` で同じ wllama build を復元または作成してから `scripts/pack-libraries.mjs --keep-dist` で `dist` と license/asset を生成して残す。tag の版が 5 package の `version` と一致することを確認し、npm にまだない版だけを core → models → runtime-wllama → ocr → pdf の順に `pnpm publish --provenance` で公開する。最初の publish は repository secret `NPM_TOKEN` を `NODE_AUTH_TOKEN` として使い、各 package の trusted publisher を最初の publish 後に npmjs.com で設定する。5 package すべての設定が済んだら `NODE_AUTH_TOKEN` と secret を削除し、以降は npm trusted publishing (OIDC) だけで公開する。ONNX Runtime の wasm は npm に入れず `onnxruntime-web` を peer dependency にする。
+拡張機能は `pnpm build:wllama`（Docker）で作った `vendor/wllama/dist` を `verify-wllama.mjs` で検証して同梱する。npm 公開は `libs-vX.Y.Z` tag の push で `.github/workflows/publish-libraries.yml` を動かし、`.github/actions/build-wllama` で同じ wllama build を復元または作成してから `scripts/pack-libraries.mjs --keep-dist` で `dist` と license/asset を生成して残す。tag の版が 5 package の `version` と一致することを確認し、npm にまだない版だけを core → models → runtime-wllama → ocr → pdf の順に `pnpm publish --provenance` で公開する。最初の publish は repository secret `NPM_TOKEN` を `NODE_AUTH_TOKEN` として使い、各 package の trusted publisher を最初の publish 後に npmjs.com で設定する。5 package すべての設定が済んだら `NODE_AUTH_TOKEN` と secret を削除し、以降は npm trusted publishing (OIDC) だけで公開する。拡張機能の `v*` tag では library を公開しない。ONNX Runtime の wasm は npm に入れず `onnxruntime-web` を peer dependency にする。
 
 ## 13. 主な risk と対策
 
@@ -434,7 +434,7 @@ server runtime は `temperature: 0`、raw `/v1/completions`、PFML3 stop token �
 | wllama assets の packaging         | 外部 app で worker/wasm が解決できない    | `assetBaseUrl` API、same-origin 既定、packed consumer smoke test                   |
 | COOP/COEP 不足                     | 外部 app が単スレッド compat に落ちて遅い | README・runtime warning・example で必須 header を示す                              |
 | 二重実装による divergence          | extension と library で挙動がズレる       | copy ではなく move。extension も同じ package を import する                        |
-| public API を固めすぎる            | 後で直せない                              | 拡張機能と同じ `1.12.0` に揃え、export を最小化する                                |
+| public API を固めすぎる            | 後で直せない                              | Changesets の fixed グループで同じ version に揃え、export を最小化する             |
 | Node native runtime を過剰約束する | 速度・互換性の期待を裏切る                | v1 は server runtime/custom runtime。native Node は別検証                          |
 | PDF を早期に入れすぎる             | 大規模回帰                                | core 安定後、optional package として段階移行                                       |
 | license/notice 漏れ                | OSS 公開できない                          | `acceptLicense` を必須化し、weights は再配布しない。notices を release gate にする |
@@ -459,4 +459,4 @@ server runtime は `temperature: 0`、raw `/v1/completions`、PFML3 stop token �
 
 この切り出しは可能で、現在のコードはかなりその方向に向いている。最も安全な設計は、**環境非依存の翻訳 core を中心に据え、モデル管理・wllama・OCRを adapter として分け、拡張機能本体もその consumer にする**ことである。
 
-公開するのは `@sakutto/core`・`@sakutto/models`・`@sakutto/runtime-wllama`・`@sakutto/ocr`・`@sakutto/pdf` の 5 package とし、すべて拡張機能と同じ version に揃える。`src/` 内で依存を解いてから `packages/` へ移し、TS source を直接 consume するため開発手順は増えない。拡張機能の操作や挙動を変えずに、Sakutto が蓄積した batching、glossary、PFML3、長文処理、優先度制御、破損出力対策、download/verify、OCR reading order を他のアプリから使えるようにする。
+公開するのは `@sakutto/core`・`@sakutto/models`・`@sakutto/runtime-wllama`・`@sakutto/ocr`・`@sakutto/pdf` の 5 package とし、Changesets の fixed グループで同じ version に揃え、拡張機能とは独立して semver でリリースする。`src/` 内で依存を解いてから `packages/` へ移し、TS source を直接 consume するため開発手順は増えない。拡張機能の操作や挙動を変えずに、Sakutto が蓄積した batching、glossary、PFML3、長文処理、優先度制御、破損出力対策、download/verify、OCR reading order を他のアプリから使えるようにする。

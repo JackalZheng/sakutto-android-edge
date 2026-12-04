@@ -14,7 +14,6 @@ import {
   hasChangelogSection,
   insertChangelogSection,
   latestReleaseTag,
-  LIBRARY_PACKAGE_NAMES,
   parseVersion,
   pushCommand,
   readManifestVersion,
@@ -41,15 +40,7 @@ export function releaseVersion(options: { root: string; bump: Bump; now?: Date }
   const packageSource = readRequired(packagePath, 'package.json');
   const current = readPackageVersion(packageSource);
   assertWxtUsesPackageVersion(readRequired(join(options.root, 'wxt.config.ts'), 'wxt.config.ts'));
-  const libraryFiles = LIBRARY_PACKAGE_NAMES.map((name) => {
-    const relativePath = `packages/${name}/package.json`;
-    const path = join(options.root, relativePath);
-    return { relativePath, path, source: readRequired(path, relativePath) };
-  });
-  const releaseFiles = [
-    { relativePath: 'package.json', path: packagePath, source: packageSource },
-    ...libraryFiles,
-  ];
+  const releaseFiles = [{ relativePath: 'package.json', path: packagePath, source: packageSource }];
 
   const version = bumpVersion(current, options.bump);
   const tag = tagName(version);
@@ -81,15 +72,10 @@ export function releaseVersion(options: { root: string; bump: Bump; now?: Date }
   );
   const changelog = insertChangelogSection(previousChangelog ?? '', section);
   const packageJson = replacePackageVersion(packageSource, version);
-  const libraryJson = libraryFiles.map((file) => ({
-    ...file,
-    source: replacePackageVersion(file.source, version),
-  }));
 
   let committed = false;
   try {
     writeFileSync(packagePath, packageJson);
-    for (const file of libraryJson) writeFileSync(file.path, file.source);
     writeFileSync(changelogPath, changelog);
     const paths = [...releaseFiles.map((file) => file.relativePath), 'CHANGELOG.md'];
     git(options.root, ['add', '--', ...paths]);

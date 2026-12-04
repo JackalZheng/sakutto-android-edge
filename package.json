@@ -55,6 +55,9 @@
     "i18n:draft": "node scripts/i18n/generate-locale.mjs",
     "i18n:fill": "node scripts/i18n/fill-missing-locales.ts",
     "release": "node scripts/release/cli.ts",
+    "release:libraries": "node scripts/release/libraries.ts",
+    "api:check": "node scripts/public-api.ts --check",
+    "api:update": "node scripts/public-api.ts --write",
     "pdfjs": "node scripts/sync-pdfjs.mjs",
     "font:sync": "node scripts/sync-export-font.mjs",
     "bench:pdf": "node scripts/bench/pdf-run.ts",
@@ -70,6 +73,7 @@
     "bench:image-paper": "node --experimental-transform-types --no-warnings --import ./scripts/bench/register-ts.mjs scripts/bench/image-paper-ocr.ts"
   },
   "devDependencies": {
+    "@changesets/cli": "^3.1.0",
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.65.1",
     "@sveltejs/vite-plugin-svelte": "^6.2.4",
