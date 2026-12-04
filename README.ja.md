@@ -24,12 +24,12 @@ PLaMo が対応する 53 言語では、訳文はすべて PLaMo が生成しま
 - [Sakutto を選ぶ理由](#sakutto-を選ぶ理由)
 - [機能](#機能)
 - [インストール](#インストール)
-- [npm ライブラリ](#npm-ライブラリ)
 - [ショートカット](#ショートカット)
 - [よくある質問](#よくある質問)
 - [プライバシー](#プライバシー)
 - [権限](#権限)
 - [開発](#開発)
+- [ライブラリ](#ライブラリ)
 - [貢献](#貢献)
 - [支援](#支援)
 - [コントリビューター](#コントリビューター)
@@ -144,21 +144,6 @@ Sakutto は両方のストアで公開しています。
 3. PLaMo のライセンスに同意し、初回だけのモデルのダウンロードが終わるまで待ちます。そのあとは端末内で翻訳され、オフラインでも使えます。
 
 アカウントは不要です。モデルの重みは、このリポジトリにもストアのパッケージにも含まれません。
-
-## npm ライブラリ
-
-Sakutto の主役はブラウザ拡張機能です。開発者向けには、拡張機能で使っている TypeScript の構成部品を `@sakutto/*` パッケージとして npm に公開しています。
-
-| 用途                                      | インストール                                                             |
-| ----------------------------------------- | ------------------------------------------------------------------------ |
-| ブラウザで PLaMo 翻訳                     | `npm install @sakutto/core @sakutto/models @sakutto/runtime-wllama`      |
-| ブラウザで PP-OCRv6 OCR                   | `npm install @sakutto/core @sakutto/models @sakutto/ocr onnxruntime-web` |
-| OpenAI 互換ローカルサーバーのクライアント | `npm install @sakutto/core`                                              |
-| PDF レイアウトとテキストフィット          | `npm install @sakutto/pdf`                                               |
-
-`@sakutto/core` はランタイムに依存しない翻訳パイプライン、プロンプト、バッチ処理、キャッシュ、ローカルサーバークライアントを持ちます。`@sakutto/models` は PLaMo と PP-OCRv6 の資産をダウンロード・検証します。`@sakutto/runtime-wllama` はブラウザで PLaMo を動かし、`@sakutto/ocr` は OCR パイプライン、`@sakutto/pdf` は純粋な PDF レイアウト関数を提供します。ブラウザと Node.js の動く例は [npm SDK ドキュメント](https://sakutto.jammaru.com/docs/sdk/) と [examples](examples/) にあります。
-
-パッケージのコードは MIT ライセンスですが、モデルの重みは含まれていません。PLaMo は PLaMo Community License で配布されます。モデルをダウンロードする前に、利用者がライセンスを確認して同意する必要があります。
 
 ## ショートカット
 
@@ -306,6 +291,29 @@ pnpm bench:pdf --keep-cache  # プロファイルに残った訳を再利用
 **モデルは一度だけ。** `bench/.cache/pdf-profile` が拡張機能の保存内容を保持するので、546 MB のモデルは初回だけ取得し、以降はディスクから読みます。2 回目以降は `loaded from the profile` と表示し、何も要求しません。拡張機能は毎回 `bench/.cache/ext-live` に置きます。unpacked の ID はパスから決まり、その ID で私有ファイルシステムが分かれるため、別パスから読むとプロファイルにモデルのコピーが増えます。実行結果はコピー数を出し、2 つ以上なら警告します。何もないところからやり直すときはプロファイルのディレクトリを消します。
 
 </details>
+
+## ライブラリ
+
+Sakutto の再利用できる部分は `@sakutto/*` パッケージとして npm で公開しており、ほかのアプリケーションでも必要な部分だけを使えます。主役はブラウザ拡張機能のままです。
+
+| パッケージ                                                                         | 用途                                                                                                                              |
+| ---------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| [`@sakutto/core`](https://www.npmjs.com/package/@sakutto/core)                     | ランタイムに依存しない PLaMo 翻訳パイプライン。プロンプト、バッチ処理、スケジューリング、キャッシュ、ローカルサーバーランタイム。 |
+| [`@sakutto/models`](https://www.npmjs.com/package/@sakutto/models)                 | PLaMo と PP-OCRv6 のモデルを検証してダウンロード。再開可能なストレージアダプター。                                                |
+| [`@sakutto/runtime-wllama`](https://www.npmjs.com/package/@sakutto/runtime-wllama) | Sakutto の patched wllama ビルドで PLaMo GGUF モデルを動かすブラウザランタイム。                                                  |
+| [`@sakutto/ocr`](https://www.npmjs.com/package/@sakutto/ocr)                       | 純粋な PP-OCRv6 パイプラインと ONNX Runtime Web アダプター。                                                                      |
+| [`@sakutto/pdf`](https://www.npmjs.com/package/@sakutto/pdf)                       | Sakutto の PDF リーダーから切り出した、純粋な PDF レイアウトとテキストフィットのヘルパー。                                        |
+
+| 用途                                      | インストール                                                             |
+| ----------------------------------------- | ------------------------------------------------------------------------ |
+| ブラウザで PLaMo 翻訳                     | `npm install @sakutto/core @sakutto/models @sakutto/runtime-wllama`      |
+| ブラウザで PP-OCRv6 OCR                   | `npm install @sakutto/core @sakutto/models @sakutto/ocr onnxruntime-web` |
+| OpenAI 互換ローカルサーバーのクライアント | `npm install @sakutto/core`                                              |
+| PDF レイアウトとテキストフィット          | `npm install @sakutto/pdf`                                               |
+
+[npm SDK ドキュメント](https://sakutto.jammaru.com/docs/sdk/) と、ブラウザと Node.js 向けの動く例 [examples](examples/) を参照してください。パッケージのコードは MIT ライセンスですが、モデルの重みは含まれていません。PLaMo は PLaMo Community License で配布され、モデルをダウンロードする前に利用者がライセンスを確認して同意する必要があります。
+
+各パッケージの README は [`packages/`](packages/) 配下（`packages/<name>/README.md`）にあり、設計の背景は [`docs/design/core-library.md`](docs/design/core-library.md) にあります。5 つのパッケージは同じバージョンで、`libs-v*` タグから拡張機能と一緒にリリースします。手順は [`docs/RELEASING.md`](docs/RELEASING.md) にあります。
 
 ## 貢献
 

@@ -24,12 +24,12 @@ For PLaMo's 53 languages, every translated line comes from PLaMo. On Chrome, Chr
 - [Why Sakutto](#why-sakutto)
 - [Features](#features)
 - [Install](#install)
-- [npm libraries](#npm-libraries)
 - [Shortcuts](#shortcuts)
 - [FAQ](#faq)
 - [Privacy](#privacy)
 - [Permissions](#permissions)
 - [Development](#development)
+- [Libraries](#libraries)
 - [Contributing](#contributing)
 - [Support](#support)
 - [Contributors](#contributors)
@@ -144,21 +144,6 @@ Sakutto is published on both stores:
 3. Accept the PLaMo licence and let the one-time model download finish. After that, translation runs on your device and works offline.
 
 No account is needed. The model weights are not in this repository or in the store package.
-
-## npm libraries
-
-The browser extension is the main Sakutto product. For developers, the TypeScript building blocks used by the extension are also published on npm as `@sakutto/*` packages:
-
-| Use case                              | Install                                                                  |
-| ------------------------------------- | ------------------------------------------------------------------------ |
-| Browser translation with PLaMo        | `npm install @sakutto/core @sakutto/models @sakutto/runtime-wllama`      |
-| Browser OCR with PP-OCRv6             | `npm install @sakutto/core @sakutto/models @sakutto/ocr onnxruntime-web` |
-| OpenAI-compatible local server client | `npm install @sakutto/core`                                              |
-| PDF layout and text fitting helpers   | `npm install @sakutto/pdf`                                               |
-
-`@sakutto/core` contains the runtime-independent translation pipeline, prompts, batching, caching, and local-server client. `@sakutto/models` downloads and verifies PLaMo and PP-OCRv6 assets. `@sakutto/runtime-wllama` runs PLaMo in a browser, `@sakutto/ocr` provides the OCR pipeline, and `@sakutto/pdf` provides pure PDF layout helpers. See the [npm SDK documentation](https://sakutto.jammaru.com/en/docs/sdk/) and the runnable [examples](examples/) for browser and Node.js setups.
-
-The package code is MIT-licensed, but model weights are not included. PLaMo remains under the PLaMo Community License; users must review and accept it before a model download.
 
 ## Shortcuts
 
@@ -304,6 +289,29 @@ pnpm bench:pdf --keep-cache  # reuse translations already in the profile
 **One model, downloaded once.** The profile at `bench/.cache/pdf-profile` keeps what the extension stored in it, so the 546 MB model is fetched on the first run and loaded from disk afterwards; a later run prints `loaded from the profile` and requests nothing. The extension is always staged at `bench/.cache/ext-live` because an unpacked extension's ID comes from its path, and its private file system is keyed by that ID — loading a build from a second path would put a second copy of the model in the same profile. The run reports how many copies it found (`1 copy of the model on disk`) and warns when it is more. Delete the profile directory to start from nothing.
 
 </details>
+
+## Libraries
+
+Reusable parts of Sakutto are published on npm as separate `@sakutto/*` packages, so other applications can use only the pieces they need. The browser extension remains the main product.
+
+| Package                                                                            | Purpose                                                                                                                         |
+| ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| [`@sakutto/core`](https://www.npmjs.com/package/@sakutto/core)                     | Runtime-independent PLaMo translation pipeline for Sakutto: prompts, batching, scheduling, caching, and a local-server runtime. |
+| [`@sakutto/models`](https://www.npmjs.com/package/@sakutto/models)                 | Verified PLaMo and PP-OCRv6 model downloads with resumable storage adapters for Sakutto.                                        |
+| [`@sakutto/runtime-wllama`](https://www.npmjs.com/package/@sakutto/runtime-wllama) | Browser runtime for running PLaMo GGUF models with Sakutto's patched wllama build.                                              |
+| [`@sakutto/ocr`](https://www.npmjs.com/package/@sakutto/ocr)                       | Pure PP-OCRv6 pipeline and ONNX Runtime Web adapter for Sakutto.                                                                |
+| [`@sakutto/pdf`](https://www.npmjs.com/package/@sakutto/pdf)                       | Pure PDF layout and text fitting helpers extracted from Sakutto's PDF reader.                                                   |
+
+| Use case                              | Install                                                                  |
+| ------------------------------------- | ------------------------------------------------------------------------ |
+| Browser translation with PLaMo        | `npm install @sakutto/core @sakutto/models @sakutto/runtime-wllama`      |
+| Browser OCR with PP-OCRv6             | `npm install @sakutto/core @sakutto/models @sakutto/ocr onnxruntime-web` |
+| OpenAI-compatible local server client | `npm install @sakutto/core`                                              |
+| PDF layout and text fitting helpers   | `npm install @sakutto/pdf`                                               |
+
+See the [npm SDK documentation](https://sakutto.jammaru.com/en/docs/sdk/) and the runnable [examples](examples/) for browser and Node.js setups. The package code is MIT-licensed, but model weights are not included; PLaMo remains under the PLaMo Community License, which users must review and accept before a model download.
+
+Each package has its own README under [`packages/`](packages/) (`packages/<name>/README.md`); the design rationale is in [`docs/design/core-library.md`](docs/design/core-library.md). All five packages share one version and are released together with the extension from a `libs-v*` tag; see [`docs/RELEASING.md`](docs/RELEASING.md).
 
 ## Contributing
 
