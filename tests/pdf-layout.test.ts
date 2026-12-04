@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { extractPage, type PdfPage } from '@/pdf/extract';
 import type { FigureAreas } from '@/pdf/figures';
 import { hasSourceProse } from '@/pdf/language';
-import { groupLines, type TextPiece } from '@/pdf/lines';
+import { groupLines, lineFrom, type TextPiece } from '@/pdf/lines';
 import {
   isCodeToken,
   isMisclassifiedFigureProse,
@@ -60,6 +60,80 @@ function piece(
     displayed: 0,
   };
 }
+
+describe('figure captions overlapped by plot text', () => {
+  it('rejoins caption fragments across rows and keeps axis text and ticks in the artwork', () => {
+    const plot = (text: string, x: number, baseline: number, width: number) => ({
+      ...piece(text, x, baseline, width),
+      fontName: 'plot',
+    });
+    const lines = [
+      lineFrom([
+        piece('Fig. 2.', 48, 220, 28, { bold: true }),
+        piece('The instrument spectrum for the central galaxy.', 80, 220, 196),
+        plot('2', 104, 218.5, 5),
+      ]),
+      lineFrom([piece('(Left) Observed data and', 280, 220, 110), plot('6.6', 300, 218.5, 10)]),
+      lineFrom([
+        piece('the best-fit', 48, 232, 50),
+        { ...piece('bapec', 102, 232, 25, { italic: true }), fontName: 'italic' },
+        piece('model are shown. (Right) The same spectrum,', 131, 232, 258),
+        plot('Energy (keV)', 160, 228, 53),
+        plot('Energy (keV)', 310, 228, 53),
+      ]),
+      lineFrom([piece('zoomed into the iron line.', 48, 244, 116)]),
+      lineFrom([piece('Alt text: The panels show spectra and residuals.', 48, 256, 310)]),
+    ];
+    const layout = layoutPage(lines);
+
+    expect(
+      layout.blocks.filter((block) => block.role === 'caption').map((block) => block.text),
+    ).toEqual([
+      'Fig. 2. The instrument spectrum for the central galaxy. (Left) Observed data and the best-fit bapec model are shown. (Right) The same spectrum, zoomed into the iron line.',
+    ]);
+    expect(layout.blocks.some((block) => block.text.startsWith('Alt text:'))).toBe(true);
+    expect(
+      layout.skipped.filter((block) => block.role === 'figure-label').map((block) => block.text),
+    ).toEqual(['2', '6.6', 'Energy (keV)', 'Energy (keV)']);
+    expect(orphanLineCount(lines, layout)).toBe(0);
+  });
+
+  it('splits off a small repeated legend but retains a short uppercase caption ending', () => {
+    const lines = [
+      lineFrom([
+        piece('Figure 5: Candidate-neighbor selection strategies used by', 54, 186, 241),
+        { ...piece('Candidate neighbors', 90, 186, 41, { em: 5 }), fontName: 'legend-left' },
+        { ...piece('Candidate neighbors', 96, 186, 41, { em: 5 }), fontName: 'legend-right' },
+      ]),
+      lineFrom([
+        piece('NAP and FNAP.', 54, 198, 64),
+        { ...piece('Non-Isolated Nodes', 90, 196, 38, { em: 5 }), fontName: 'legend-left' },
+      ]),
+    ];
+    const layout = layoutPage(lines);
+
+    expect(layout.blocks.map((block) => [block.role, block.text])).toEqual([
+      ['caption', 'Figure 5: Candidate-neighbor selection strategies used by NAP and FNAP.'],
+    ]);
+    expect(orphanLineCount(lines, layout)).toBe(0);
+  });
+
+  it('does not remove an inline alternate font without repeated overlapping labels', () => {
+    const lines = [
+      lineFrom([
+        piece('Figure 5: The estimates for the main', 54, 186, 160),
+        { ...piece('energy band', 218, 186, 59, { italic: true }), fontName: 'italic' },
+        piece('are shown.', 281, 186, 47),
+      ]),
+    ];
+    const layout = layoutPage(lines);
+
+    expect(layout.blocks.map((block) => block.text)).toEqual([
+      'Figure 5: The estimates for the main energy band are shown.',
+    ]);
+    expect(layout.skipped).toHaveLength(0);
+  });
+});
 
 describe('groupLines', () => {
   it('puts pieces on one baseline into one line', () => {
