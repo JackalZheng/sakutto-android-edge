@@ -33,6 +33,8 @@ export interface FitRequest {
    * rectangle as a single line instead of wrapping into the drawing around it.
    */
   singleLine?: boolean | undefined;
+  /** Retry an already-small, multiline Japanese label inside its original rectangle. */
+  compactLabel?: boolean | undefined;
   /** Optional top-left cutout so opening lines wrap beside a floated inline image. */
   floatInset?: { width: number; height: number } | undefined;
 }
@@ -104,6 +106,11 @@ const MAX_GROWTH = 2.2;
  * not collide.
  */
 const CJK_MIN_LEADING = 1.22;
+// A small diagram label may need a third row. At 1em, the Japanese glyphs still have a
+// full line box and can use the available height without spreading into the drawing.
+const COMPACT_LABEL_LEADING = 1;
+const COMPACT_LABEL_MIN_FONT_SIZE = 4.8;
+const COMPACT_LABEL_MIN_SCALE = 0.6;
 /** A fit is allowed to miss the space available by this much, in points. */
 const SLACK = 1;
 /**
@@ -134,8 +141,10 @@ export function fitText(
   text: string,
   target: 'ja' | 'en' | 'other',
 ): FitResult {
-  const leading =
-    target === 'ja'
+  const compactLabel = target === 'ja' && request.role === 'label' && request.compactLabel === true;
+  const leading = compactLabel
+    ? COMPACT_LABEL_LEADING
+    : target === 'ja'
       ? request.fontSize < 8
         ? CJK_MIN_LEADING
         : Math.max(request.lineHeight, CJK_MIN_LEADING)
@@ -146,7 +155,12 @@ export function fitText(
   const extraLine = request.fontSize * leading;
   const growthCap = Math.max(request.box.height * MAX_GROWTH, extraLine);
   const ceiling = request.box.height + Math.min(request.growBudget, growthCap);
-  const minimum = minFontFor(request);
+  const minimum = compactLabel
+    ? Math.max(
+        request.fontSize * COMPACT_LABEL_MIN_SCALE,
+        Math.min(request.fontSize, COMPACT_LABEL_MIN_FONT_SIZE),
+      )
+    : minFontFor(request);
   const kinsoku = target === 'ja';
 
   const candidates: number[] = [];
@@ -200,7 +214,8 @@ export function fitText(
       continue;
     }
     const layout = lineLayout(lines.length, size, leading, ceiling);
-    if (layout.height <= ceiling + SLACK) {
+    // A label can sit directly above an arrow or another diagram element.
+    if (layout.height <= ceiling + (compactLabel ? 0.5 : SLACK)) {
       best = {
         fontSize: size,
         lines,

@@ -159,7 +159,7 @@ export function fitTranslation(
   translation: string,
   target: PlaceRequest['target'],
   measure: (text: string, size: number) => number,
-  obstacles: readonly Box[],
+  obstacles: readonly PlacementObstacle[],
   pageWidth: number,
   pageHeight: number,
 ): FitResult {
@@ -175,7 +175,11 @@ export function fitTranslation(
   const room = block.room.width > 0 ? block.room.width : block.box.width;
   const expandedWidth =
     pageWidth > 0 && columnCap === null && width > Math.min(room, block.box.width);
-  const fitAt = (width: number, singleLine = block.singleLine): FitResult => ({
+  const fitAt = (
+    width: number,
+    singleLine = block.singleLine,
+    compactLabel = false,
+  ): FitResult => ({
     ...fitText(
       {
         box: fitBox(block, width),
@@ -186,6 +190,7 @@ export function fitTranslation(
         measure,
         role: block.role,
         singleLine,
+        ...(compactLabel ? { compactLabel } : {}),
         ...(block.floatInset ? { floatInset: block.floatInset } : {}),
       },
       translation,
@@ -203,6 +208,54 @@ export function fitTranslation(
     lineOverflows(fit, limit, (text) => measure(text, fit.fontSize))
   ) {
     fit = fitAt(Math.max(1, limit));
+  }
+
+  // Small diagram labels already span two source rows. A more compact retry can use those
+  // rows without borrowing space from the drawing or shrinking a neighbouring table cell.
+  if (
+    !fit.fits &&
+    target === 'ja' &&
+    block.role === 'label' &&
+    block.tableCell !== true &&
+    block.writing === 0 &&
+    block.singleLine !== true &&
+    block.lines.length === 2 &&
+    block.fontSize <= 9
+  ) {
+    // The source ink already occupies this width. A gutter estimate may shave off the
+    // last part of the label even when the actual neighbouring boxes leave it clear.
+    const compactWidth = block.box.width;
+    const compactLimit = columnRefitEligible(block, pageWidth)
+      ? paintLineLimit(block, compactWidth, drawnX, pageWidth, false)
+      : compactWidth;
+    const compact = {
+      ...fitAt(Math.max(1, Math.min(compactWidth, compactLimit)), false, true),
+      expandedWidth: false,
+    };
+    if (
+      compact.fits &&
+      !lineOverflows(compact, compact.width, (text) => measure(text, compact.fontSize))
+    ) {
+      const drawn = drawnBox(block, compact, compact.width, pageWidth);
+      const core = { ...drawn, height: Math.max(block.box.height, compact.height) };
+      if (
+        !obstacles.some((obstacle) => {
+          if (obstacle === block.box || intersectionArea(core, obstacle) < OVERLAP_AREA) {
+            return false;
+          }
+          // The artwork behind an existing label is safe to cover inside the same frame.
+          return !(
+            obstacle.artwork === true &&
+            obstacle.x <= Math.min(block.box.x, core.x) &&
+            obstacle.y <= core.y &&
+            boxRight(obstacle) >= Math.max(boxRight(block.box), boxRight(core)) &&
+            boxBottom(obstacle) >= boxBottom(core)
+          );
+        })
+      ) {
+        return compact;
+      }
+    }
   }
 
   if (
@@ -247,6 +300,8 @@ export function fitTranslation(
 /** A page obstacle skipped by translation. It occupies space, but unlike a translated block it cannot grow downward. */
 export interface PlacementObstacle extends Box {
   fixed?: boolean | undefined;
+  /** A figure or image area, as opposed to text that must stay visible. */
+  artwork?: true;
 }
 
 /** Every box that occupies space on the page: translatable blocks, skipped blocks, figures. */
@@ -254,7 +309,7 @@ export function pageObstacles(layout: PageLayout): PlacementObstacle[] {
   return [
     ...layout.blocks.map((block) => block.box),
     ...layout.skipped.map((block) => ({ ...block.box, fixed: true })),
-    ...(layout.obstacles ?? []),
+    ...(layout.obstacles ?? []).map((box) => ({ ...box, artwork: true as const })),
   ];
 }
 

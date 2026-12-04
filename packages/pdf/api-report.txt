@@ -161,6 +161,8 @@ export interface FitRequest {
      * rectangle as a single line instead of wrapping into the drawing around it.
      */
     singleLine?: boolean | undefined;
+    /** Retry an already-small, multiline Japanese label inside its original rectangle. */
+    compactLabel?: boolean | undefined;
     /** Optional top-left cutout so opening lines wrap beside a floated inline image. */
     floatInset?: {
         width: number;

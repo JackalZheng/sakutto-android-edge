@@ -319,10 +319,7 @@ export class PdfSession {
   /** Page width in points, used when a paragraph may wrap into unused space on its right. */
   private readonly pageWidths = new Map<number, number>();
   /** Drawn areas that occupy space even when they hold no text: figure images. */
-  private readonly obstacles = new Map<
-    number,
-    readonly { x: number; y: number; width: number; height: number }[]
-  >();
+  private readonly obstacles = new Map<number, readonly PlacementObstacle[]>();
   private readonly queue = new PriorityQueue<Job>();
   private running = 0;
   /**
@@ -372,7 +369,10 @@ export class PdfSession {
     const height = pageHeight > 0 ? pageHeight : layout.pageHeight;
     if (height > 0) this.pageHeights.set(index, height);
     if ((layout.pageWidth ?? 0) > 0) this.pageWidths.set(index, layout.pageWidth);
-    this.obstacles.set(index, layout.obstacles ?? []);
+    this.obstacles.set(
+      index,
+      (layout.obstacles ?? []).map((box) => ({ ...box, artwork: true })),
+    );
     this.pageLanguages.set(index, pdfPageLanguage(layout.blocks));
     const states: BlockState[] = layout.blocks.map((block) => ({
       block,
