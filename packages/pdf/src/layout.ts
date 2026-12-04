@@ -399,7 +399,11 @@ export function layoutPage(
   for (const caption of recovered) {
     const box = unionBox(caption.lines.map((line) => line.box));
     if (!box) continue;
-    const column = pageGutter !== undefined && box.x >= pageGutter ? 1 : 0;
+    let column = 0;
+    if (pageGutter !== undefined) {
+      if (box.x >= pageGutter) column = 1;
+      else if (boxRight(box) > pageGutter) column = -1;
+    }
     const block = buildBlock(
       caption.lines,
       box,

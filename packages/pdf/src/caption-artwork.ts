@@ -66,39 +66,49 @@ function recoverCaption(anchor: TextLine, pieces: readonly TextPiece[]): Recover
   const firstRow = nearby
     .filter(
       (piece) =>
-        piece.fontName === prose.fontName && Math.abs(piece.baseline - prose.baseline) <= em * 0.12,
+        Math.abs(piece.baseline - prose.baseline) <= em * 0.12 &&
+        Math.abs(piece.size - em) <= em * 0.25,
     )
     .sort((a, b) => a.box.x - b.box.x);
-  // Use an unbroken row to bound the caption, even on a page with another column beside it.
-  let right = boxRight(prose.box);
-  for (const piece of firstRow) {
-    if (piece.box.x > right + em * 0.85) break;
-    right = Math.max(right, boxRight(piece.box));
-  }
-  const inCaption = nearby.filter((piece) => boxRight(piece.box) <= right + em * 0.2);
-  const bodyRuns = inCaption.filter((piece) => piece.fontName === prose.fontName);
-  const labelFonts = repeatedPlotFonts(inCaption, bodyRuns, prose);
+  const provisionalRight = captionRowRight(prose, firstRow);
+  const provisional = nearby.filter((piece) => boxRight(piece.box) <= provisionalRight + em * 0.2);
+  const labelFonts = repeatedPlotFonts(provisional, prose);
   if (labelFonts.size === 0) return null;
+
+  // A plot run may have bridged a gap to the next column in the provisional row.
+  const right = captionRowRight(
+    prose,
+    firstRow.filter((piece) => !labelFonts.has(piece.fontName)),
+  );
+  const inCaption = provisional.filter((piece) => boxRight(piece.box) <= right + em * 0.2);
+  if (right < provisionalRight && repeatedPlotFonts(inCaption, prose).size !== labelFonts.size) {
+    return null;
+  }
+  const captionRuns = inCaption.filter((piece) => !labelFonts.has(piece.fontName));
+  const bodyRuns = inCaption.filter((piece) => piece.fontName === prose.fontName);
+  const leftStarts = captionRuns.filter(
+    (piece) =>
+      Math.abs(piece.box.x - left) <= em * 0.2 &&
+      (piece.math || Math.abs(piece.size - em) <= em * 0.25),
+  );
 
   const rows: TextLine[] = [];
   let baseline = prose.baseline;
   while (true) {
-    const rowPieces = inCaption.filter(
-      (piece) =>
-        !labelFonts.has(piece.fontName) && Math.abs(piece.baseline - baseline) <= em * 0.12,
+    const rowPieces = captionRuns.filter(
+      (piece) => Math.abs(piece.baseline - baseline) <= em * 0.12,
     );
-    // Retain offset inline notation next to the end of a caption run.
-    for (const piece of inCaption) {
+    // Retain offset inline notation next to a caption run, including a leading symbol.
+    for (const piece of captionRuns) {
       if (
         piece.math &&
-        !labelFonts.has(piece.fontName) &&
         Math.abs(piece.baseline - baseline) > em * 0.12 &&
         Math.abs(piece.baseline - baseline) <= em * 0.35 &&
-        rowPieces.some(
-          (run) =>
-            piece.box.x >= boxRight(run.box) - em * 0.2 &&
-            piece.box.x <= boxRight(run.box) + em * 0.35,
-        )
+        rowPieces.some((run) => {
+          const gap =
+            Math.max(piece.box.x, run.box.x) - Math.min(boxRight(piece.box), boxRight(run.box));
+          return gap >= -em * 0.2 && gap <= em * 0.35;
+        })
       )
         rowPieces.push(piece);
     }
@@ -110,10 +120,22 @@ function recoverCaption(anchor: TextLine, pieces: readonly TextPiece[]): Recover
     // with a period even though the caption continues on the next line.
     if (SENTENCE_END.test(row.text) && boxRight(row.box) - left < (right - left) * 0.85) break;
     let next = Infinity;
-    for (const piece of bodyRuns) {
-      const gap = piece.baseline - baseline;
-      if (Math.abs(piece.box.x - left) <= em * 0.2 && gap >= em * 0.65 && gap <= em * 1.6) {
-        next = Math.min(next, piece.baseline);
+    for (const run of bodyRuns) {
+      const gap = run.baseline - baseline;
+      if (
+        gap >= em * 0.65 &&
+        gap <= em * 1.6 &&
+        leftStarts.some((start) => {
+          const offset = Math.abs(start.baseline - run.baseline);
+          if (offset <= em * 0.12) return true;
+          return (
+            start.math &&
+            offset <= em * 0.35 &&
+            Math.abs(run.box.x - boxRight(start.box)) <= em * 0.35
+          );
+        })
+      ) {
+        next = Math.min(next, run.baseline);
       }
     }
     if (!Number.isFinite(next)) break;
@@ -133,16 +155,24 @@ function recoverCaption(anchor: TextLine, pieces: readonly TextPiece[]): Recover
   return { lines: rows, artwork };
 }
 
-function repeatedPlotFonts(
-  pieces: readonly TextPiece[],
-  bodyRuns: readonly TextPiece[],
-  prose: TextPiece,
-): Set<string> {
+/** Bound the caption by its uninterrupted first row, even beside another column. */
+function captionRowRight(prose: TextPiece, firstRow: readonly TextPiece[]): number {
+  let right = boxRight(prose.box);
+  for (const piece of firstRow) {
+    if (piece.box.x > right + prose.size * 0.85) break;
+    right = Math.max(right, boxRight(piece.box));
+  }
+  return right;
+}
+
+function repeatedPlotFonts(pieces: readonly TextPiece[], prose: TextPiece): Set<string> {
+  const bodyRuns = pieces.filter((piece) => piece.fontName === prose.fontName);
   const labels = new Map<string, TextPiece[]>();
   for (const piece of pieces) {
     if (
       piece.fontName === prose.fontName ||
       piece.math ||
+      // Require evidence near the caption opening before separating artwork.
       piece.baseline > prose.baseline + prose.size * 1.6 ||
       !PLOT_LABEL.test(piece.text) ||
       !bodyRuns.some((run) => {
