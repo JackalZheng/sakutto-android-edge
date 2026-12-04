@@ -555,6 +555,75 @@ describe('layoutPage', () => {
     expect(layout.blocks[1]?.text).toBe('A reader who wants an article and reads on for a while.');
   });
 
+  it.each([
+    ['6 Theoretical Analysis', '6.1 Communication Cost', true],
+    ['6 理論解析', '6.1 通信コスト', true],
+    ['6 Reconstruction', '6.1 3D Reconstruction', true],
+    ['6 Clustering', '6.1 k-Means', true],
+    ['3 SEMREUSE: SYSTEM DESIGN', '3.1 Framework Overview', true],
+    ['8 DISCUSSION & FUTURE WORK', '8.1 Generalization & Limitations', true],
+    ['1 A Section Title', '12 Models in Practice', false],
+  ])('tests the numbered heading boundary between %s and %s', (parent, next, separate) => {
+    const lines = groupLines([
+      piece('The first paragraph sets out the purpose of this experiment.', 40, 82, 240, { em: 9 }),
+      piece(parent, 40, 100, 119, { em: 10.9 }),
+      piece(next, 40, 115.7, 133, { em: 10.9 }),
+      piece('The analysis describes the cost of a single query.', 40, 135, 240, { em: 9 }),
+      piece('It compares its cost with that of the original technique.', 40, 146, 235, { em: 9 }),
+    ]);
+    const { blocks } = layoutPage(lines);
+    expect(blocks.filter(({ role }) => role === 'heading').map(({ text }) => text)).toEqual(
+      separate ? [parent, next] : [`${parent} ${next}`],
+    );
+  });
+
+  it('translates a numbered parent heading when spacing already separates its subsection', () => {
+    const parent = '3 SEMREUSE: SYSTEM DESIGN';
+    const child = '3.1 Framework Overview';
+    const lines = groupLines([
+      piece('The first paragraph sets out the purpose of this experiment.', 40, 87, 240, { em: 9 }),
+      piece(parent, 40, 100, 119, { em: 10.9 }),
+      piece(child, 40, 117, 133, { em: 10.9 }),
+      piece('The analysis describes the cost of a single query.', 40, 130, 240, { em: 9 }),
+      piece('It compares its cost with that of the original technique.', 40, 141, 235, { em: 9 }),
+      piece('It compares the systems across several measured examples.', 40, 152, 235, { em: 9 }),
+      piece('Finally it reports the measured accuracy of each method.', 40, 163, 232, { em: 9 }),
+    ]);
+    const { blocks } = layoutPage(lines);
+    expect(blocks.filter(({ role }) => role === 'heading').map(({ text }) => text)).toEqual([
+      parent,
+      child,
+    ]);
+  });
+
+  it('still keeps an unpaired numbered row of values out of translation', () => {
+    const text = '3 TS 0.87 0.62 0.58';
+    const lines = groupLines([
+      piece('The first paragraph sets out the purpose of this experiment.', 40, 82, 240, { em: 9 }),
+      piece(text, 40, 100, 119, { em: 10.9 }),
+      piece('The analysis describes the cost of a single query.', 40, 124, 240, { em: 9 }),
+      piece('It compares its cost with that of the original technique.', 40, 135, 235, { em: 9 }),
+    ]);
+    const { blocks, skipped } = layoutPage(lines);
+    expect(blocks.some((block) => block.text.includes(text))).toBe(false);
+    expect(skipped.some((block) => block.text === text)).toBe(true);
+  });
+
+  it('keeps a wrapped parent heading together and separates the following subsection', () => {
+    const lines = groupLines([
+      piece('3.2 A Longer Section Title', 40, 100, 155, { em: 11 }),
+      piece('That Wraps Onto Another Line', 40, 114, 155, { em: 11 }),
+      piece('3.2.1 Results of the Experiment', 40, 128, 158, { em: 11 }),
+      piece('The discussion starts with a description of the test.', 40, 152, 250),
+      piece('It continues with the results below.', 40, 164, 180),
+    ]);
+    const { blocks } = layoutPage(lines);
+    expect(blocks.filter(({ role }) => role === 'heading').map(({ text }) => text)).toEqual([
+      '3.2 A Longer Section Title That Wraps Onto Another Line',
+      '3.2.1 Results of the Experiment',
+    ]);
+  });
+
   it('reports the body size as the size most letters are set in', () => {
     const lines = groupLines([
       piece('A title that is set large', 40, 80, 260, { em: 18 }),
