@@ -1,4 +1,5 @@
 import { boxRight } from './geometry';
+import { groupByBaseline } from './gaps';
 import { lineFrom, type TextLine, type TextPiece } from './lines';
 
 const FIGURE_CAPTION = /^Fig(?:ure)?\.?\s*\d+[a-z]?\s*[:.]/iu;
@@ -86,13 +87,16 @@ function recoverCaption(
 
   // A plot run may have bridged a gap to the next column in the provisional row.
   const provisionalBody = provisional.filter((piece) => piece.fontName === prose.fontName);
+  const bodyRows = groupByBaseline(provisionalBody.map((piece) => lineFrom([piece]))).map((row) =>
+    row.toSorted((left, right) => left.box.x - right.box.x),
+  );
   // A confirmed plot font can also be used for an inline caption word. Require the
   // individual run to cover caption ink; a tick may overlap only part of a prose run.
   const artworkRuns = new Set(
     provisional.filter(
       (piece) =>
         labelFonts.has(piece.fontName) &&
-        provisionalBody.some((run) => overlapsCaptionRun(piece, run, em, 0.5)),
+        bodyRows.some((row) => overlapsCaptionRow(piece, row, em)),
     ),
   );
   const firstCaptionRuns = firstRow.filter((piece) => !artworkRuns.has(piece));
@@ -269,12 +273,28 @@ function repeatedPlotFonts(pieces: readonly TextPiece[], prose: TextPiece): Set<
   return fonts;
 }
 
-function overlapsCaptionRun(piece: TextPiece, run: TextPiece, em: number, share = 0.75): boolean {
+function overlapsCaptionRow(piece: TextPiece, row: readonly TextLine[], em: number): boolean {
+  const right = boxRight(piece.box);
+  let covered = 0;
+  let end = piece.box.x;
+  for (const run of row) {
+    if (Math.abs(piece.baseline - run.baseline) > em * 0.55) continue;
+    const start = Math.max(end, run.box.x);
+    const stop = Math.min(right, boxRight(run.box));
+    if (stop <= start) continue;
+    covered += stop - start;
+    if (covered >= piece.box.width * 0.5) return true;
+    end = stop;
+  }
+  return false;
+}
+
+function overlapsCaptionRun(piece: TextPiece, run: TextPiece, em: number): boolean {
   const overlap =
     Math.min(boxRight(piece.box), boxRight(run.box)) - Math.max(piece.box.x, run.box.x);
   return (
     overlap > 0 &&
-    overlap >= piece.box.width * share &&
+    overlap >= piece.box.width * 0.75 &&
     Math.abs(piece.baseline - run.baseline) <= em * 0.55
   );
 }

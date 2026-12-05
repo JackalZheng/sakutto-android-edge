@@ -21,7 +21,7 @@ import type {
   TranslateSegment,
   TranslationChunk,
 } from '@sakutto/core/engine/types';
-import { lineFrom } from '@/pdf/lines';
+import { groupLines, lineFrom } from '@/pdf/lines';
 import { piece } from './support/pdf-pieces';
 
 function block(text: string, overrides: Partial<LayoutBlock> = {}): LayoutBlock {
@@ -95,6 +95,49 @@ function engineOf(
 }
 
 describe('PdfSession stream handling', () => {
+  it('keeps an axis tick that straddles two caption runs out of the translation', async () => {
+    const plot = (text: string, x: number, width: number) => ({
+      ...piece(text, x, 190, width),
+      fontName: 'plot',
+    });
+    const layout = layoutPage(
+      groupLines([
+        piece('Figure 4: Observations using', 49, 190, 168),
+        piece('the spectrum show the emission profile.', 221, 190, 227),
+        plot('6.5', 215, 10),
+        plot('Energy (keV)', 90, 54),
+        plot('Energy (keV)', 366, 54),
+      ]),
+      { images: [] },
+      { width: 620, height: 792, index: 1 },
+    );
+    expect(layout.skipped.map((block) => block.text).toSorted()).toEqual([
+      '6.5',
+      'Energy (keV)',
+      'Energy (keV)',
+    ]);
+    const requests: string[] = [];
+    const session = sessionOf(
+      engineOf(async function* (segments) {
+        for (const segment of segments) {
+          requests.push(segment.text);
+          yield { id: segment.id, final: '図4：観測スペクトルから放射の分布がわかります。' };
+        }
+      }),
+    );
+    session.addPage(1, layout);
+    await waitFor(() => session.pageBlocks(1).some(isPdfBlockSettled));
+
+    expect(requests).toEqual([
+      'Figure 4: Observations using the spectrum show the emission profile.',
+    ]);
+    expect(session.pageBlocks(1)[0]).toMatchObject({
+      block: { role: 'caption' },
+      state: 'done',
+      paint: true,
+    });
+  });
+
   it.each([
     { source: '2', shift: 2.5, painted: '²' },
     { source: '−2', shift: 4.5, painted: '⁻²' },

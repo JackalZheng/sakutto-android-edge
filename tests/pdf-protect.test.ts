@@ -23,6 +23,33 @@ function expectSourcePreserved(
 }
 
 describe('protectInlineMath', () => {
+  it.each([
+    { sign: '+', signBaseline: 100, expected: '¹²C+¹H' },
+    { sign: '−', signBaseline: 96, expected: '¹²C⁻¹H' },
+  ])(
+    'preserves the baseline of $sign next to a raised isotope number',
+    ({ sign, signBaseline, expected }) => {
+      const lines = [
+        lineFrom([
+          piece('The isotope expression is ', 40, 100, 120),
+          piece('12', 160, 96, 7, { em: 7 }),
+          piece('C', 167, 100, 7),
+          piece(sign, 174, signBaseline, 4, { em: signBaseline === 100 ? 10 : 7 }),
+          piece('1', 178, 96, 4, { em: 7 }),
+          piece('H', 182, 100, 7),
+          piece(' in the measured spectrum.', 189, 100, 140),
+        ]),
+      ];
+      const block = layoutPage(lines).blocks[0];
+      if (!block) throw new Error('expected a block');
+      const protectedText = protectInlineMath(block);
+
+      expect(restoreInlineMath(protectedText.text, protectedText.slots)).toBe(
+        `The isotope expression is ${expected} in the measured spectrum.`,
+      );
+    },
+  );
+
   it('protects a whole mathematical call when its name and closing parenthesis share prose runs', () => {
     const lines = groupLines([
       piece('Proof. The space Λ', 317, 431.1, 83),

@@ -255,17 +255,45 @@ function scriptCoreText(text: string): string {
   return match?.[1] ?? '';
 }
 
-function splitScriptSlot(text: string): { core: string; prefix: string; suffix: string } {
+function splitScriptSlot(
+  text: string,
+  pieces: readonly TextPiece[],
+  lineHeight: number,
+  baseline: number,
+): { core: string; prefix: string; suffix: string } {
   const core = scriptCoreText(text);
   if (core.length === 0) return { core: text, prefix: '', suffix: '' };
   let start = text.indexOf(core);
   if (start < 0) return { core: text, prefix: '', suffix: '' };
   const end = start + core.length;
   // A sign attached to a numeric exponent belongs to the script with its digits.
-  if (start > 0 && /^\p{Nd}+$/u.test(core) && /^[+−-]$/u.test(text.charAt(start - 1))) {
+  if (
+    start > 0 &&
+    /^\p{Nd}+$/u.test(core) &&
+    /^[+−-]$/u.test(text.charAt(start - 1)) &&
+    sharesNumericScriptBaseline(pieces, lineHeight, baseline)
+  ) {
     start -= 1;
   }
   return { core: text.slice(start, end), prefix: text.slice(0, start), suffix: text.slice(end) };
+}
+
+function sharesNumericScriptBaseline(
+  pieces: readonly TextPiece[],
+  lineHeight: number,
+  baseline: number,
+): boolean {
+  const index = pieces.findIndex((piece) => /\p{Nd}/u.test(piece.text));
+  const digit = pieces[index];
+  if (!digit || !isShiftedScript(digit, lineHeight, baseline)) return false;
+  if (/[+−-]\p{Nd}/u.test(digit.text)) return true;
+  const sign = pieces[index - 1];
+  return (
+    sign !== undefined &&
+    /[+−-]\s*$/u.test(sign.text) &&
+    Math.abs(sign.baseline - digit.baseline) <= lineHeight * 0.12 &&
+    Math.abs(sign.baseline - baseline) > scriptShiftThreshold(sign, lineHeight)
+  );
 }
 
 /** Formats a protected script slot for the painted cover (Unicode when possible). */
@@ -438,7 +466,9 @@ function protectMathRuns(
     const joined = joinPieces(run.pieces);
     const role = scriptRole(run.pieces, lineHeight, baseline);
     const split =
-      role !== 'none' ? splitScriptSlot(joined) : { core: joined, prefix: '', suffix: '' };
+      role !== 'none'
+        ? splitScriptSlot(joined, run.pieces, lineHeight, baseline)
+        : { core: joined, prefix: '', suffix: '' };
     const { core, prefix, suffix } = split;
     const slotText = role !== 'none' && core.length > 0 ? core : joined;
     const index = slots.length;
