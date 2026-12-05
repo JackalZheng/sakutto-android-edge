@@ -258,10 +258,14 @@ function scriptCoreText(text: string): string {
 function splitScriptSlot(text: string): { core: string; prefix: string; suffix: string } {
   const core = scriptCoreText(text);
   if (core.length === 0) return { core: text, prefix: '', suffix: '' };
-  const start = text.indexOf(core);
+  let start = text.indexOf(core);
   if (start < 0) return { core: text, prefix: '', suffix: '' };
   const end = start + core.length;
-  return { core, prefix: text.slice(0, start), suffix: text.slice(end) };
+  // A sign attached to a numeric exponent belongs to the script with its digits.
+  if (start > 0 && /^\p{Nd}+$/u.test(core) && /^[+−-]$/u.test(text.charAt(start - 1))) {
+    start -= 1;
+  }
+  return { core: text.slice(start, end), prefix: text.slice(0, start), suffix: text.slice(end) };
 }
 
 /** Formats a protected script slot for the painted cover (Unicode when possible). */

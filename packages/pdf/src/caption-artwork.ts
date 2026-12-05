@@ -131,13 +131,13 @@ function recoverCaption(
     for (const piece of captionRuns) {
       if (
         Math.abs(piece.baseline - baseline) > em * 0.12 &&
-        Math.abs(piece.baseline - baseline) <= em * 0.35 &&
+        Math.abs(piece.baseline - baseline) <= em * (piece.math ? 0.35 : 0.5) &&
         rowPieces.some((run) => {
           if (!piece.math) {
             const offset = piece.box.x - boxRight(run.box);
             return (
               piece.size <= run.size * 0.85 &&
-              /^[\p{L}\p{N}′+-]{1,3}$/u.test(piece.text.trim()) &&
+              /^[\p{L}\p{N}′+−-]{1,3}$/u.test(piece.text.trim()) &&
               sourceLines.get(piece) === sourceLines.get(run) &&
               offset >= -em * 0.2 &&
               offset <= em * 0.25

@@ -95,53 +95,59 @@ function engineOf(
 }
 
 describe('PdfSession stream handling', () => {
-  it('translates a caption word in a legend font and keeps a regular-font exponent', async () => {
-    const plotFont = 'plot';
-    const exponent = piece('2', 346, 187.5, 4, { em: 7 });
-    const layout = layoutPage(
-      [
-        lineFrom([
-          piece('Figure 4: Observations using the', 49, 190, 165),
-          { ...piece('ACIS', 217, 190, 22), fontName: plotFont },
-          piece('camera cover 20 cm', 243, 190, 103),
-          exponent,
-          piece('of the spectrum.', 354, 190, 94),
-          { ...piece('Energy (keV)', 90, 188, 54), fontName: plotFont },
-          { ...piece('Energy (keV)', 366, 188, 54), fontName: plotFont },
-          { ...piece('6.5', 295, 188, 14), fontName: plotFont },
-        ]),
-      ],
-      { images: [] },
-      { width: 620, height: 792, index: 1 },
-    );
-    expect(layout.blocks[0]?.lines[0]?.pieces).toContain(exponent);
-    expect(layout.skipped.map((block) => block.text).toSorted()).toEqual([
-      '6.5',
-      'Energy (keV)',
-      'Energy (keV)',
-    ]);
-    const requests: string[] = [];
-    const session = sessionOf(
-      engineOf(async function* (segments) {
-        for (const segment of segments) {
-          requests.push(segment.text);
-          yield { id: segment.id, final: '図4：ACISカメラの観測面積は<i0>です。' };
-        }
-      }),
-    );
-    session.addPage(1, layout);
-    await waitFor(() => session.pageBlocks(1).some(isPdfBlockSettled));
+  it.each([
+    { source: '2', shift: 2.5, painted: '²' },
+    { source: '−2', shift: 4.5, painted: '⁻²' },
+  ])(
+    'translates a caption word in a legend font and keeps exponent $source',
+    async ({ source, shift, painted }) => {
+      const plotFont = 'plot';
+      const exponent = piece(source, 346, 190 - shift, source.length * 4, { em: 7 });
+      const layout = layoutPage(
+        [
+          lineFrom([
+            piece('Figure 4: Observations using the', 49, 190, 165),
+            { ...piece('ACIS', 217, 190, 22), fontName: plotFont },
+            piece('camera cover 20 cm', 243, 190, 103),
+            exponent,
+            piece('of the spectrum.', 354, 190, 94),
+            { ...piece('Energy (keV)', 90, 188, 54), fontName: plotFont },
+            { ...piece('Energy (keV)', 366, 188, 54), fontName: plotFont },
+            { ...piece('6.5', 295, 188, 14), fontName: plotFont },
+          ]),
+        ],
+        { images: [] },
+        { width: 620, height: 792, index: 1 },
+      );
+      expect(layout.blocks[0]?.lines[0]?.pieces).toContain(exponent);
+      expect(layout.skipped.map((block) => block.text).toSorted()).toEqual([
+        '6.5',
+        'Energy (keV)',
+        'Energy (keV)',
+      ]);
+      const requests: string[] = [];
+      const session = sessionOf(
+        engineOf(async function* (segments) {
+          for (const segment of segments) {
+            requests.push(segment.text);
+            yield { id: segment.id, final: '図4：ACISカメラの観測面積は<i0>です。' };
+          }
+        }),
+      );
+      session.addPage(1, layout);
+      await waitFor(() => session.pageBlocks(1).some(isPdfBlockSettled));
 
-    expect(requests).toHaveLength(1);
-    expect(requests[0]).toContain('ACIS');
-    expect(requests[0]).not.toMatch(/Energy|6\.5/u);
-    expect(requests[0]).toContain('<i0>');
-    expect(session.pageBlocks(1)[0]).toMatchObject({
-      state: 'done',
-      paint: true,
-      translation: expect.stringContaining('²'),
-    });
-  });
+      expect(requests).toHaveLength(1);
+      expect(requests[0]).toContain('ACIS');
+      expect(requests[0]).not.toMatch(/Energy|6\.5/u);
+      expect(requests[0]).toContain('<i0>');
+      expect(session.pageBlocks(1)[0]).toMatchObject({
+        state: 'done',
+        paint: true,
+        translation: expect.stringContaining(painted),
+      });
+    },
+  );
 
   it('translates and paints both rows when an aligned caption continuation is ambiguous', async () => {
     const first = 'Figure 7: The measured spectrum fills the first measure.';
