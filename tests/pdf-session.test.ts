@@ -108,9 +108,10 @@ describe('PdfSession stream handling', () => {
       engineOf(async function* (segments) {
         for (const segment of segments) {
           requests.push(segment.text);
-          const index = inputs.indexOf(segment.text);
-          if (index < 0) throw new Error(`Unexpected translation input: ${segment.text}`);
-          yield { id: segment.id, final: outputs[index] };
+          const output = outputs[inputs.indexOf(segment.text)];
+          if (output === undefined)
+            throw new Error(`Unexpected translation input: ${segment.text}`);
+          yield { id: segment.id, final: output };
         }
       }),
     );
