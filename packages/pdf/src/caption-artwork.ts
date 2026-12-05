@@ -21,6 +21,9 @@ export function separateCaptionArtwork(lines: readonly TextLine[]): {
   if (anchors.length === 0) return { remaining: lines, recovered: [] };
 
   const pieces = lines.flatMap((line) => line.pieces);
+  const sourceLines = new Map(
+    lines.flatMap((line) => line.pieces.map((piece) => [piece, line] as const)),
+  );
   const used = new Set<TextPiece>();
   const recovered: RecoveredCaption[] = [];
   for (const anchor of anchors) {
@@ -28,6 +31,7 @@ export function separateCaptionArtwork(lines: readonly TextLine[]): {
     const caption = recoverCaption(
       anchor,
       pieces.filter((piece) => !used.has(piece)),
+      sourceLines,
     );
     if (!caption) continue;
     recovered.push(caption);
@@ -45,7 +49,11 @@ export function separateCaptionArtwork(lines: readonly TextLine[]): {
   return { remaining, recovered };
 }
 
-function recoverCaption(anchor: TextLine, pieces: readonly TextPiece[]): RecoveredCaption | null {
+function recoverCaption(
+  anchor: TextLine,
+  pieces: readonly TextPiece[],
+  sourceLines: ReadonlyMap<TextPiece, TextLine>,
+): RecoveredCaption | null {
   // The prose run is usually longer than the caption number and the overlapping plot labels.
   const prose = anchor.pieces
     .filter((piece) => !piece.math && piece.displayed === 0)
@@ -77,14 +85,24 @@ function recoverCaption(anchor: TextLine, pieces: readonly TextPiece[]): Recover
   if (labelFonts.size === 0) return null;
 
   // A plot run may have bridged a gap to the next column in the provisional row.
-  const firstCaptionRuns = firstRow.filter((piece) => !labelFonts.has(piece.fontName));
+  const provisionalBody = provisional.filter((piece) => piece.fontName === prose.fontName);
+  // A confirmed plot font can also be used for an inline caption word. Require the
+  // individual run to cover caption ink; a tick may overlap only part of a prose run.
+  const artworkRuns = new Set(
+    provisional.filter(
+      (piece) =>
+        labelFonts.has(piece.fontName) &&
+        provisionalBody.some((run) => overlapsCaptionRun(piece, run, em, 0.5)),
+    ),
+  );
+  const firstCaptionRuns = firstRow.filter((piece) => !artworkRuns.has(piece));
   const right = captionRowRight(prose, firstCaptionRuns);
   const inCaption = provisional.filter((piece) => boxRight(piece.box) <= right + em * 0.2);
   if (right < provisionalRight && repeatedPlotFonts(inCaption, prose).size !== labelFonts.size) {
     return null;
   }
-  const captionRuns = inCaption.filter((piece) => !labelFonts.has(piece.fontName));
-  const plotRuns = inCaption.filter((piece) => labelFonts.has(piece.fontName));
+  const captionRuns = inCaption.filter((piece) => !artworkRuns.has(piece));
+  const plotRuns = inCaption.filter((piece) => artworkRuns.has(piece));
   const bodyRuns = inCaption.filter((piece) => piece.fontName === prose.fontName);
   const [number, captionStart] = firstCaptionRuns;
   const numberText = number?.text.trim();
@@ -109,13 +127,22 @@ function recoverCaption(anchor: TextLine, pieces: readonly TextPiece[]): Recover
     const rowPieces = captionRuns.filter(
       (piece) => Math.abs(piece.baseline - baseline) <= em * 0.12,
     );
-    // Retain offset inline notation next to a caption run, including a leading symbol.
+    // Extraction can group a raised or lowered script with the caption even in a text font.
     for (const piece of captionRuns) {
       if (
-        piece.math &&
         Math.abs(piece.baseline - baseline) > em * 0.12 &&
         Math.abs(piece.baseline - baseline) <= em * 0.35 &&
         rowPieces.some((run) => {
+          if (!piece.math) {
+            const offset = piece.box.x - boxRight(run.box);
+            return (
+              piece.size <= run.size * 0.85 &&
+              /^[\p{L}\p{N}′+-]{1,3}$/u.test(piece.text.trim()) &&
+              sourceLines.get(piece) === sourceLines.get(run) &&
+              offset >= -em * 0.2 &&
+              offset <= em * 0.25
+            );
+          }
           const gap =
             Math.max(piece.box.x, run.box.x) - Math.min(boxRight(piece.box), boxRight(run.box));
           return gap >= -em * 0.2 && gap <= em * 0.35;
@@ -242,8 +269,12 @@ function repeatedPlotFonts(pieces: readonly TextPiece[], prose: TextPiece): Set<
   return fonts;
 }
 
-function overlapsCaptionRun(piece: TextPiece, run: TextPiece, em: number): boolean {
+function overlapsCaptionRun(piece: TextPiece, run: TextPiece, em: number, share = 0.75): boolean {
   const overlap =
     Math.min(boxRight(piece.box), boxRight(run.box)) - Math.max(piece.box.x, run.box.x);
-  return overlap >= piece.box.width * 0.75 && Math.abs(piece.baseline - run.baseline) <= em * 0.55;
+  return (
+    overlap > 0 &&
+    overlap >= piece.box.width * share &&
+    Math.abs(piece.baseline - run.baseline) <= em * 0.55
+  );
 }
