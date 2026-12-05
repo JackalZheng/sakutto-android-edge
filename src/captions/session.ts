@@ -94,6 +94,7 @@ import {
   withTimedtextFormat,
   youtubeVideoId,
   YOUTUBE_CAPTION_WINDOW_SELECTOR,
+  isYouTubeAdPlaying,
 } from './youtube';
 
 export interface CaptionSessionPreferences {
@@ -264,6 +265,8 @@ export class VideoCaptionSession {
   /** A seek's translation generation stays open from `seeking` until `seeked`. */
   private seekGenerationOpen = false;
   private lastSeekTimeMs = Number.NaN;
+  /** YouTube ad break owns the player playhead; main-video captions are suspended. */
+  private adPlaying = false;
 
   constructor(doc: Document, options: CaptionSessionOptions) {
     this.doc = doc;
@@ -363,6 +366,7 @@ export class VideoCaptionSession {
     this.liveTrackTimer =
       view?.setInterval(() => {
         if (!this.video) return;
+        if (this.syncAdState()) return;
         if (this.liveMode) {
           void this.refreshLiveTrack(this.video);
           return;
@@ -435,6 +439,7 @@ export class VideoCaptionSession {
     this.lastPaintPlayheadMs = -1;
     this.seekGenerationOpen = false;
     this.lastSeekTimeMs = Number.NaN;
+    this.adPlaying = false;
     this.liveMode = false;
     this.useDomCaptions = false;
     this.loadInFlight = false;
@@ -468,6 +473,7 @@ export class VideoCaptionSession {
   private readonly onPlayheadTick = (): void => {
     const video = this.video;
     if (!video || video.paused || video.ended) return;
+    if (this.syncAdState()) return;
     const timeMs = this.playheadMs();
     if (timeMs === this.lastPaintPlayheadMs) return;
     this.lastPaintPlayheadMs = timeMs;
@@ -494,6 +500,7 @@ export class VideoCaptionSession {
   }
 
   private readonly onSeek = (event: Event): void => {
+    if (this.syncAdState()) return;
     const timeMs = this.playheadMs();
     const settled = event.type === 'seeked';
     // Browsers fire `seeking` and `seeked` for one user seek, often more than the
@@ -530,6 +537,7 @@ export class VideoCaptionSession {
   };
 
   private readonly onRate = (): void => {
+    if (this.syncAdState()) return;
     if (this.vodPrefetch) {
       this.vodPrefetch.setPlaybackRate(this.video?.playbackRate ?? 1, this.playheadMs());
       return;
@@ -580,6 +588,7 @@ export class VideoCaptionSession {
 
   private async sync(forceLoad: boolean): Promise<void> {
     if (!this.running || !this.prefs.enabled) return;
+    if (this.syncAdState()) return;
     const video = this.pickSessionVideo();
     const nextKey = captionSourceKey(this.doc, video);
     if (video !== this.video || nextKey !== this.sourceKey) {
@@ -600,6 +609,61 @@ export class VideoCaptionSession {
       await this.loadTrack(video);
     }
     await this.paint(false);
+  }
+
+  private isYouTubePage(): boolean {
+    const host = pageHost(this.doc.defaultView?.location.href ?? '') ?? '';
+    return (
+      isYouTubeHost(host) ||
+      this.doc.getElementById('movie_player') !== null ||
+      this.doc.getElementById('shorts-player') !== null
+    );
+  }
+
+  /**
+   * YouTube ad breaks reuse the player and its playhead. Detect the transition on
+   * every sync/paint/timer so main-video cues cannot advance or translate during
+   * the ad, and so playback resumes from the main video time afterwards.
+   */
+  private syncAdState(): boolean {
+    const adPlaying = this.isYouTubePage() && isYouTubeAdPlaying(this.doc);
+    if (adPlaying === this.adPlaying) return adPlaying;
+    this.adPlaying = adPlaying;
+    if (adPlaying) this.suspendForAd();
+    else this.resumeAfterAd();
+    return adPlaying;
+  }
+
+  private suspendForAd(): void {
+    // Abort work that belongs to the main-video playhead. Cache entries stay, so
+    // resuming after the ad does not have to translate the same lines again.
+    this.translator.seek();
+    this.vodPrefetch?.dispose();
+    this.vodPrefetch = null;
+    this.vodDisplay.reset([], 0);
+    this.resetLiveCaptions();
+    this.clearHold();
+    this.activeCueId = '';
+    this.lastPaintPlayheadMs = -1;
+    this.overlay.hide();
+    this.doc.documentElement.setAttribute('data-sakutto-captions', 'waiting');
+    captionDebug('ad-start', { timeMs: this.playheadMs() });
+  }
+
+  private resumeAfterAd(): void {
+    this.lastPaintPlayheadMs = -1;
+    this.seekGenerationOpen = false;
+    this.lastSeekTimeMs = Number.NaN;
+    this.resetLiveCaptions();
+    this.clearHold();
+    this.activeCueId = '';
+    // Ad suspension disposes VOD warming. Rebuild it from the already loaded
+    // timeline at the main-video playhead; do not refetch the track.
+    if (this.loaded?.source === 'vod-json3') {
+      this.vodDisplay.reset(this.loaded.cues, this.playheadMs());
+      this.finishLoadedTrack({ ...this.loaded });
+    }
+    captionDebug('ad-end', { timeMs: this.playheadMs() });
   }
 
   /**
@@ -901,6 +965,17 @@ export class VideoCaptionSession {
       loaded.source === 'vod-json3' &&
       (this.loaded?.key !== loaded.key || this.loaded.source !== 'vod-json3');
     this.loaded = loaded;
+    if (this.adPlaying) {
+      // The track finished loading mid-ad. Keep the timeline but start no VOD
+      // warming and do not let native main-video captions surface over the ad.
+      this.vodPrefetch?.dispose();
+      this.vodPrefetch = null;
+      this.vodDisplay.reset([], 0);
+      this.passthroughNative = this.sourceMatchesTarget();
+      if (this.passthroughNative) this.useDomCaptions = false;
+      this.overlay.hide();
+      return;
+    }
     if (loaded.source === 'vod-json3' && resetVodDisplay) {
       const timeMs = this.playheadMs();
       this.vodDisplay.reset(loaded.cues, timeMs);
@@ -1090,6 +1165,10 @@ export class VideoCaptionSession {
 
   private async paint(force: boolean, skipPlace = false): Promise<void> {
     if (!this.running) return;
+    if (this.syncAdState()) {
+      this.overlay.hide();
+      return;
+    }
     const token = this.sourceToken;
     const video = this.video;
     if (!video) return;
@@ -1330,6 +1409,7 @@ export class VideoCaptionSession {
 
   private pollLive(forceDom = false): void {
     if (!this.running) return;
+    if (this.syncAdState()) return;
     if (this.passthroughNative) {
       this.overlay.hide();
       return;
@@ -1539,6 +1619,7 @@ export class VideoCaptionSession {
 
   /** Warm timedtext cues that are already available inside the ASR window. */
   private warmAsrTrack(): void {
+    if (this.syncAdState()) return;
     const loaded = this.loaded;
     // ASR prefetch is for a growing live track; ordinary timedtext keeps its existing path.
     if (!this.liveMode || !loaded?.asr || loaded.cues.length === 0) return;
@@ -1747,6 +1828,11 @@ export class VideoCaptionSession {
     this.playerObserver = new view.MutationObserver((records) => {
       if (!this.running || this.ignorePlayerMutations) return;
       for (const record of records) {
+        if (record.type === 'attributes') {
+          // The ad class flips on an existing player, without a child-list change.
+          if (isYouTubeAdPlaying(this.doc) !== this.adPlaying) void this.sync(false);
+          continue;
+        }
         const node = record.target instanceof Element ? record.target : record.target.parentElement;
         if (!node) continue;
         if (node.closest(CAPTION_OVERLAY_HOST)) continue;
@@ -1755,7 +1841,12 @@ export class VideoCaptionSession {
         return;
       }
     });
-    this.playerObserver.observe(root, { childList: true, subtree: true });
+    this.playerObserver.observe(root, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['class'],
+    });
   }
 
   private observeLayout(video: HTMLVideoElement): void {

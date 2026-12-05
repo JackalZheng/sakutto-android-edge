@@ -118,6 +118,109 @@ describe('video caption session', () => {
     session.stop();
   });
 
+  it('hides main-video captions while a YouTube ad plays and resumes at main time', async () => {
+    document.body.innerHTML = `
+      <div id="movie_player" class="html5-video-player">
+        <video id="player" class="html5-main-video"></video>
+      </div>
+      <script>
+        var ytInitialPlayerResponse = {
+          "captions": {
+            "playerCaptionsTracklistRenderer": {
+              "captionTracks": [{
+                "baseUrl": "/youtube-timedtext.json",
+                "languageCode": "en",
+                "name": { "simpleText": "English" }
+              }]
+            }
+          }
+        };
+      </script>
+    `;
+    const timedtext = {
+      events: [
+        { tStartMs: 0, dDurationMs: 2000, segs: [{ utf8: 'The station opens at dawn.' }] },
+        { tStartMs: 4000, dDurationMs: 2000, segs: [{ utf8: 'A red train waits.' }] },
+        { tStartMs: 8000, dDurationMs: 2000, segs: [{ utf8: 'The north window sells tickets.' }] },
+        { tStartMs: 12000, dDurationMs: 2000, segs: [{ utf8: 'The last train departs.' }] },
+      ],
+    };
+    const video = document.querySelector('video') as HTMLVideoElement;
+    stubMedia(video, { paused: false, width: 640, height: 360, currentTime: 0.4, duration: 20 });
+    const requests: string[] = [];
+    const counted: PageEngine = {
+      async *translate(segments, options) {
+        for (const segment of segments) {
+          requests.push(segment.text);
+          yield {
+            id: segment.id,
+            final: fakeTranslateText(segment.text, options.tgt),
+            engine: 'plamo',
+          };
+        }
+      },
+    };
+    const session = new VideoCaptionSession(document, {
+      engine: counted,
+      labels,
+      preferences: {
+        enabled: true,
+        targetLanguage: 'ja',
+        form: 'polite',
+        display: 'bilingual',
+        tier: 'c1',
+      },
+      readTrack: async () => JSON.stringify(timedtext),
+    });
+    session.start();
+    const host = document.querySelector('sakutto-captions') as HTMLElement | null;
+    await vi.waitFor(() => {
+      expect(host?.getAttribute('data-sakutto-caption')).toBe(
+        fakeTranslateText('The station opens at dawn.', 'ja'),
+      );
+    });
+
+    const player = document.getElementById('movie_player') as HTMLElement;
+    player.classList.add('ad-showing');
+    // The ad owns the playhead, so this lands inside a later main-video cue.
+    video.currentTime = 12.4;
+    video.dispatchEvent(new Event('timeupdate', { bubbles: true }));
+    window.dispatchEvent(new Event('timeupdate', { bubbles: true }));
+    await vi.waitFor(() => {
+      expect(host?.hidden).toBe(true);
+    });
+    expect(host?.hasAttribute('data-sakutto-caption')).toBe(false);
+    expect(document.documentElement.getAttribute('data-sakutto-captions')).toBe('waiting');
+    const requestsDuringAd = requests.length;
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    expect(host?.hidden).toBe(true);
+    expect(requests).not.toContain('The last train departs.');
+    expect(requests.length).toBe(requestsDuringAd);
+
+    player.classList.remove('ad-showing');
+    // Back at the main-video playhead, the ad-time cue must not linger.
+    video.currentTime = 0.4;
+    video.dispatchEvent(new Event('timeupdate', { bubbles: true }));
+    window.dispatchEvent(new Event('timeupdate', { bubbles: true }));
+    await vi.waitFor(() => {
+      expect(host?.hidden).toBe(false);
+      expect(host?.getAttribute('data-sakutto-caption')).toBe(
+        fakeTranslateText('The station opens at dawn.', 'ja'),
+      );
+    });
+
+    // Advancing the main video selects its own cue, not the ad's playhead.
+    video.currentTime = 8.4;
+    video.dispatchEvent(new Event('timeupdate', { bubbles: true }));
+    window.dispatchEvent(new Event('timeupdate', { bubbles: true }));
+    await vi.waitFor(() => {
+      expect(host?.getAttribute('data-sakutto-caption')).toBe(
+        fakeTranslateText('The north window sells tickets.', 'ja'),
+      );
+    });
+    session.stop();
+  });
+
   it('hides the original line when display switches to replace', async () => {
     document.body.innerHTML = `
       <div id="movie_player" class="html5-video-player">
