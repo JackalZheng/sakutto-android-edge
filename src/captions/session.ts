@@ -660,8 +660,7 @@ export class VideoCaptionSession {
     // Ad suspension disposes VOD warming. Rebuild it from the already loaded
     // timeline at the main-video playhead; do not refetch the track.
     if (this.loaded?.source === 'vod-json3') {
-      this.vodDisplay.reset(this.loaded.cues, this.playheadMs());
-      this.finishLoadedTrack({ ...this.loaded });
+      this.finishLoadedTrack({ ...this.loaded }, { rebuildVodPrefetch: true });
     }
     captionDebug('ad-end', { timeMs: this.playheadMs() });
   }
@@ -960,10 +959,12 @@ export class VideoCaptionSession {
     return null;
   }
 
-  private finishLoadedTrack(loaded: LoadedTrack): void {
+  private finishLoadedTrack(loaded: LoadedTrack, options?: { rebuildVodPrefetch?: boolean }): void {
     const resetVodDisplay =
       loaded.source === 'vod-json3' &&
-      (this.loaded?.key !== loaded.key || this.loaded.source !== 'vod-json3');
+      (options?.rebuildVodPrefetch === true ||
+        this.loaded?.key !== loaded.key ||
+        this.loaded.source !== 'vod-json3');
     this.loaded = loaded;
     if (this.adPlaying) {
       // The track finished loading mid-ad. Keep the timeline but start no VOD
