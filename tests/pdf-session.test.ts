@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { LayoutBlock, PageLayout } from '@/pdf/layout';
+import { layoutPage, type LayoutBlock, type PageLayout } from '@/pdf/layout';
 import {
   isPdfBlockSettled,
   PDF_PRIORITY_ROLES,
@@ -95,6 +95,54 @@ function engineOf(
 }
 
 describe('PdfSession stream handling', () => {
+  it('translates and paints both rows when an aligned caption continuation is ambiguous', async () => {
+    const first = 'Figure 7: The measured spectrum fills the first measure.';
+    const second = 'The best-fit model is shown with residuals below.';
+    const inputs = [first, second];
+    const outputs = [
+      '図7：測定スペクトルは最初の範囲を埋めています。',
+      '下に最適適合モデルと残差を示します。',
+    ];
+    const requests: string[] = [];
+    const session = sessionOf(
+      engineOf(async function* (segments) {
+        for (const segment of segments) {
+          requests.push(segment.text);
+          const index = inputs.indexOf(segment.text);
+          if (index < 0) throw new Error(`Unexpected translation input: ${segment.text}`);
+          yield { id: segment.id, final: outputs[index] };
+        }
+      }),
+    );
+    const lines = [
+      lineFrom([
+        piece(first, 49, 190, 500),
+        { ...piece('Energy (keV)', 98, 188, 54), fontName: 'plot' },
+        { ...piece('Energy (keV)', 360, 188, 54), fontName: 'plot' },
+      ]),
+      lineFrom([piece(second, 49, 202, 280)]),
+    ];
+    const layout = layoutPage(lines, { images: [] }, { width: 620, height: 792, index: 1 });
+    session.addPage(1, layout);
+    await waitFor(() => requests.length === 2 && session.pageBlocks(1).every(isPdfBlockSettled));
+
+    expect(requests.toSorted()).toEqual(inputs.toSorted());
+    expect(session.pageBlocks(1)).toMatchObject([
+      {
+        block: { role: 'caption', text: first },
+        state: 'done',
+        paint: true,
+        translation: outputs[0],
+      },
+      {
+        block: { role: 'prose', text: second },
+        state: 'done',
+        paint: true,
+        translation: outputs[1],
+      },
+    ]);
+  });
+
   it.each([
     ['AIシステムの設計手法', 'AIシステムの設計手法'],
     ['「AIシステムの設計手法」', 'AIシステムの設計手法'],

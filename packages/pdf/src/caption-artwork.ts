@@ -136,6 +136,8 @@ function recoverCaption(anchor: TextLine, pieces: readonly TextPiece[]): Recover
         rowPieces.some(
           (run) => run.fontName === prose.fontName && Math.abs(run.size - em) <= em * 0.1,
         ) && startsLargerTextBelow(nearby, baseline, left, em);
+      // Leave an ambiguous row to normal layout and translation so it can still be painted
+      // without incorporating a possible body paragraph into the figure caption.
       if (!atHangingIndent(row.box.x) && !overlapsPlot && !beforeLargerBody) break;
     }
     rows.push(row);
