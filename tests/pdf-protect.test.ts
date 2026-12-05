@@ -25,6 +25,7 @@ function expectSourcePreserved(
 describe('protectInlineMath', () => {
   it.each([
     { sign: '+', signBaseline: 100, expected: '¹²C+¹H' },
+    { sign: '−', signBaseline: 99.2, expected: '¹²C−¹H' },
     { sign: '−', signBaseline: 96, expected: '¹²C⁻¹H' },
   ])(
     'preserves the baseline of $sign next to a raised isotope number',

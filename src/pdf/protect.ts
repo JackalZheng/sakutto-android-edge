@@ -295,6 +295,7 @@ function signSharesNumericScript(
   return (
     signShift * digitShift > 0 &&
     Math.abs(signShift) > scriptShiftThreshold(sign, lineHeight) &&
+    Math.abs(signShift - digitShift) < Math.abs(signShift) &&
     Math.abs(gap) <= Math.min(sign.size, digit.size) * 0.2
   );
 }

@@ -7,6 +7,8 @@ const NEXT_SECTION = /^(?:Fig(?:ure)?\.?\s*\d+|Table\s*\d+|Alt text:)/iu;
 const SENTENCE_END = /[.!?]["”’)]*$/u;
 const PANEL_START = /^\((?:[a-z]|left|right|top|bottom|upper|lower|cent(?:er|re))\)\s/iu;
 const PLOT_LABEL = /\p{L}{2,}[^\p{L}\p{N}]+\p{L}{2,}/u;
+const PLOT_TICK = /^[+−-]?(?:\d{1,3}(?:[.,]\d{1,3})?|[.,]\d{1,3})$/u;
+const CAPTION_RUN_GAP = 0.85;
 
 interface RecoveredCaption {
   lines: TextLine[];
@@ -90,15 +92,24 @@ function recoverCaption(
   const bodyRows = groupByBaseline(provisionalBody.map((piece) => lineFrom([piece]))).map((row) =>
     row.toSorted((left, right) => left.box.x - right.box.x),
   );
-  // A confirmed plot font can also be used for an inline caption word. Require the
-  // individual run to cover caption ink; a tick may overlap only part of a prose run.
-  const artworkRuns = new Set(
-    provisional.filter(
-      (piece) =>
-        labelFonts.has(piece.fontName) &&
-        bodyRows.some((row) => overlapsCaptionRow(piece, row, em)),
-    ),
+  // A confirmed plot font can also be used for inline caption text. Use positional
+  // evidence for each run, and do not use inferred ticks to corroborate other ticks.
+  const overlappingArtwork = provisional.filter(
+    (piece) =>
+      labelFonts.has(piece.fontName) && bodyRows.some((row) => overlapsCaptionRow(piece, row, em)),
   );
+  const artworkRuns = new Set(overlappingArtwork);
+  for (const piece of provisional) {
+    if (
+      !artworkRuns.has(piece) &&
+      labelFonts.has(piece.fontName) &&
+      PLOT_TICK.test(piece.text.trim()) &&
+      sitsBetweenPlotRuns(piece, overlappingArtwork, em) &&
+      bodyRows.some((row) => sitsInCaptionGap(piece, row, em))
+    ) {
+      artworkRuns.add(piece);
+    }
+  }
   const firstCaptionRuns = firstRow.filter((piece) => !artworkRuns.has(piece));
   const right = captionRowRight(prose, firstCaptionRuns);
   const inCaption = provisional.filter((piece) => boxRight(piece.box) <= right + em * 0.2);
@@ -241,7 +252,7 @@ function startsLargerTextBelow(
 function captionRowRight(prose: TextPiece, firstRow: readonly TextPiece[]): number {
   let right = boxRight(prose.box);
   for (const piece of firstRow) {
-    if (piece.box.x > right + prose.size * 0.85) break;
+    if (piece.box.x > right + prose.size * CAPTION_RUN_GAP) break;
     right = Math.max(right, boxRight(piece.box));
   }
   return right;
@@ -271,6 +282,36 @@ function repeatedPlotFonts(pieces: readonly TextPiece[], prose: TextPiece): Set<
     for (const piece of copies) fonts.add(piece.fontName);
   }
   return fonts;
+}
+
+function sitsBetweenPlotRuns(
+  piece: TextPiece,
+  overlappingArtwork: readonly TextPiece[],
+  em: number,
+): boolean {
+  const aligned = overlappingArtwork.filter(
+    (run) =>
+      run.fontName === piece.fontName &&
+      Math.abs(run.baseline - piece.baseline) <= em * 0.12 &&
+      Math.abs(run.size - piece.size) <= em * 0.25,
+  );
+  return (
+    aligned.some((run) => boxRight(run.box) <= piece.box.x) &&
+    aligned.some((run) => run.box.x >= boxRight(piece.box))
+  );
+}
+
+function sitsInCaptionGap(piece: TextPiece, row: readonly TextLine[], em: number): boolean {
+  let left = -Infinity;
+  const right = boxRight(piece.box);
+  for (const run of row) {
+    if (Math.abs(run.baseline - piece.baseline) > em * 0.55) continue;
+    if (run.box.x >= right) return run.box.x - left <= em * CAPTION_RUN_GAP;
+    const end = boxRight(run.box);
+    if (end > piece.box.x) return false;
+    left = Math.max(left, end);
+  }
+  return false;
 }
 
 function overlapsCaptionRow(piece: TextPiece, row: readonly TextLine[], em: number): boolean {
