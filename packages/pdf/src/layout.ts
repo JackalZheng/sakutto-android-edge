@@ -415,8 +415,10 @@ export function layoutPage(
       pageIndex,
     );
     if (block) {
-      const following = blocks.findIndex(
-        (other) => other.column > column || (other.column === column && other.box.y >= box.y),
+      const following = blocks.findIndex((other) =>
+        column === -1
+          ? other.box.y >= box.y
+          : other.column > column || (other.column === column && other.box.y >= box.y),
       );
       blocks.splice(following < 0 ? blocks.length : following, 0, { ...block, role: 'caption' });
     }

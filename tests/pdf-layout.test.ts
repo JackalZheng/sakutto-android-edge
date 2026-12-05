@@ -118,39 +118,46 @@ describe('figure captions overlapped by plot text', () => {
     expect(orphanLineCount(lines, layout)).toBe(0);
   });
 
-  it('recovers the full width and continuation of a caption with mixed fonts on a two-column page', () => {
-    const lines = [
-      lineFrom([
-        piece('Figure 4: Comparison of the measured spectrum and the', 49, 190, 228),
-        { ...piece('bapec', 281, 190, 26, { italic: true }), fontName: 'italic' },
-        piece('model across both panels.', 311, 190, 260),
-        { ...piece('Energy (keV)', 98, 188, 54), fontName: 'plot' },
-        { ...piece('Energy (keV)', 360, 188, 54), fontName: 'plot' },
-      ]),
-      lineFrom([
-        piece('(Right)', 49, 202, 34, { bold: true }),
-        piece('Detail of the iron line.', 87, 202, 106),
-      ]),
-      ...groupLines([
-        piece('Language modeling is a long-standing research topic', 49, 260, 252),
-        piece('that dates back to the 1950s, and the field has', 49, 272, 252),
-        piece('and the systems people build with them, in one place.', 319, 260, 252),
-        piece('These models are large-scale and pre-trained on text.', 319, 272, 252),
-      ]),
-    ];
-    const layout = layoutPage(lines, { images: [] }, { width: 620, height: 792, index: 3 });
-    const caption = layout.blocks.find((block) => block.role === 'caption');
+  it.each([
+    { position: 'above', baseline: 190, order: ['caption', 'prose', 'prose'] },
+    { position: 'below', baseline: 330, order: ['prose', 'prose', 'caption'] },
+  ])(
+    'recovers a full-width caption with mixed fonts $position two columns of prose',
+    ({ baseline, order }) => {
+      const lines = [
+        lineFrom([
+          piece('Figure 4: Comparison of the measured spectrum and the', 49, baseline, 228),
+          { ...piece('bapec', 281, baseline, 26, { italic: true }), fontName: 'italic' },
+          piece('model across both panels.', 311, baseline, 260),
+          { ...piece('Energy (keV)', 98, baseline - 2, 54), fontName: 'plot' },
+          { ...piece('Energy (keV)', 360, baseline - 2, 54), fontName: 'plot' },
+        ]),
+        lineFrom([
+          piece('(Right)', 49, baseline + 12, 34, { bold: true }),
+          piece('Detail of the iron line.', 87, baseline + 12, 106),
+        ]),
+        ...groupLines([
+          piece('Language modeling is a long-standing research topic', 49, 260, 252),
+          piece('that dates back to the 1950s, and the field has', 49, 272, 252),
+          piece('and the systems people build with them, in one place.', 319, 260, 252),
+          piece('These models are large-scale and pre-trained on text.', 319, 272, 252),
+        ]),
+      ];
+      const layout = layoutPage(lines, { images: [] }, { width: 620, height: 792, index: 3 });
+      const caption = layout.blocks.find((block) => block.role === 'caption');
 
-    expect(caption?.text).toBe(
-      'Figure 4: Comparison of the measured spectrum and the bapec model across both panels. (Right) Detail of the iron line.',
-    );
-    expect(caption?.column).toBe(-1);
-    expect(
-      layout.blocks.filter((block) => block.role === 'prose').map((block) => block.box.x),
-    ).toEqual([49, 319]);
-    expect(layout.skipped.filter((block) => block.role === 'figure-label')).toHaveLength(2);
-    expect(orphanLineCount(lines, layout)).toBe(0);
-  });
+      expect(caption?.text).toBe(
+        'Figure 4: Comparison of the measured spectrum and the bapec model across both panels. (Right) Detail of the iron line.',
+      );
+      expect(caption?.column).toBe(-1);
+      expect(layout.blocks.map((block) => block.role)).toEqual(order);
+      expect(
+        layout.blocks.filter((block) => block.role === 'prose').map((block) => block.box.x),
+      ).toEqual([49, 319]);
+      expect(layout.skipped.filter((block) => block.role === 'figure-label')).toHaveLength(2);
+      expect(orphanLineCount(lines, layout)).toBe(0);
+    },
+  );
 
   it('keeps an aligned body paragraph separate after a full-width caption ends', () => {
     const caption = 'Figure 6: The measured spectra fill the measure.';
