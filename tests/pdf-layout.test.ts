@@ -152,6 +152,27 @@ describe('figure captions overlapped by plot text', () => {
     expect(orphanLineCount(lines, layout)).toBe(0);
   });
 
+  it('keeps an aligned body paragraph separate after a full-width caption ends', () => {
+    const caption = 'Figure 6: The measured spectra fill the measure.';
+    const body = 'This body paragraph must not join the caption.';
+    const lines = [
+      lineFrom([
+        piece(caption, 49, 190, 500),
+        { ...piece('Energy (keV)', 98, 188, 54), fontName: 'plot' },
+        { ...piece('Energy (keV)', 360, 188, 54), fontName: 'plot' },
+      ]),
+      lineFrom([piece(body, 49, 202, 280)]),
+    ];
+    const layout = layoutPage(lines);
+
+    expect(layout.blocks.map((block) => [block.role, block.text])).toEqual([
+      ['caption', caption],
+      ['prose', body],
+    ]);
+    expect(layout.skipped.filter((block) => block.role === 'figure-label')).toHaveLength(2);
+    expect(orphanLineCount(lines, layout)).toBe(0);
+  });
+
   it('does not remove an inline alternate font without repeated overlapping labels', () => {
     const lines = [
       lineFrom([

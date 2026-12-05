@@ -16,6 +16,22 @@
 - `./prose-detect`
 - `./reference-authors`
 
+## src/caption-artwork.d.ts
+
+```ts
+import { type TextLine } from './lines.js';
+interface RecoveredCaption {
+    lines: TextLine[];
+    artwork: TextLine[];
+}
+/** Recover caption rows only when a repeated plot label overlaps caption ink in another font. */
+export declare function separateCaptionArtwork(lines: readonly TextLine[]): {
+    remaining: readonly TextLine[];
+    recovered: RecoveredCaption[];
+};
+export {};
+```
+
 ## src/figures.d.ts
 
 ```ts

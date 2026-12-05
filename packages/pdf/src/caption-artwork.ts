@@ -4,6 +4,7 @@ import { lineFrom, type TextLine, type TextPiece } from './lines';
 const FIGURE_CAPTION = /^Fig(?:ure)?\.?\s*\d+[a-z]?\s*[:.]/iu;
 const NEXT_SECTION = /^(?:Fig(?:ure)?\.?\s*\d+|Table\s*\d+|Alt text:)/iu;
 const SENTENCE_END = /[.!?]["”’)]*$/u;
+const PANEL_START = /^\((?:[a-z]|left|right|top|bottom|upper|lower|cent(?:er|re))\)\s/iu;
 const PLOT_LABEL = /\p{L}{2,}[^\p{L}\p{N}]+\p{L}{2,}/u;
 
 interface RecoveredCaption {
@@ -94,6 +95,7 @@ function recoverCaption(anchor: TextLine, pieces: readonly TextPiece[]): Recover
 
   const rows: TextLine[] = [];
   let baseline = prose.baseline;
+  let sentenceEnded = false;
   while (true) {
     const rowPieces = captionRuns.filter(
       (piece) => Math.abs(piece.baseline - baseline) <= em * 0.12,
@@ -114,11 +116,13 @@ function recoverCaption(anchor: TextLine, pieces: readonly TextPiece[]): Recover
     }
     const row = lineFrom(rowPieces.sort((a, b) => a.box.x - b.box.x));
     if (rows.length === 0 ? !FIGURE_CAPTION.test(row.text) : NEXT_SECTION.test(row.text)) break;
+    // Adjacent body text can share the caption's left edge and line spacing. After a full
+    // sentence, require an explicit panel label before taking another line.
+    if (sentenceEnded && !PANEL_START.test(row.text)) break;
     rows.push(row);
 
-    // A short sentence ending marks the end of a wrapped caption. A full row can end
-    // with a period even though the caption continues on the next line.
-    if (SENTENCE_END.test(row.text) && boxRight(row.box) - left < (right - left) * 0.85) break;
+    sentenceEnded = SENTENCE_END.test(row.text);
+    if (sentenceEnded && boxRight(row.box) - left < (right - left) * 0.85) break;
     let next = Infinity;
     for (const run of bodyRuns) {
       const gap = run.baseline - baseline;
