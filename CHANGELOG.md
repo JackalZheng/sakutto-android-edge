@@ -2,6 +2,34 @@
 
 Release sections are added by `pnpm release`. Each section lists commit subjects since the previous `vX.Y.Z` tag.
 
+## [1.13.1] - 2026-12-05
+
+### Improvements
+
+- **Ollama preset for the local server.** The experimental local server now offers an Ollama preset for the default local address. Sakutto detects Ollama on its standard port and uses its native API, and the settings show the exact `OLLAMA_ORIGINS` value to allow if Ollama rejects the extension. (#289)
+
+### Bug Fixes
+
+- **YouTube captions translate again.** Recent versions could leave captions in the original language. Translations now appear for normal and recorded auto-captions, and a line that cannot be restored no longer stops the following captions. (#290)
+- **Overlapping captions keep their words intact.** A mid-word overlap no longer mixes in text from a different caption, and the next caption that starts with the same words keeps its beginning.
+- **PDF: small figure labels show their translation.** Labels inside figures that do not fit on one line now use the original width and adjusted line spacing, so their Japanese translation appears instead of staying in the source language. (#285, thanks @kiyoka)
+- **PDF: reference titles without quotation marks are translated.** Book titles in references are translated even when they are not quoted, while authors, edition, publisher, year, and DOI stay as they are. (#286, thanks @kiyoka)
+- **PDF: section and subsection headings stay separate.** A parent heading and the subsection below it no longer merge into one translated block, so each keeps its own line. (#266, thanks @kiyoka)
+
+### Thanks
+
+- @kiyoka — PDF figure labels, reference titles, and section heading layout (#285, #286, #266)
+
+### 日本語
+
+- **ローカルサーバーに Ollama プリセットを追加しました。** 実験的なローカルサーバーで、既定のローカルアドレス向けの Ollama プリセットを選べます。Sakutto は標準ポートの Ollama を検出して native API を使い、Ollama が拡張機能からの接続を拒否したときは、許可に必要な `OLLAMA_ORIGINS` の値を設定画面に表示します。(#289)
+- **YouTube の字幕が再び翻訳されます。** 最近のバージョンでは字幕が原文のまま残ることがありました。通常の自動字幕と録画済みの自動字幕の両方で訳文が表示され、復元できない行があっても後続の字幕は翻訳されます。(#290)
+- **重なった字幕の単語が崩れません。** 単語の途中で重なったときに別の字幕のテキストが混ざらず、同じ語で始まる次の字幕は先頭が保たれます。
+- **PDF: 図中の小さなラベルの訳文が表示されます。** 1行に収まらない図中のラベルは、元の幅に合わせて行間と文字サイズを調整するため、日本語訳が原文のまま残りません。(#285、@kiyoka さんの貢献)
+- **PDF: 引用符のない参考文献の書名も翻訳されます。** 引用符で囲まれていない書名も翻訳され、著者名・版・出版社・年・DOI は原文のまま残ります。(#286、@kiyoka さんの貢献)
+- **PDF: 親節と小節の見出しが分かれます。** 親見出しとその直下の小節が一つの訳文にまとまらず、それぞれの行で表示されます。(#266、@kiyoka さんの貢献)
+- 謝辞: このリリースに貢献してくださった @kiyoka さん（#285、#286、#266）、ありがとうございました。
+
 ## [1.13.0] - 2026-12-04
 
 ### Improvements
