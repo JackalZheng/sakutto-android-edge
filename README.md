@@ -186,7 +186,17 @@ PLaMo is the only engine used for its languages, so a page waiting for the model
 
 **Can I use a local OpenAI-compatible server?**
 
-Yes, as an experimental option. It works with PLaMo models on servers such as `mlx_lm.server`, LM Studio, Ollama, or a `llama-server`-class process. Sakutto uses the PFML3 prompt with raw `/v1/completions`, or Ollama's raw `/api/generate` when Ollama is detected. Ollama must allow browser extension origins in `OLLAMA_ORIGINS`; otherwise it rejects `/api/generate` with 403. On Linux, run `sudo systemctl edit ollama`, add `[Service]` and `Environment="OLLAMA_ORIGINS=chrome-extension://mhlbjjijfkoghmcjndgdimhdlfkhadfl"` for the Chrome Web Store build (use the exact origin Sakutto shows for Firefox or unpacked builds), then run `sudo systemctl daemon-reload && sudo systemctl restart ollama`. macOS and Windows use the same variable with their service/app restart flow; see the [Ollama FAQ](https://docs.ollama.com/faq). Accuracy is not guaranteed, and translations can differ from the built-in engine. Design notes and model pins: [docs/design/mlx-backend.md](docs/design/mlx-backend.md). Mac timings: [bench/README.md](bench/README.md).
+Yes, as an experimental option. It works with PLaMo models on servers such as `mlx_lm.server`, LM Studio, Ollama, or a `llama-server`-class process. Sakutto uses the PFML3 prompt with raw `/v1/completions`, or Ollama's raw `/api/generate` when Ollama is detected. Ollama must allow browser extension origins in `OLLAMA_ORIGINS`; otherwise it rejects `/api/generate` with 403. On Linux, run `sudo systemctl edit ollama`, add `[Service]` and `Environment="OLLAMA_ORIGINS=chrome-extension://mhlbjjijfkoghmcjndgdimhdlfkhadfl"` for the Chrome Web Store build (use the exact origin Sakutto shows for Firefox or unpacked builds), then run `sudo systemctl daemon-reload && sudo systemctl restart ollama`. macOS and Windows use the same variable with their service/app restart flow; see the [Ollama FAQ](https://docs.ollama.com/faq).
+
+To load the pinned GGUF into Ollama, put this in a file named `Modelfile` next to the GGUF:
+
+```dockerfile
+FROM ./plamo-3-translate-0.8b-Q4_K_M.gguf
+```
+
+Run `ollama create plamo-translate -f Modelfile`, then enter `plamo-translate` as the model name in Settings. To change the context window, add `PARAMETER num_ctx <size>` to the Modelfile or set `OLLAMA_CONTEXT_LENGTH` before starting Ollama. Sakutto does not send `num_ctx` itself; the default 4096 covers the 2048-token planner budget.
+
+Accuracy is not guaranteed, and translations can differ from the built-in engine. Design notes and model pins: [docs/design/mlx-backend.md](docs/design/mlx-backend.md). Mac timings: [bench/README.md](bench/README.md).
 
 **What happens with PDFs?**
 

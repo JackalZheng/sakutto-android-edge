@@ -87,7 +87,11 @@ Servers that already speak this dialect:
   stable Chrome Web Store extension origin) or `/api/generate` is rejected with 403 even
   though `/api/version` and `/v1/models` may answer. A wildcard such as
   `chrome-extension://*` works, but also allows every other installed extension and is not
-  the recommended copy.
+  the recommended copy. Load the pinned [GGUF](https://huggingface.co/pfnet/plamo-3-translate-0.8b-GGUF)
+  with a one-line `Modelfile` (`FROM ./plamo-3-translate-0.8b-Q4_K_M.gguf`), run
+  `ollama create plamo-translate -f Modelfile`, and enter `plamo-translate` as the model.
+  Sakutto does not send `options.num_ctx`; to change the context window, add
+  `PARAMETER num_ctx` to the Modelfile or set `OLLAMA_CONTEXT_LENGTH` before starting Ollama.
 
 **Install burden:** the user installs Python + mlx-lm (or LM Studio's GUI), downloads a
 PLaMo MLX-4bit repo from Hugging Face, and starts a server. Heavier than "click Download

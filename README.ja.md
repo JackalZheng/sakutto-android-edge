@@ -186,7 +186,17 @@ PLaMo が対応する言語では PLaMo だけを使うため、モデルの準�
 
 **ローカルの OpenAI 互換サーバーは使えますか？**
 
-実験的なオプションとして使えます。`mlx_lm.server`、LM Studio、Ollama、`llama-server` 系のプロセスで、PLaMo のモデルを動かす構成が対象です。Sakutto は PFML3 プロンプトを raw の `/v1/completions` に送り、Ollama を検出した場合は raw の `/api/generate` を使います。Ollama 側では `OLLAMA_ORIGINS` でブラウザ拡張の Origin を許可する必要があります。未設定では `/api/generate` が 403 になります。Linux では `sudo systemctl edit ollama` を開き、`[Service]` と `Environment="OLLAMA_ORIGINS=chrome-extension://mhlbjjijfkoghmcjndgdimhdlfkhadfl"`（Chrome Web Store 版。Firefox や開発版では Sakutto のエラーに出る正確な Origin を使用）を書いてから、`sudo systemctl daemon-reload && sudo systemctl restart ollama` を実行します。macOS と Windows でも同じ変数を使いますが、サービス/アプリの再起動方法は [Ollama FAQ](https://docs.ollama.com/faq) を見てください。精度は保証されず、内蔵エンジンと訳が異なることがあります。設計とモデルの固定は [docs/design/mlx-backend.md](docs/design/mlx-backend.md)、Mac での計測は [bench/README.md](bench/README.md) にあります。
+実験的なオプションとして使えます。`mlx_lm.server`、LM Studio、Ollama、`llama-server` 系のプロセスで、PLaMo のモデルを動かす構成が対象です。Sakutto は PFML3 プロンプトを raw の `/v1/completions` に送り、Ollama を検出した場合は raw の `/api/generate` を使います。Ollama 側では `OLLAMA_ORIGINS` でブラウザ拡張の Origin を許可する必要があります。未設定では `/api/generate` が 403 になります。Linux では `sudo systemctl edit ollama` を開き、`[Service]` と `Environment="OLLAMA_ORIGINS=chrome-extension://mhlbjjijfkoghmcjndgdimhdlfkhadfl"`（Chrome Web Store 版。Firefox や開発版では Sakutto のエラーに出る正確な Origin を使用）を書いてから、`sudo systemctl daemon-reload && sudo systemctl restart ollama` を実行します。macOS と Windows でも同じ変数を使いますが、サービス/アプリの再起動方法は [Ollama FAQ](https://docs.ollama.com/faq) を見てください。
+
+固定した GGUF を Ollama に読み込むには、GGUF と同じフォルダに `Modelfile` を作り、次のように書きます。
+
+```dockerfile
+FROM ./plamo-3-translate-0.8b-Q4_K_M.gguf
+```
+
+`ollama create plamo-translate -f Modelfile` を実行し、設定のモデル名に `plamo-translate` を入力します。コンテキスト長を変えるには、Modelfile に `PARAMETER num_ctx <サイズ>` を追加するか、Ollama を起動する前に `OLLAMA_CONTEXT_LENGTH` を設定します。Sakutto は `num_ctx` を送りません。Sakutto が使う 2048 トークンの範囲には、既定の 4096 で足ります。
+
+精度は保証されず、内蔵エンジンと訳が異なることがあります。設計とモデルの固定は [docs/design/mlx-backend.md](docs/design/mlx-backend.md)、Mac での計測は [bench/README.md](bench/README.md) にあります。
 
 **PDF はどうなりますか？**
 
