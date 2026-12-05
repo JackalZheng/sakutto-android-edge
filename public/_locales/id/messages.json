@@ -1375,6 +1375,9 @@
   "localServerPresetLmStudio": {
     "message": "LM Studio"
   },
+  "localServerPresetOllama": {
+    "message": "Ollama"
+  },
   "localServerPresetHelp": {
     "message": "Preset hanya mengisi URL."
   },
@@ -1385,13 +1388,21 @@
     "message": "Peramban tidak memberi akses ke alamat ini."
   },
   "localServerHelp": {
-    "message": "Mengirim prompt Sakutto ke server yang kompatibel dengan OpenAI di komputer ini, seperti mlx_lm.server atau LM Studio."
+    "message": "Mengirim prompt Sakutto ke server yang kompatibel dengan OpenAI di komputer ini, seperti mlx_lm.server, LM Studio, atau Ollama."
   },
   "localServerUnreachable": {
     "message": "Tidak dapat menjangkau server lokal. Buka Pengaturan dan pastikan server berjalan."
   },
   "localServerModelMissing": {
     "message": "Server tidak punya model yang cocok. Muat model atau pilih di Pengaturan."
+  },
+  "localServerOllamaOrigins": {
+    "message": "Ollama menolak origin ekstensi browser ini. Setel OLLAMA_ORIGINS=$ORIGIN$, mulai ulang Ollama, lalu uji lagi.",
+    "placeholders": {
+      "origin": {
+        "content": "$1"
+      }
+    }
   },
   "localServerTimeout": {
     "message": "Server lokal kehabisan waktu. Teks asli dipertahankan."
@@ -1442,7 +1453,7 @@
     "message": "Setelan dapat mengaktifkan server lokal eksperimental. Teks halaman lalu hanya pergi ke alamat yang Anda atur, dan akurasi tidak dijamin."
   },
   "localServerUrlHelp": {
-    "message": "mlx_lm.server memakai port 8080 secara default. LM Studio memakai port 1234."
+    "message": "mlx_lm.server memakai port 8080 secara default, LM Studio port 1234, dan Ollama port 11434."
   },
   "localServerModelHelp": {
     "message": "Nama model yang dimuat di server itu."

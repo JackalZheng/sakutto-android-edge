@@ -16,6 +16,7 @@ export type EngineErrorCode =
   | 'server-unavailable'
   | 'server-timeout'
   | 'server-model-missing'
+  | 'server-ollama-origins'
   | 'server-failed'
   | 'server-remote-unconfirmed'
   | 'aborted'
@@ -63,6 +64,7 @@ const ENGINE_ERROR_CODES: ReadonlySet<string> = new Set<EngineErrorCode>([
   'server-unavailable',
   'server-timeout',
   'server-model-missing',
+  'server-ollama-origins',
   'server-failed',
   'server-remote-unconfirmed',
   'aborted',
@@ -97,6 +99,7 @@ const LOCAL_SERVER_CODES: ReadonlySet<EngineErrorCode> = new Set([
   'server-unavailable',
   'server-timeout',
   'server-model-missing',
+  'server-ollama-origins',
   'server-failed',
   'server-remote-unconfirmed',
 ]);

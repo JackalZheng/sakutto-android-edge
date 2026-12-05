@@ -121,11 +121,11 @@ PLaMo が対応する 53 言語では、訳文はすべて PLaMo が生成しま
   <tr>
     <td width="54%" valign="top">
       <h3>ローカル OpenAI 互換サーバー（実験的）</h3>
-      <p>設定から、PLaMo のリクエストをこの端末上の OpenAI 互換サーバーへ向けられます。<code>mlx_lm.server</code>、LM Studio、<code>llama-server</code> 系のツールなどが使えます。対応するのは PLaMo のモデルだけです。</p>
-      <p>Sakutto の PFML3 プロンプトを raw の <code>/v1/completions</code> に送ります。chat completions は使いません。精度は保証されず、内蔵エンジンと訳が異なることや、誤訳が出ることがあります。既定は組み込みエンジンのままです。</p>
+      <p>設定から、PLaMo のリクエストをこの端末上の OpenAI 互換サーバーへ向けられます。<code>mlx_lm.server</code>、LM Studio、Ollama、<code>llama-server</code> 系のツールなどが使えます。対応するのは PLaMo のモデルだけです。</p>
+      <p>Sakutto の PFML3 プロンプトを raw の <code>/v1/completions</code> に送り、Ollama では raw の <code>/api/generate</code> を使います。chat completions は使いません。Ollama では <code>OLLAMA_ORIGINS</code> でブラウザ拡張の Origin 許可も必要です。精度は保証されず、内蔵エンジンと訳が異なることや、誤訳が出ることがあります。既定は組み込みエンジンのままです。</p>
     </td>
     <td width="46%" valign="top">
-      <img src="docs/images/readme/ja/local-server.jpg" width="100%" alt="mlx_lm.server と LM Studio のプリセットがある、実験的なローカルサーバー設定">
+      <img src="docs/images/readme/ja/local-server.jpg" width="100%" alt="mlx_lm.server、LM Studio、Ollama のプリセットがある、実験的なローカルサーバー設定">
     </td>
   </tr>
 </table>
@@ -186,7 +186,7 @@ PLaMo が対応する言語では PLaMo だけを使うため、モデルの準�
 
 **ローカルの OpenAI 互換サーバーは使えますか？**
 
-実験的なオプションとして使えます。`mlx_lm.server`、LM Studio、`llama-server` 系のプロセスで、PLaMo のモデルを動かす構成が対象です。Sakutto は PFML3 プロンプトを raw の `/v1/completions` に送ります。精度は保証されず、内蔵エンジンと訳が異なることがあります。設計とモデルの固定は [docs/design/mlx-backend.md](docs/design/mlx-backend.md)、Mac での計測は [bench/README.md](bench/README.md) にあります。
+実験的なオプションとして使えます。`mlx_lm.server`、LM Studio、Ollama、`llama-server` 系のプロセスで、PLaMo のモデルを動かす構成が対象です。Sakutto は PFML3 プロンプトを raw の `/v1/completions` に送り、Ollama を検出した場合は raw の `/api/generate` を使います。Ollama 側では `OLLAMA_ORIGINS` でブラウザ拡張の Origin を許可する必要があります。未設定では `/api/generate` が 403 になります。Linux では `sudo systemctl edit ollama` を開き、`[Service]` と `Environment="OLLAMA_ORIGINS=chrome-extension://mhlbjjijfkoghmcjndgdimhdlfkhadfl"`（Chrome Web Store 版。Firefox や開発版では Sakutto のエラーに出る正確な Origin を使用）を書いてから、`sudo systemctl daemon-reload && sudo systemctl restart ollama` を実行します。macOS と Windows でも同じ変数を使いますが、サービス/アプリの再起動方法は [Ollama FAQ](https://docs.ollama.com/faq) を見てください。精度は保証されず、内蔵エンジンと訳が異なることがあります。設計とモデルの固定は [docs/design/mlx-backend.md](docs/design/mlx-backend.md)、Mac での計測は [bench/README.md](bench/README.md) にあります。
 
 **PDF はどうなりますか？**
 

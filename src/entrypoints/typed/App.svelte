@@ -23,6 +23,7 @@
     requestModelDownload,
     requestModelInspect,
   } from '@/shared/messages';
+  import { currentExtensionOrigin } from '@/engine/local-server/permissions';
   import { hasLicenseConsent } from '@/shared/agreement';
   import type { Settings } from '@/shared/settings';
   import { loadSettings, saveSettings, subscribeSettings } from '@/shared/storage';
@@ -63,6 +64,7 @@
     | 'localServerUnreachable'
     | 'localServerTimeout'
     | 'localServerModelMissing'
+    | 'localServerOllamaOrigins'
     | 'localServerFailed'
   >('typedFailed');
   let copied = $state(false);
@@ -169,12 +171,20 @@
     | 'localServerUnreachable'
     | 'localServerTimeout'
     | 'localServerModelMissing'
+    | 'localServerOllamaOrigins'
     | 'localServerFailed' {
     if (!isLocalServerError(error)) return 'typedFailed';
     if (error.code === 'server-unavailable') return 'localServerUnreachable';
     if (error.code === 'server-timeout') return 'localServerTimeout';
     if (error.code === 'server-model-missing') return 'localServerModelMissing';
+    if (error.code === 'server-ollama-origins') return 'localServerOllamaOrigins';
     return 'localServerFailed';
+  }
+
+  function resultErrorMessage(): string {
+    return resultErrorKey === 'localServerOllamaOrigins'
+      ? t(resultErrorKey, [currentExtensionOrigin()])
+      : t(resultErrorKey);
   }
 
   function clearBoth() {
@@ -420,7 +430,7 @@
         {:else if readiness === 'model-error'}
           <p class="error note" role="alert">{t('typedModelError')}</p>
         {:else if resultError}
-          <p class="error note" role="alert">{t(resultErrorKey)}</p>
+          <p class="error note" role="alert">{resultErrorMessage()}</p>
         {:else if result.trim().length > 0}
           <output class="result" lang={targetLanguage} aria-labelledby="typed-result-title">
             {result}

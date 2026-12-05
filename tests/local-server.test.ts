@@ -10,6 +10,7 @@ import { EngineError, isLocalServerError } from '@sakutto/core/engine/errors';
 import {
   completeOnServer,
   completionBody,
+  createLocalServerTransportState,
   listServerModels,
   testLocalServer,
   type LocalServerConfig,
@@ -249,8 +250,9 @@ describe('local server completions', () => {
 
     const captured: Record<string, unknown>[] = [];
     const fetchImpl: typeof fetch = async (input, init) => {
-      const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
-      captured.push(body);
+      if (init?.body) {
+        captured.push(JSON.parse(String(init.body)) as Record<string, unknown>);
+      }
       return fetch(input, init);
     };
 
@@ -326,7 +328,7 @@ describe('local server completions', () => {
 
     const captured: Record<string, unknown>[] = [];
     const fetchImpl: typeof fetch = async (input, init) => {
-      captured.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
+      if (init?.body) captured.push(JSON.parse(String(init.body)) as Record<string, unknown>);
       return fetch(input, init);
     };
     await collectChunks(
@@ -366,7 +368,7 @@ describe('local server completions', () => {
 
     const captured: Record<string, unknown>[] = [];
     const fetchImpl: typeof fetch = async (input, init) => {
-      captured.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
+      if (init?.body) captured.push(JSON.parse(String(init.body)) as Record<string, unknown>);
       return fetch(input, init);
     };
     await collectChunks(
@@ -398,6 +400,203 @@ describe('local server completions', () => {
     });
     expect(JSON.stringify(body)).not.toContain('chat');
     expect(JSON.stringify(body)).not.toContain('messages');
+  });
+
+  it('detects and caches the Ollama transport on the default Ollama port', async () => {
+    const paths: string[] = [];
+    const fetchImpl = (async (input: RequestInfo | URL) => {
+      const path = new URL(String(input)).pathname;
+      paths.push(path);
+      if (path === '/api/version') {
+        return new Response(JSON.stringify({ version: '0.40.21' }), { status: 200 });
+      }
+      return new Response(
+        `${JSON.stringify({ response: '', done: true, done_reason: 'stop' })}\n`,
+        {
+          status: 200,
+        },
+      );
+    }) as typeof fetch;
+    const state = createLocalServerTransportState();
+    const completion = {
+      prompt: 'x',
+      maxTokens: 8,
+      signal: new AbortController().signal,
+      onToken: () => undefined,
+    };
+
+    await completeOnServer(
+      config('http://127.0.0.1:11434/v1'),
+      completion,
+      fetchImpl,
+      false,
+      state,
+    );
+    await completeOnServer(
+      config('http://127.0.0.1:11434/v1'),
+      completion,
+      fetchImpl,
+      false,
+      state,
+    );
+
+    expect(paths).toEqual(['/api/version', '/api/generate', '/api/generate']);
+  });
+
+  it('applies loopback redirect rejection to Ollama transport detection', async () => {
+    const redirects: Array<string | undefined> = [];
+    const fetchImpl = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+      redirects.push(init?.redirect);
+      return new Response(JSON.stringify({ version: '0.40.21' }), { status: 200 });
+    }) as typeof fetch;
+
+    await completeOnServer(
+      config('http://127.0.0.1:11434/v1'),
+      {
+        prompt: 'x',
+        maxTokens: 8,
+        signal: new AbortController().signal,
+        onToken: () => undefined,
+      },
+      fetchImpl,
+      true,
+      createLocalServerTransportState(),
+    ).catch(() => undefined);
+
+    expect(redirects[0]).toBe('error');
+  });
+
+  it('detects Ollama once and sends raw PFML3 to /api/generate', async () => {
+    const prompt = buildTranslationPrompt({ text: 'Hello.', src: 'en', tgt: 'ja', form: 'polite' });
+    const fake = await startFakeServer((request, response) => {
+      if (request.url === '/api/version') {
+        response.writeHead(200, { 'Content-Type': 'application/json' });
+        response.end(JSON.stringify({ version: '0.40.21' }));
+        return;
+      }
+      if (request.url === '/api/generate') {
+        response.writeHead(200, { 'Content-Type': 'application/x-ndjson' });
+        response.end(
+          `${JSON.stringify({ response: 'こん', done: false })}\n` +
+            `${JSON.stringify({ response: 'にちは', done: false })}\n` +
+            `${JSON.stringify({ response: '', done: true, done_reason: 'stop' })}\n`,
+        );
+        return;
+      }
+      response.writeHead(404, { 'Content-Type': 'application/json' });
+      response.end(JSON.stringify({ error: 'not found' }));
+    });
+    servers.push(fake);
+
+    const state = createLocalServerTransportState();
+    state.url = fake.url;
+    state.pending = Promise.resolve('ollama-generate');
+    const tokens: string[] = [];
+    const completion = {
+      prompt,
+      maxTokens: 32,
+      signal: new AbortController().signal,
+      onToken: (text: string) => tokens.push(text),
+    };
+    await completeOnServer(config(fake.url), completion, fetch, false, state);
+    await completeOnServer(config(fake.url), completion, fetch, false, state);
+
+    expect(fake.recorded.some((entry) => entry.url === '/api/version')).toBe(false);
+    expect(fake.recorded.filter((entry) => entry.url === '/api/generate')).toHaveLength(2);
+    expect(fake.recorded.some((entry) => entry.url === '/v1/completions')).toBe(false);
+    const body = fake.recorded.find((entry) => entry.url === '/api/generate')?.body;
+    expect(body).toMatchObject({
+      model: 'pfnet/plamo-3-translate-0.8b-MLX-4bit',
+      prompt,
+      raw: true,
+      stream: true,
+      options: {
+        num_predict: 32,
+        temperature: 0,
+        stop: [...TRANSLATION_STOP_TOKENS],
+      },
+    });
+    expect(JSON.stringify(body)).not.toContain('messages');
+    expect(tokens).toEqual(['こん', 'にちは', 'こん', 'にちは']);
+  });
+
+  it('maps an Ollama missing-model error to the settings error', async () => {
+    const fake = await startFakeServer((request, response) => {
+      if (request.url === '/api/version') {
+        response.writeHead(200, { 'Content-Type': 'application/json' });
+        response.end(JSON.stringify({ version: '0.40.21' }));
+        return;
+      }
+      response.writeHead(404, { 'Content-Type': 'application/json' });
+      response.end(JSON.stringify({ error: "model 'missing-model' not found" }));
+    });
+    servers.push(fake);
+
+    await expect(
+      completeOnServer(
+        config(fake.url, { model: 'missing-model' }),
+        {
+          prompt: 'x',
+          maxTokens: 8,
+          signal: new AbortController().signal,
+          onToken: () => undefined,
+        },
+        fetch,
+        false,
+        { url: fake.url, pending: Promise.resolve('ollama-generate') },
+      ),
+    ).rejects.toMatchObject({ code: 'server-model-missing' });
+  });
+
+  it('reports an Ollama browser-origin rejection as a setup error', async () => {
+    const fake = await startFakeServer((_request, response) => {
+      response.writeHead(403, { 'Content-Type': 'text/plain' });
+      response.end('forbidden');
+    });
+    servers.push(fake);
+
+    await expect(
+      completeOnServer(
+        config(fake.url),
+        {
+          prompt: 'x',
+          maxTokens: 8,
+          signal: new AbortController().signal,
+          onToken: () => undefined,
+        },
+        fetch,
+        false,
+        { url: fake.url, pending: Promise.resolve('ollama-generate') },
+      ),
+    ).rejects.toMatchObject({ code: 'server-ollama-origins' });
+  });
+
+  it('rejects an Ollama stream that stops because of length', async () => {
+    const fake = await startFakeServer((request, response) => {
+      if (request.url === '/api/version') {
+        response.writeHead(200, { 'Content-Type': 'application/json' });
+        response.end(JSON.stringify({ version: '0.40.21' }));
+        return;
+      }
+      response.writeHead(200, { 'Content-Type': 'application/x-ndjson' });
+      response.end(`${JSON.stringify({ response: '途中', done: true, done_reason: 'length' })}\n`);
+    });
+    servers.push(fake);
+
+    await expect(
+      completeOnServer(
+        config(fake.url),
+        {
+          prompt: 'x',
+          maxTokens: 8,
+          signal: new AbortController().signal,
+          onToken: () => undefined,
+        },
+        fetch,
+        false,
+        { url: fake.url, pending: Promise.resolve('ollama-generate') },
+      ),
+    ).rejects.toMatchObject({ code: 'server-failed' });
   });
 
   it('refuses a non-loopback URL until the user confirms it', async () => {
@@ -491,6 +690,40 @@ describe('local server completions', () => {
       { ok: false, error: { code: 'server-model-missing' } },
     );
     await expect(testLocalServer(config(fake.url))).resolves.toMatchObject({ ok: true });
+  });
+
+  it("accepts Ollama's implicit latest tag in the connection test", async () => {
+    const fake = await startFakeServer((request, response) => {
+      if ((request.url ?? '').includes('/models')) {
+        writeModels(response, ['plamo-translate:latest']);
+        return;
+      }
+      response.writeHead(200, { 'Content-Type': 'application/json' });
+      response.end(jsonStop('こんにちは'));
+    });
+    servers.push(fake);
+
+    await expect(
+      testLocalServer(config(fake.url, { model: 'plamo-translate' })),
+    ).resolves.toMatchObject({ ok: true });
+  });
+
+  it('uses the first listed model for the probe when the model field is empty', async () => {
+    const fake = await startFakeServer((request, response) => {
+      if ((request.url ?? '').includes('/models')) {
+        writeModels(response, ['plamo-translate:latest']);
+        return;
+      }
+      response.writeHead(200, { 'Content-Type': 'application/json' });
+      response.end(jsonStop('こんにちは'));
+    });
+    servers.push(fake);
+
+    await expect(testLocalServer(config(fake.url, { model: '' }))).resolves.toMatchObject({
+      ok: true,
+    });
+    const completion = fake.recorded.find((entry) => entry.url === '/v1/completions');
+    expect(completion?.body?.model).toBe('plamo-translate:latest');
   });
 
   it('treats an empty /v1/models list as unlisted, not as a missing model, and still probes completions', async () => {

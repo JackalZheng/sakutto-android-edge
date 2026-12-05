@@ -121,11 +121,11 @@ For PLaMo's 53 languages, every translated line comes from PLaMo. On Chrome, Chr
   <tr>
     <td width="54%" valign="top">
       <h3>Local OpenAI-compatible server (experimental)</h3>
-      <p>Settings can point PLaMo requests at an OpenAI-compatible server on this computer, such as <code>mlx_lm.server</code>, LM Studio, or a <code>llama-server</code>-class tool. Only PLaMo models are supported.</p>
-      <p>Sakutto sends its PFML3 prompt to raw <code>/v1/completions</code>; chat completions are not used. Accuracy is not guaranteed and output can differ from the built-in engine, including mistranslations. The built-in engine stays the default.</p>
+      <p>Settings can point PLaMo requests at an OpenAI-compatible server on this computer, such as <code>mlx_lm.server</code>, LM Studio, Ollama, or a <code>llama-server</code>-class tool. Only PLaMo models are supported.</p>
+      <p>Sakutto sends its PFML3 prompt to raw <code>/v1/completions</code>, or raw <code>/api/generate</code> for Ollama; chat completions are not used. Ollama also requires browser extension origins in <code>OLLAMA_ORIGINS</code>. Accuracy is not guaranteed and output can differ from the built-in engine, including mistranslations. The built-in engine stays the default.</p>
     </td>
     <td width="46%" valign="top">
-      <img src="docs/images/readme/en/local-server.jpg" width="100%" alt="Experimental local server settings with mlx_lm.server and LM Studio presets">
+      <img src="docs/images/readme/en/local-server.jpg" width="100%" alt="Experimental local server settings with mlx_lm.server, LM Studio, and Ollama presets">
     </td>
   </tr>
 </table>
@@ -186,7 +186,7 @@ PLaMo is the only engine used for its languages, so a page waiting for the model
 
 **Can I use a local OpenAI-compatible server?**
 
-Yes, as an experimental option. It works with PLaMo models on servers such as `mlx_lm.server`, LM Studio, or a `llama-server`-class process. Sakutto uses the PFML3 prompt with raw `/v1/completions`. Accuracy is not guaranteed, and translations can differ from the built-in engine. Design notes and model pins: [docs/design/mlx-backend.md](docs/design/mlx-backend.md). Mac timings: [bench/README.md](bench/README.md).
+Yes, as an experimental option. It works with PLaMo models on servers such as `mlx_lm.server`, LM Studio, Ollama, or a `llama-server`-class process. Sakutto uses the PFML3 prompt with raw `/v1/completions`, or Ollama's raw `/api/generate` when Ollama is detected. Ollama must allow browser extension origins in `OLLAMA_ORIGINS`; otherwise it rejects `/api/generate` with 403. On Linux, run `sudo systemctl edit ollama`, add `[Service]` and `Environment="OLLAMA_ORIGINS=chrome-extension://mhlbjjijfkoghmcjndgdimhdlfkhadfl"` for the Chrome Web Store build (use the exact origin Sakutto shows for Firefox or unpacked builds), then run `sudo systemctl daemon-reload && sudo systemctl restart ollama`. macOS and Windows use the same variable with their service/app restart flow; see the [Ollama FAQ](https://docs.ollama.com/faq). Accuracy is not guaranteed, and translations can differ from the built-in engine. Design notes and model pins: [docs/design/mlx-backend.md](docs/design/mlx-backend.md). Mac timings: [bench/README.md](bench/README.md).
 
 **What happens with PDFs?**
 

@@ -128,7 +128,7 @@ export declare class IndexedDbTranslationCacheStore implements TranslationCacheS
 ## src/engine/errors.d.ts
 
 ```ts
-export type EngineErrorCode = 'invalid-input' | 'unsupported-language' | 'model-missing' | 'model-folder-permission' | 'model-integrity' | 'model-load-failed' | 'gpu-unavailable' | 'gpu-lost' | 'degenerate-output' | 'download-failed' | 'storage-insufficient' | 'chrome-unavailable' | 'chrome-not-ready' | 'offscreen-unavailable' | 'server-unavailable' | 'server-timeout' | 'server-model-missing' | 'server-failed' | 'server-remote-unconfirmed' | 'aborted' | 'model-changed' | 'unknown';
+export type EngineErrorCode = 'invalid-input' | 'unsupported-language' | 'model-missing' | 'model-folder-permission' | 'model-integrity' | 'model-load-failed' | 'gpu-unavailable' | 'gpu-lost' | 'degenerate-output' | 'download-failed' | 'storage-insufficient' | 'chrome-unavailable' | 'chrome-not-ready' | 'offscreen-unavailable' | 'server-unavailable' | 'server-timeout' | 'server-model-missing' | 'server-ollama-origins' | 'server-failed' | 'server-remote-unconfirmed' | 'aborted' | 'model-changed' | 'unknown';
 export declare class EngineError extends Error {
     readonly name = "EngineError";
     readonly code: EngineErrorCode;
@@ -348,6 +348,16 @@ export interface LocalServerConfig {
     allowRemote: boolean;
     parallel: number;
 }
+export type LocalServerTransport = 'openai-completions' | 'ollama-generate';
+/**
+ * Per-endpoint transport detection shared by one runtime. Keeping the promise outside the
+ * completion path means a page does not probe `/api/version` again for every block.
+ */
+export interface LocalServerTransportState {
+    url?: string;
+    pending?: Promise<LocalServerTransport>;
+}
+export declare function createLocalServerTransportState(): LocalServerTransportState;
 export interface LocalServerModel {
     id: string;
 }
@@ -358,7 +368,7 @@ export interface ConnectionTestResult {
 }
 export type LocalServerFetch = typeof fetch;
 export declare function completionBody(config: LocalServerConfig, request: CompletionRequest): Record<string, unknown>;
-export declare function completeOnServer(config: LocalServerConfig, request: CompletionRequest, fetchImpl?: LocalServerFetch, rejectLoopbackRedirects?: boolean): Promise<void>;
+export declare function completeOnServer(config: LocalServerConfig, request: CompletionRequest, fetchImpl?: LocalServerFetch, rejectLoopbackRedirects?: boolean, transportState?: LocalServerTransportState): Promise<void>;
 export declare function listServerModels(config: LocalServerConfig, signal: AbortSignal, fetchImpl?: LocalServerFetch): Promise<LocalServerModel[]>;
 export declare function testLocalServer(config: LocalServerConfig, fetchImpl?: LocalServerFetch): Promise<ConnectionTestResult>;
 ```
@@ -374,6 +384,7 @@ export declare class LocalServerRuntime implements LlamaRuntime {
     private readonly rejectLoopbackRedirects;
     readonly backend: "local-server";
     readonly threads = 1;
+    private readonly transportState;
     constructor(config: () => LocalServerConfig, fetchImpl?: LocalServerFetch, rejectLoopbackRedirects?: boolean);
     get parallel(): number;
     complete(request: CompletionRequest): Promise<void>;
@@ -396,6 +407,10 @@ export declare const LOCAL_SERVER_PRESETS: {
         readonly id: "lm-studio";
         readonly url: "http://127.0.0.1:1234/v1";
     };
+    readonly ollama: {
+        readonly id: "ollama";
+        readonly url: "http://127.0.0.1:11434/v1";
+    };
 };
 export type LocalServerPresetId = keyof typeof LOCAL_SERVER_PRESETS;
 export interface ParsedServerUrl {
@@ -403,6 +418,7 @@ export interface ParsedServerUrl {
     origin: string;
     protocol: 'http:' | 'https:';
     hostname: string;
+    port: string;
     completionsUrl: string;
     modelsUrl: string;
 }

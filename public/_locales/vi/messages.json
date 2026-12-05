@@ -1375,6 +1375,9 @@
   "localServerPresetLmStudio": {
     "message": "LM Studio"
   },
+  "localServerPresetOllama": {
+    "message": "Ollama"
+  },
   "localServerPresetHelp": {
     "message": "Giá trị đặt sẵn chỉ điền URL."
   },
@@ -1385,13 +1388,21 @@
     "message": "Trình duyệt không cấp quyền truy cập địa chỉ này."
   },
   "localServerHelp": {
-    "message": "Gửi prompt của Sakutto tới máy chủ tương thích OpenAI trên máy tính này, chẳng hạn mlx_lm.server hoặc LM Studio."
+    "message": "Gửi prompt của Sakutto tới máy chủ tương thích OpenAI trên máy tính này, chẳng hạn mlx_lm.server, LM Studio hoặc Ollama."
   },
   "localServerUnreachable": {
     "message": "Không liên lạc được máy chủ cục bộ. Mở Cài đặt và kiểm tra máy chủ đang chạy."
   },
   "localServerModelMissing": {
     "message": "Máy chủ không có mô hình phù hợp. Tải mô hình hoặc chọn trong Cài đặt."
+  },
+  "localServerOllamaOrigins": {
+    "message": "Ollama đã từ chối origin của tiện ích trình duyệt này. Đặt OLLAMA_ORIGINS=$ORIGIN$, khởi động lại Ollama rồi thử lại.",
+    "placeholders": {
+      "origin": {
+        "content": "$1"
+      }
+    }
   },
   "localServerTimeout": {
     "message": "Máy chủ cục bộ hết thời gian. Đã giữ nguyên bản."
@@ -1442,7 +1453,7 @@
     "message": "Cài đặt có thể bật máy chủ cục bộ thử nghiệm. Khi đó nội dung trang chỉ đi tới địa chỉ bạn đặt, và độ chính xác không được đảm bảo."
   },
   "localServerUrlHelp": {
-    "message": "mlx_lm.server mặc định cổng 8080. LM Studio mặc định cổng 1234."
+    "message": "mlx_lm.server mặc định cổng 8080, LM Studio cổng 1234 và Ollama cổng 11434."
   },
   "localServerModelHelp": {
     "message": "Tên mô hình đã nạp trên máy chủ đó."

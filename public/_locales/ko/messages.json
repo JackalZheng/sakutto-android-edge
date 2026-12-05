@@ -1375,6 +1375,9 @@
   "localServerPresetLmStudio": {
     "message": "LM Studio"
   },
+  "localServerPresetOllama": {
+    "message": "Ollama"
+  },
   "localServerPresetHelp": {
     "message": "프리셋은 URL만 채웁니다."
   },
@@ -1385,13 +1388,21 @@
     "message": "브라우저가 이 주소 접근을 허용하지 않았습니다."
   },
   "localServerHelp": {
-    "message": "Sakutto와 같은 프롬프트를 이 컴퓨터의 OpenAI 호환 서버(mlx_lm.server 또는 LM Studio)로 보냅니다."
+    "message": "Sakutto와 같은 프롬프트를 이 컴퓨터의 OpenAI 호환 서버(mlx_lm.server, LM Studio, Ollama 등)로 보냅니다."
   },
   "localServerUnreachable": {
     "message": "로컬 서버에 연결하지 못했습니다. 설정에서 실행 중인지 확인하세요."
   },
   "localServerModelMissing": {
     "message": "서버에 맞는 모델이 없습니다. 모델을 불러오거나 설정에서 고르세요."
+  },
+  "localServerOllamaOrigins": {
+    "message": "Ollama가 이 브라우저 확장의 Origin을 거부했습니다. OLLAMA_ORIGINS=$ORIGIN$으로 설정하고 Ollama를 재시작한 뒤 다시 시도하세요.",
+    "placeholders": {
+      "origin": {
+        "content": "$1"
+      }
+    }
   },
   "localServerTimeout": {
     "message": "로컬 서버가 시간 초과되었습니다. 원문을 유지했습니다."
@@ -1442,7 +1453,7 @@
     "message": "설정에서 실험적 로컬 서버를 켤 수 있습니다. 그때는 본문을 설정한 주소로만 보내며, 정확도는 보장하지 않습니다."
   },
   "localServerUrlHelp": {
-    "message": "mlx_lm.server의 기본 포트는 8080, LM Studio의 기본 포트는 1234입니다."
+    "message": "mlx_lm.server의 기본 포트는 8080, LM Studio는 1234, Ollama는 11434입니다."
   },
   "localServerModelHelp": {
     "message": "그 서버에 불러온 모델 이름입니다."

@@ -1375,6 +1375,9 @@
   "localServerPresetLmStudio": {
     "message": "LM Studio"
   },
+  "localServerPresetOllama": {
+    "message": "Ollama"
+  },
   "localServerPresetHelp": {
     "message": "Los preajustes solo rellenan la URL."
   },
@@ -1385,13 +1388,21 @@
     "message": "El navegador no concedió acceso a esta dirección."
   },
   "localServerHelp": {
-    "message": "Envía el prompt de Sakutto a un servidor compatible con OpenAI en este equipo, como mlx_lm.server o LM Studio."
+    "message": "Envía el prompt de Sakutto a un servidor compatible con OpenAI en este equipo, como mlx_lm.server, LM Studio u Ollama."
   },
   "localServerUnreachable": {
     "message": "No se pudo contactar con el servidor local. Abre Ajustes y comprueba que esté en marcha."
   },
   "localServerModelMissing": {
     "message": "El servidor no tiene un modelo coincidente. Carga un modelo o elige uno en Ajustes."
+  },
+  "localServerOllamaOrigins": {
+    "message": "Ollama rechazó el origen de esta extensión del navegador. Define OLLAMA_ORIGINS=$ORIGIN$, reinicia Ollama y prueba de nuevo.",
+    "placeholders": {
+      "origin": {
+        "content": "$1"
+      }
+    }
   },
   "localServerTimeout": {
     "message": "El servidor local agotó el tiempo. Se conservó el texto original."
@@ -1442,7 +1453,7 @@
     "message": "En Ajustes puede activar un servidor local experimental. El texto de la página va solo a la dirección indicada y la precisión no está garantizada."
   },
   "localServerUrlHelp": {
-    "message": "mlx_lm.server usa el puerto 8080 de forma predeterminada. LM Studio usa el 1234."
+    "message": "mlx_lm.server usa el puerto 8080 de forma predeterminada, LM Studio el 1234 y Ollama el 11434."
   },
   "localServerModelHelp": {
     "message": "El nombre del modelo cargado en ese servidor."

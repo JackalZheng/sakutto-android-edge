@@ -8,6 +8,15 @@ import {
   primaryOriginPattern,
 } from '@sakutto/core/engine/local-server/url';
 
+/** Exact extension origin a user can allow in Ollama without opening it to every extension. */
+export function currentExtensionOrigin(): string {
+  try {
+    return new URL(browser.runtime.getURL('/')).origin;
+  } catch {
+    return 'chrome-extension://*';
+  }
+}
+
 /**
  * Optional host access for the local-server origin. `permissions.request` must be the
  * first awaited extension call in the click that turns the engine on — a prior `await`

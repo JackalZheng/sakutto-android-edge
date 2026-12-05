@@ -70,6 +70,8 @@ test.describe('local server options', () => {
       await page.getByRole('radio', { name: 'Local server (experimental)' }).click();
       await page.getByRole('button', { name: 'Use local server' }).click();
       const serverUrl = page.getByLabel('Server URL');
+      await page.getByRole('button', { name: 'Ollama' }).click();
+      await expect(serverUrl).toHaveValue('http://127.0.0.1:11434/v1');
       await serverUrl.fill(fake.url);
       await serverUrl.press('Tab');
       await expect(serverUrl).toHaveValue(fake.url);

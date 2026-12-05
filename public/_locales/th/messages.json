@@ -1375,6 +1375,9 @@
   "localServerPresetLmStudio": {
     "message": "LM Studio"
   },
+  "localServerPresetOllama": {
+    "message": "Ollama"
+  },
   "localServerPresetHelp": {
     "message": "พรีเซ็ตใส่เฉพาะ URL"
   },
@@ -1385,13 +1388,21 @@
     "message": "เบราว์เซอร์ไม่อนุญาตให้เข้าที่อยู่นี้"
   },
   "localServerHelp": {
-    "message": "ส่งพรอมต์ของ Sakutto ไปยังเซิร์ฟเวอร์ที่เข้ากันได้กับ OpenAI บนคอมพิวเตอร์นี้ เช่น mlx_lm.server หรือ LM Studio"
+    "message": "ส่งพรอมต์ของ Sakutto ไปยังเซิร์ฟเวอร์ที่เข้ากันได้กับ OpenAI บนคอมพิวเตอร์นี้ เช่น mlx_lm.server, LM Studio หรือ Ollama"
   },
   "localServerUnreachable": {
     "message": "ติดต่อเซิร์ฟเวอร์ในเครื่องไม่ได้ เปิดการตั้งค่าแล้วตรวจว่ากำลังทำงานอยู่"
   },
   "localServerModelMissing": {
     "message": "เซิร์ฟเวอร์ไม่มีโมเดลที่ตรงกัน โหลดโมเดลหรือเลือกในการตั้งค่า"
+  },
+  "localServerOllamaOrigins": {
+    "message": "Ollama ปฏิเสธ origin ของส่วนขยายเบราว์เซอร์นี้ ตั้งค่า OLLAMA_ORIGINS=$ORIGIN$ แล้วรีสตาร์ท Ollama ก่อนทดสอบอีกครั้ง",
+    "placeholders": {
+      "origin": {
+        "content": "$1"
+      }
+    }
   },
   "localServerTimeout": {
     "message": "เซิร์ฟเวอร์ในเครื่องหมดเวลา คงข้อความต้นฉบับไว้"
@@ -1442,7 +1453,7 @@
     "message": "การตั้งค่าสามารถเปิดเซิร์ฟเวอร์ในเครื่องแบบทดลองได้ เมื่อเปิดแล้วข้อความของหน้าจะไปยังที่อยู่ที่ตั้งไว้เท่านั้น และไม่รับประกันความถูกต้อง"
   },
   "localServerUrlHelp": {
-    "message": "mlx_lm.server ใช้พอร์ต 8080 เป็นค่าเริ่มต้น LM Studio ใช้พอร์ต 1234"
+    "message": "mlx_lm.server ใช้พอร์ต 8080 เป็นค่าเริ่มต้น LM Studio ใช้พอร์ต 1234 และ Ollama ใช้พอร์ต 11434"
   },
   "localServerModelHelp": {
     "message": "ชื่อโมเดลที่โหลดบนเซิร์ฟเวอร์นั้น"

@@ -1383,6 +1383,9 @@
   "localServerPresetLmStudio": {
     "message": "LM Studio"
   },
+  "localServerPresetOllama": {
+    "message": "Ollama"
+  },
   "localServerPresetHelp": {
     "message": "プリセットは URL だけを入れます。"
   },
@@ -1393,13 +1396,21 @@
     "message": "ブラウザがこのアドレスへのアクセスを許可しませんでした。"
   },
   "localServerHelp": {
-    "message": "この端末の OpenAI 互換サーバー（mlx_lm.server または LM Studio）へ、Sakutto と同じプロンプトを送ります。"
+    "message": "この端末の OpenAI 互換サーバー（mlx_lm.server、LM Studio、Ollama など）へ、Sakutto と同じプロンプトを送ります。"
   },
   "localServerUnreachable": {
     "message": "ローカルサーバーに届きませんでした。設定を開き、起動しているか確認してください。"
   },
   "localServerModelMissing": {
     "message": "サーバーに該当するモデルがありません。モデルを読み込むか、設定で選んでください。"
+  },
+  "localServerOllamaOrigins": {
+    "message": "Ollama がこのブラウザ拡張の Origin を拒否しました。OLLAMA_ORIGINS=$ORIGIN$ に設定して Ollama を再起動し、もう一度試してください。",
+    "placeholders": {
+      "origin": {
+        "content": "$1"
+      }
+    }
   },
   "localServerTimeout": {
     "message": "ローカルサーバーが時間切れになりました。原文のままにしています。"
@@ -1450,7 +1461,7 @@
     "message": "設定で実験的なローカルサーバーをオンにできます。そのときは本文を設定したアドレスにだけ送り、精度は保証しません。"
   },
   "localServerUrlHelp": {
-    "message": "mlx_lm.server の既定はポート 8080、LM Studio の既定はポート 1234 です。"
+    "message": "mlx_lm.server の既定はポート 8080、LM Studio は 1234、Ollama は 11434 です。"
   },
   "localServerModelHelp": {
     "message": "そのサーバーに読み込んだモデル名です。"

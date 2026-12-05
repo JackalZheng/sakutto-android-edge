@@ -1375,6 +1375,9 @@
   "localServerPresetLmStudio": {
     "message": "LM Studio"
   },
+  "localServerPresetOllama": {
+    "message": "Ollama"
+  },
   "localServerPresetHelp": {
     "message": "预设只填写 URL。"
   },
@@ -1385,13 +1388,21 @@
     "message": "浏览器未授予访问此地址的权限。"
   },
   "localServerHelp": {
-    "message": "把 Sakutto 的提示发送到这台电脑上的 OpenAI 兼容服务器，例如 mlx_lm.server 或 LM Studio。"
+    "message": "把 Sakutto 的提示发送到这台电脑上的 OpenAI 兼容服务器，例如 mlx_lm.server、LM Studio 或 Ollama。"
   },
   "localServerUnreachable": {
     "message": "无法连接本地服务器。请打开设置并确认它正在运行。"
   },
   "localServerModelMissing": {
     "message": "服务器上没有匹配的模型。请加载模型或在设置中选择。"
+  },
+  "localServerOllamaOrigins": {
+    "message": "Ollama 拒绝了此浏览器扩展的 Origin。请设置 OLLAMA_ORIGINS=$ORIGIN$，重启 Ollama 后再试。",
+    "placeholders": {
+      "origin": {
+        "content": "$1"
+      }
+    }
   },
   "localServerTimeout": {
     "message": "本地服务器超时。已保留原文。"
@@ -1442,7 +1453,7 @@
     "message": "可以在设置中打开实验性的本地服务器。那时正文只发到你设置的地址，并且不保证准确。"
   },
   "localServerUrlHelp": {
-    "message": "mlx_lm.server 默认端口是 8080，LM Studio 默认端口是 1234。"
+    "message": "mlx_lm.server 默认端口是 8080，LM Studio 是 1234，Ollama 是 11434。"
   },
   "localServerModelHelp": {
     "message": "该服务器上已加载的模型名称。"
