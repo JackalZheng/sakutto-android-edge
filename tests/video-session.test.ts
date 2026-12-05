@@ -3386,6 +3386,133 @@ A red train waits at platform two.
     }
   });
 
+  it('switches from DOM fallback to json3 when the player token appears later', async () => {
+    const { view, doc, video, poll } = await youtubeTestWindow('latexpe0001', true);
+    video.currentTime = 0.4;
+    let token = false;
+    const urls: string[] = [];
+    const session = new VideoCaptionSession(doc as unknown as Document, {
+      engine,
+      labels,
+      preferences: captionPreferences(),
+      readPlayerResponse: async () =>
+        youtubePlayerResponse('latexpe0001', '/youtube-timedtext.json?v=latexpe0001&exp=xpe'),
+      readTrack: async (url) => {
+        urls.push(url);
+        return token
+          ? JSON.stringify({
+              events: [
+                {
+                  tStartMs: 0,
+                  dDurationMs: 4000,
+                  segs: [{ utf8: 'The station opens at dawn.', tOffsetMs: 0 }],
+                },
+              ],
+            })
+          : '';
+      },
+    });
+    try {
+      session.start();
+      await vi.waitFor(() => expect(urls).toHaveLength(2));
+      token = true;
+      poll.run();
+      await vi.waitFor(() => {
+        const loaded = (session as unknown as { loaded: { source?: string } | null }).loaded;
+        expect(loaded?.source).toBe('vod-json3');
+      });
+      const loadedFetches = urls.length;
+      poll.run();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(urls).toHaveLength(loadedFetches);
+      (video as unknown as { dispatchEvent(event: unknown): boolean }).dispatchEvent(
+        new view.Event('timeupdate', { bubbles: true }),
+      );
+      await vi.waitFor(() => {
+        expect(doc.querySelector('sakutto-captions')?.getAttribute('data-sakutto-original')).toBe(
+          'The station opens at dawn.',
+        );
+      });
+    } finally {
+      session.stop();
+      poll.restore();
+      view.close();
+    }
+  });
+
+  it('tries VTT when the page world found the token but json3 had no cues', async () => {
+    const { view, doc, video } = await youtubeTestWindow('latevtt001', true);
+    video.currentTime = 0.4;
+    const urls: string[] = [];
+    const session = new VideoCaptionSession(doc as unknown as Document, {
+      engine,
+      labels,
+      preferences: captionPreferences(),
+      readPlayerResponse: async () =>
+        youtubePlayerResponse('latevtt001', '/youtube-timedtext.json?v=latevtt001&exp=xpe'),
+      readTrack: async (url) => {
+        urls.push(url);
+        if (url.includes('fmt=json3')) return { body: '', proof: true };
+        if (url.includes('fmt=vtt')) {
+          return {
+            body: 'WEBVTT\n\n00:00:00.000 --> 00:00:04.000\nThe station opens at dawn.\n',
+            proof: true,
+          };
+        }
+        return { body: '', proof: false };
+      },
+    });
+    try {
+      session.start();
+      await vi.waitFor(() => expect(urls.some((url) => url.includes('fmt=vtt'))).toBe(true));
+      await vi.waitFor(() => {
+        const loaded = (session as unknown as { loaded: { cues: unknown[] } | null }).loaded;
+        expect(loaded?.cues.length).toBeGreaterThan(0);
+      });
+      (video as unknown as { dispatchEvent(event: unknown): boolean }).dispatchEvent(
+        new view.Event('timeupdate', { bubbles: true }),
+      );
+      (
+        doc.defaultView as unknown as { dispatchEvent(event: unknown): boolean } | null
+      )?.dispatchEvent(new view.Event('timeupdate'));
+      await vi.waitFor(() => {
+        expect(doc.querySelector('sakutto-captions')?.getAttribute('data-sakutto-original')).toBe(
+          'The station opens at dawn.',
+        );
+      });
+    } finally {
+      session.stop();
+      view.close();
+    }
+  });
+
+  it('skips VTT when the page world could not obtain a token', async () => {
+    const { view, doc, video } = await youtubeTestWindow('notokenvtt1', true);
+    video.currentTime = 0.4;
+    const urls: string[] = [];
+    const session = new VideoCaptionSession(doc as unknown as Document, {
+      engine,
+      labels,
+      preferences: captionPreferences(),
+      readPlayerResponse: async () =>
+        youtubePlayerResponse('notokenvtt1', '/youtube-timedtext.json?v=notokenvtt1&exp=xpe'),
+      readTrack: async (url) => {
+        urls.push(url);
+        return { body: '', proof: false };
+      },
+    });
+    try {
+      session.start();
+      await vi.waitFor(() => expect(urls).toHaveLength(1));
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(urls).toHaveLength(1);
+      expect(urls[0]).toContain('fmt=json3');
+    } finally {
+      session.stop();
+      view.close();
+    }
+  });
+
   it('keeps an exhausted timedtext URL capped while polling for player updates', async () => {
     const { view, doc, poll } = await youtubeTestWindow('emptycap001', true);
     let now = 0;
