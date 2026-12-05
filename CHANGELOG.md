@@ -2,6 +2,16 @@
 
 Release sections are added by `pnpm release`. Each section lists commit subjects since the previous `vX.Y.Z` tag.
 
+## [1.13.3] - 2026-12-05
+
+### Bug Fixes
+
+- **YouTube captions keep translating after an ad.** When an ad ends, the translated captions resume from the main video instead of staying in the original language. (#292)
+
+### 日本語
+
+- **YouTube の広告が終わった後も字幕の翻訳が続きます。** 広告が終わると、本編の再生位置に合わせて訳文の表示が再開し、原文のまま止まることがなくなりました。(#292)
+
 ## [1.13.2] - 2026-12-05
 
 ### Bug Fixes
