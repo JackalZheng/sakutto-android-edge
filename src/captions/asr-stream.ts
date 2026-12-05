@@ -33,6 +33,9 @@ export const ASR_DELTA_MAX_LAG_MS = 2_000;
 const DEFERRED_MAX_CHARS = 1_000;
 /** Scripts that join incremental clauses without an ASCII space. */
 const CJK_SCRIPT = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
+/** Scripts that delimit words per character rather than with spaces. */
+const SPACELESS_SCRIPT =
+  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u;
 export class AsrChunkStream {
   private readonly callbacks: AsrStreamCallbacks;
   private readonly maxLagMs: number;
@@ -126,9 +129,11 @@ export class AsrChunkStream {
     const deferred = this.deferredWindow;
     if (deferred === null || this.inFlight.size > 0 || this.pending.length > 0) return;
     this.deferredWindow = null;
-    this.deferredVisible = '';
     this.resetCoverage();
-    this.rawWindow = deferred;
+    // Translate the merged head, but compare the next observation with what was actually
+    // visible: the merged head was never on screen and must not be treated as already read.
+    this.rawWindow = this.deferredVisible;
+    this.deferredVisible = '';
     this.lastQueued = deferred;
     this.queueDelta(deferred);
   }
@@ -269,8 +274,10 @@ export function rollingCaptionDelta(previous: string, next: string): RollingDelt
 }
 
 function wholeWordEdge(before: string, after: string): boolean {
+  // Scripts without spaces delimit words per character, so their boundaries stay valid.
+  if (SPACELESS_SCRIPT.test(before) || SPACELESS_SCRIPT.test(after)) return true;
   const edge = /[\s,.;:!?()[\]'"\u3000\u3001\u3002\uff0c\uff0e\uff01\uff1f]/u;
-  return before.length === 0 || after.length === 0 || edge.test(before) || edge.test(after);
+  return (before.length === 0 || edge.test(before)) && (after.length === 0 || edge.test(after));
 }
 
 /** Translation options for one incremental delta, keeping the prefix as light context. */

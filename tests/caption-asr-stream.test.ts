@@ -25,6 +25,20 @@ describe('rollingCaptionDelta', () => {
       continued: false,
     });
   });
+
+  it('rejects a mid-word overlap instead of merging the next caption', () => {
+    expect(rollingCaptionDelta('have a seat', 'eat your lunch')).toEqual({
+      delta: 'eat your lunch',
+      continued: false,
+    });
+  });
+
+  it('keeps character overlaps in scripts without spaces', () => {
+    expect(rollingCaptionDelta('駅は夜明けに', '夜明けに開きます')).toEqual({
+      delta: '開きます',
+      continued: true,
+    });
+  });
 });
 
 describe('AsrChunkStream', () => {
@@ -139,6 +153,57 @@ describe('AsrChunkStream', () => {
     h.finish(1, 'Gamma delta epsilon zeta');
     await flush();
     expect(h.lines).toEqual(['Alpha beta', 'Gamma delta epsilon zeta']);
+  });
+
+  it('does not merge a deferred mid-word roll into the previous caption', async () => {
+    const h = harness();
+    h.stream.observe('Hello everyone'); // seq 0, in flight
+    h.stream.observe('have a seat'); // deferred while the first line translates
+    h.stream.observe('eat your lunch'); // mid-word overlap: a new utterance, not a roll
+
+    h.finish(0, 'Hello everyone');
+    await flush();
+    expect(h.translated).toEqual(['Hello everyone', 'eat your lunch']);
+
+    h.finish(1, 'eat your lunch');
+    await flush();
+    expect(h.lines).toEqual(['Hello everyone', 'eat your lunch']);
+  });
+
+  it('compares the next utterance with the last visible deferred window', async () => {
+    const h = harness();
+    h.stream.observe('Hello everyone'); // seq 0, in flight
+    h.stream.observe('I think this will work'); // deferred head
+    h.stream.observe('this will work for us'); // rolled; the head is off screen
+
+    h.finish(0, 'Hello everyone');
+    await flush();
+    expect(h.translated).toEqual(['Hello everyone', 'I think this will work for us']);
+
+    h.finish(1, 'I think this will work for us');
+    await flush();
+    expect(h.lines).toEqual(['Hello everyone', 'I think this will work for us']);
+
+    h.stream.observe('I think'); // a new utterance, not the merged-but-hidden head
+    expect(h.translated).toEqual(['Hello everyone', 'I think this will work for us', 'I think']);
+    h.stream.observe('I think we should try it');
+
+    h.finish(2, 'I think');
+    await flush();
+    expect(h.translated).toEqual([
+      'Hello everyone',
+      'I think this will work for us',
+      'I think',
+      ' we should try it',
+    ]);
+    h.finish(3, 'we should try it');
+    await flush();
+    expect(h.lines).toEqual([
+      'Hello everyone',
+      'I think this will work for us',
+      'I think',
+      'I think we should try it',
+    ]);
   });
 
   it('finishes an ended sentence before starting the next one', async () => {
