@@ -2,6 +2,16 @@
 
 Release sections are added by `pnpm release`. Each section lists commit subjects since the previous `vX.Y.Z` tag.
 
+## [1.13.2] - 2026-12-05
+
+### Bug Fixes
+
+- **YouTube ads no longer show main-video captions.** While an ad is playing, the caption overlay stays hidden and does not translate or advance the main video's captions. When the ad ends, captions resume from the main video's playhead. (#291)
+
+### 日本語
+
+- **YouTube の広告中に本編の字幕が表示されなくなりました。** 広告の再生中は字幕オーバーレイを表示せず、本編の字幕を翻訳・進行しません。広告が終わると、本編の再生位置に合わせて字幕が再開します。(#291)
+
 ## [1.13.1] - 2026-12-05
 
 ### Improvements
