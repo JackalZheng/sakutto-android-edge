@@ -161,6 +161,7 @@ describe('figure captions overlapped by plot text', () => {
 
   it.each([
     { spacing: 'without an established interval', baseline: 202, opening: false },
+    { spacing: 'at the same established interval', baseline: 214, opening: true },
     { spacing: 'after the interval increases', baseline: 216, opening: true },
   ])('keeps an aligned body paragraph separate $spacing', ({ baseline, opening }) => {
     const caption = 'Figure 6: The measured spectra fill the measure.';
@@ -184,30 +185,63 @@ describe('figure captions overlapped by plot text', () => {
     expect(orphanLineCount(lines, layout)).toBe(0);
   });
 
-  it.each([
-    { spacing: 'tight', baseline: 200.5, opening: false },
-    { spacing: 'established', baseline: 214, opening: true },
-  ])('keeps a new caption sentence with $spacing line spacing', ({ baseline, opening }) => {
-    const first = 'Figure 7: The measured spectrum fills the first measure.';
-    const last = 'The best-fit model is shown with residuals below.';
-    const lines = [
-      lineFrom([
-        piece(opening ? 'Figure 7: The measured spectrum' : first, 49, 190, 500),
-        { ...piece('Energy (keV)', 98, 188, 54), fontName: 'plot' },
-        { ...piece('Energy (keV)', 360, 188, 54), fontName: 'plot' },
-      ]),
-      ...(opening ? [lineFrom([piece('fills the first measure.', 49, 202, 500)])] : []),
-      lineFrom([piece(last, 49, baseline, 280)]),
-      lineFrom([piece('The discussion continues in the main text.', 49, baseline + 12, 300)]),
-    ];
-    const layout = layoutPage(lines);
+  it.each(['overlapping plot text', 'a hanging indent', 'larger body text below'])(
+    'keeps a second caption sentence at ordinary leading with %s',
+    (evidence) => {
+      const first = 'Figure 7: The measured spectrum fills the first measure.';
+      const last = 'The best-fit model is shown with residuals below.';
+      const left = 49;
+      const hanging = evidence === 'a hanging indent';
+      const largerBody = evidence === 'larger body text below';
+      const plot = (text: string, x: number, baseline: number) => ({
+        ...piece(text, x, baseline, 54),
+        fontName: 'plot',
+      });
+      const lines = [
+        lineFrom([
+          ...(hanging
+            ? [
+                piece('Figure 7:', left, 190, 35, { bold: true }),
+                piece('The measured spectrum fills the first measure.', 88, 190, 461),
+              ]
+            : [piece(first, left, 190, 500)]),
+          plot('Energy (keV)', 98, 188),
+          plot('Energy (keV)', 360, 188),
+        ]),
+        lineFrom([
+          piece(last, hanging ? 88 : left, 202, 280),
+          ...(evidence === 'overlapping plot text' ? [plot('Residuals', 100, 201)] : []),
+        ]),
+        lineFrom([
+          piece('The discussion continues in the main text.', left, 216, 300, {
+            em: largerBody ? 12 : 10,
+          }),
+        ]),
+        ...(largerBody
+          ? [
+              lineFrom([
+                piece('The body explains how the measurements were obtained.', left, 230, 320, {
+                  em: 12,
+                }),
+              ]),
+            ]
+          : []),
+      ];
+      const layout = layoutPage(lines);
 
-    expect(layout.blocks.map((block) => [block.role, block.text])).toEqual([
-      ['caption', `${first} ${last}`],
-      ['prose', 'The discussion continues in the main text.'],
-    ]);
-    expect(orphanLineCount(lines, layout)).toBe(0);
-  });
+      expect(
+        layout.blocks.filter((block) => block.role === 'caption').map((block) => block.text),
+      ).toEqual([`${first} ${last}`]);
+      expect(
+        layout.blocks.some(
+          (block) =>
+            block.role !== 'caption' &&
+            block.text.startsWith('The discussion continues in the main text.'),
+        ),
+      ).toBe(true);
+      expect(orphanLineCount(lines, layout)).toBe(0);
+    },
+  );
 
   it('does not remove an inline alternate font without repeated overlapping labels', () => {
     const lines = [

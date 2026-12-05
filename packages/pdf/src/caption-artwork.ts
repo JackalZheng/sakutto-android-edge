@@ -77,19 +77,29 @@ function recoverCaption(anchor: TextLine, pieces: readonly TextPiece[]): Recover
   if (labelFonts.size === 0) return null;
 
   // A plot run may have bridged a gap to the next column in the provisional row.
-  const right = captionRowRight(
-    prose,
-    firstRow.filter((piece) => !labelFonts.has(piece.fontName)),
-  );
+  const firstCaptionRuns = firstRow.filter((piece) => !labelFonts.has(piece.fontName));
+  const right = captionRowRight(prose, firstCaptionRuns);
   const inCaption = provisional.filter((piece) => boxRight(piece.box) <= right + em * 0.2);
   if (right < provisionalRight && repeatedPlotFonts(inCaption, prose).size !== labelFonts.size) {
     return null;
   }
   const captionRuns = inCaption.filter((piece) => !labelFonts.has(piece.fontName));
+  const plotRuns = inCaption.filter((piece) => labelFonts.has(piece.fontName));
   const bodyRuns = inCaption.filter((piece) => piece.fontName === prose.fontName);
+  const [number, captionStart] = firstCaptionRuns;
+  const numberText = number?.text.trim();
+  const hangingLeft =
+    numberText &&
+    FIGURE_CAPTION.exec(numberText)?.[0] === numberText &&
+    captionStart &&
+    captionStart.box.x > left + em * 0.5
+      ? captionStart.box.x
+      : left;
+  const atHangingIndent = (x: number): boolean =>
+    hangingLeft !== left && Math.abs(x - hangingLeft) <= em * 0.2;
   const leftStarts = captionRuns.filter(
     (piece) =>
-      Math.abs(piece.box.x - left) <= em * 0.2 &&
+      (Math.abs(piece.box.x - left) <= em * 0.2 || atHangingIndent(piece.box.x)) &&
       (piece.math || Math.abs(piece.size - em) <= em * 0.25),
   );
 
@@ -117,13 +127,16 @@ function recoverCaption(anchor: TextLine, pieces: readonly TextPiece[]): Recover
     const previous = rows.at(-1);
     if (previous ? NEXT_SECTION.test(row.text) : !FIGURE_CAPTION.test(row.text)) break;
     if (previous && SENTENCE_END.test(previous.text) && !PANEL_START.test(row.text)) {
-      const step = baseline - previous.baseline;
-      const earlier = rows.at(-2);
-      // A new sentence can wrap onto a compact row or repeat the caption's established
-      // baseline interval. Alignment by itself can also describe the next body paragraph.
-      const followsCaptionSpacing =
-        earlier && Math.abs(step - (previous.baseline - earlier.baseline)) <= em * 0.08;
-      if (step > em * 1.1 && !followsCaptionSpacing) break;
+      // Body text can share the caption's baseline interval. After a complete sentence,
+      // look for evidence that the new row still belongs to the figure.
+      const overlapsPlot = plotRuns.some((piece) =>
+        rowPieces.some((run) => overlapsCaptionRun(piece, run, em)),
+      );
+      const beforeLargerBody =
+        rowPieces.some(
+          (run) => run.fontName === prose.fontName && Math.abs(run.size - em) <= em * 0.1,
+        ) && startsLargerTextBelow(nearby, baseline, left, em);
+      if (!atHangingIndent(row.box.x) && !overlapsPlot && !beforeLargerBody) break;
     }
     rows.push(row);
 
@@ -154,14 +167,41 @@ function recoverCaption(anchor: TextLine, pieces: readonly TextPiece[]): Recover
   if (!last || !SENTENCE_END.test(last.text)) return null;
 
   // Keep each plot run as original artwork so it cannot rejoin another translated block.
-  const artwork = inCaption
-    .filter(
-      (piece) =>
-        labelFonts.has(piece.fontName) &&
-        rows.some((row) => Math.abs(piece.baseline - row.baseline) <= em * 0.55),
-    )
+  const artwork = plotRuns
+    .filter((piece) => rows.some((row) => Math.abs(piece.baseline - row.baseline) <= em * 0.55))
     .map((piece) => lineFrom([piece]));
   return { lines: rows, artwork };
+}
+
+function startsLargerTextBelow(
+  pieces: readonly TextPiece[],
+  baseline: number,
+  left: number,
+  em: number,
+): boolean {
+  const larger = pieces.filter(
+    (piece) =>
+      Math.abs(piece.box.x - left) <= em * 0.2 &&
+      piece.size >= em * 1.15 &&
+      !piece.math &&
+      piece.text.trim().length >= 28,
+  );
+  return larger.some((piece) => {
+    const gap = piece.baseline - baseline;
+    return (
+      gap >= em &&
+      gap <= em * 2.4 &&
+      larger.some((next) => {
+        const step = next.baseline - piece.baseline;
+        return (
+          step >= piece.size * 0.9 &&
+          step <= piece.size * 1.6 &&
+          next.fontName === piece.fontName &&
+          Math.abs(next.size - piece.size) <= em * 0.1
+        );
+      })
+    );
+  });
 }
 
 /** Bound the caption by its uninterrupted first row, even beside another column. */
@@ -184,14 +224,7 @@ function repeatedPlotFonts(pieces: readonly TextPiece[], prose: TextPiece): Set<
       // Require evidence near the caption opening before separating artwork.
       piece.baseline > prose.baseline + prose.size * 1.6 ||
       !PLOT_LABEL.test(piece.text) ||
-      !bodyRuns.some((run) => {
-        const overlap =
-          Math.min(boxRight(piece.box), boxRight(run.box)) - Math.max(piece.box.x, run.box.x);
-        return (
-          overlap >= piece.box.width * 0.75 &&
-          Math.abs(piece.baseline - run.baseline) <= prose.size * 0.55
-        );
-      })
+      !bodyRuns.some((run) => overlapsCaptionRun(piece, run, prose.size))
     )
       continue;
     const label = piece.text.trim().replace(/\s+/gu, ' ');
@@ -205,4 +238,10 @@ function repeatedPlotFonts(pieces: readonly TextPiece[], prose: TextPiece): Set<
     for (const piece of copies) fonts.add(piece.fontName);
   }
   return fonts;
+}
+
+function overlapsCaptionRun(piece: TextPiece, run: TextPiece, em: number): boolean {
+  const overlap =
+    Math.min(boxRight(piece.box), boxRight(run.box)) - Math.max(piece.box.x, run.box.x);
+  return overlap >= piece.box.width * 0.75 && Math.abs(piece.baseline - run.baseline) <= em * 0.55;
 }
