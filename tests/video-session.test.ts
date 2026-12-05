@@ -1122,6 +1122,58 @@ The station opens at dawn.
     view.close();
   });
 
+  it('hides every generic native caption line while the translated overlay is visible', async () => {
+    const { Window } = await import('happy-dom');
+    const view = new Window({ url: 'https://videos.example.com/watch' });
+    const doc = view.document;
+    doc.body.innerHTML = `
+      <div id="player">
+        <div class="video-shell">
+          <video id="player-video"></video>
+        </div>
+        <div class="captions-display">The station opens at dawn.</div>
+        <div class="captions-display">駅は夜明けに開きます。</div>
+      </div>
+      <article><p class="caption">Photo caption outside the player.</p></article>
+    `;
+    const player = doc.querySelector('#player-video') as unknown as HTMLVideoElement;
+    stubMedia(player, { paused: false, width: 640, height: 360, currentTime: 0.4 });
+    const session = new VideoCaptionSession(doc as unknown as Document, {
+      engine,
+      labels,
+      preferences: {
+        enabled: true,
+        targetLanguage: 'ja',
+        form: 'polite',
+        display: 'replace',
+        tier: 'g',
+        customHosts: ['videos.example.com'],
+      },
+    });
+    session.start();
+    await vi.waitFor(() => {
+      expect(doc.querySelector('sakutto-captions')?.getAttribute('data-sakutto-caption')).toBe(
+        fakeTranslateText('The station opens at dawn.', 'ja'),
+      );
+    });
+    const nativeCaptions = [...doc.querySelectorAll('.captions-display')];
+    expect(nativeCaptions.map((node) => node.getAttribute('data-sakutto-native-caption'))).toEqual([
+      '',
+      '',
+    ]);
+    expect(doc.querySelectorAll('sakutto-captions')).toHaveLength(1);
+    expect(doc.querySelectorAll('[data-sakutto-native-caption]')).toHaveLength(2);
+    expect(doc.querySelector('article .caption')?.hasAttribute('data-sakutto-native-caption')).toBe(
+      false,
+    );
+    session.stop();
+    expect(nativeCaptions.map((node) => node.hasAttribute('data-sakutto-native-caption'))).toEqual([
+      false,
+      false,
+    ]);
+    view.close();
+  });
+
   it('clears the overlay when YouTube navigates to a video with no captions', async () => {
     const { Window } = await import('happy-dom');
     const view = new Window({ url: 'https://www.youtube.com/watch?v=videoA00001' });

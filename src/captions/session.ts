@@ -43,7 +43,7 @@ import {
   revealTrackCues,
 } from './html5';
 import { hostMatchesCaptionCustom } from './custom-hosts';
-import { readGenericCaptionDom } from './generic';
+import { maskGenericCaptionDom, readGenericCaptionDom } from './generic';
 import {
   CAPTION_ORIGINAL_TOGGLE,
   CAPTION_OVERLAY_HOST,
@@ -1947,7 +1947,13 @@ export class VideoCaptionSession {
       return '';
     }
     if (!this.allowsGenericDom()) return '';
-    return readGenericCaptionDom(this.doc, { targetLanguage: this.prefs.targetLanguage });
+    const generic = readGenericCaptionDom(this.doc, { targetLanguage: this.prefs.targetLanguage });
+    // The site can replace its caption node for the same line. Re-mark on every read so a
+    // fresh node cannot reappear next to the overlay while this line is still painted.
+    if (generic.length > 0 && this.overlayShowingCaption()) {
+      maskGenericCaptionDom(this.doc, this.video);
+    }
+    return generic;
   }
 
   private isXPage(): boolean {
@@ -2207,8 +2213,13 @@ export class VideoCaptionSession {
     if (!hide) {
       this.nativeStyle?.remove();
       this.nativeStyle = null;
+      this.clearNativeCaptionMasks();
       return;
     }
+    // Generic players (custom hosts) paint captions into their own DOM instead of the
+    // browser cue display, so mark those visible nodes for the same hide rule. Mark on
+    // every call: a new cue can create a fresh node after the style was installed.
+    if (this.allowsGenericDom()) maskGenericCaptionDom(this.doc, this.video);
     if (this.nativeStyle) return;
     const style = this.doc.createElement('style');
     style.setAttribute('data-sakutto', 'captions');

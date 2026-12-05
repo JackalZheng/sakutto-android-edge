@@ -26,6 +26,29 @@ export function readGenericCaptionDom(
   return candidates[0] ?? '';
 }
 
+/**
+ * Mask the native caption nodes while the translated overlay is painted. The nodes stay
+ * in the DOM (and readable here) but `NATIVE_HIDE_STYLE` hides them, so a site that paints
+ * captions itself cannot show a second line next to the overlay.
+ */
+export function maskGenericCaptionDom(doc: Document, video: HTMLVideoElement | null): void {
+  for (const node of queryCaptionNodes(genericCaptionMaskRoot(doc, video))) {
+    if (!node.hasAttribute('data-sakutto-native-caption')) {
+      node.setAttribute('data-sakutto-native-caption', '');
+    }
+  }
+}
+
+/** Nearest ancestor of the video that contains caption nodes, so page copy outside the player stays. */
+function genericCaptionMaskRoot(doc: Document, video: HTMLVideoElement | null): ParentNode {
+  if (!video) return doc;
+  let root: Element = video.parentElement ?? doc.documentElement;
+  while (root.parentElement && queryCaptionNodes(root).length === 0) {
+    root = root.parentElement;
+  }
+  return root;
+}
+
 function queryCaptionNodes(root: ParentNode): Element[] {
   if (!('querySelectorAll' in root)) return [];
   return [...root.querySelectorAll(CAPTION_NODE_SELECTOR)].filter((node) => {
