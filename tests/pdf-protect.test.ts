@@ -50,6 +50,30 @@ describe('protectInlineMath', () => {
     },
   );
 
+  it.each([
+    { signBaseline: 97.35, digitBaseline: 96, expected: '⁻²' },
+    { signBaseline: 102.65, digitBaseline: 104, expected: '₋₂' },
+    { signBaseline: 102.65, digitBaseline: 96, expected: '−²' },
+  ])(
+    'keeps a separately positioned exponent sign at its source level ($signBaseline, $digitBaseline)',
+    ({ signBaseline, digitBaseline, expected }) => {
+      const lines = [
+        lineFrom([
+          piece('The measured fraction is 10', 40, 100, 120),
+          piece('−', 160, signBaseline, 4, { em: 7 }),
+          piece('2', 164, digitBaseline, 4, { em: 7 }),
+          piece(' in the reference sample.', 168, 100, 140),
+        ]),
+      ];
+      const block = layoutPage(lines).blocks[0];
+      if (!block) throw new Error('expected a block');
+      const protectedText = protectInlineMath(block);
+      expect(restoreInlineMath(protectedText.text, protectedText.slots)).toBe(
+        `The measured fraction is 10${expected} in the reference sample.`,
+      );
+    },
+  );
+
   it('protects a whole mathematical call when its name and closing parenthesis share prose runs', () => {
     const lines = groupLines([
       piece('Proof. The space Λ', 317, 431.1, 83),

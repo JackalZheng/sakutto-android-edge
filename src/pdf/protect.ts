@@ -271,14 +271,14 @@ function splitScriptSlot(
     start > 0 &&
     /^\p{Nd}+$/u.test(core) &&
     /^[+−-]$/u.test(text.charAt(start - 1)) &&
-    sharesNumericScriptBaseline(pieces, lineHeight, baseline)
+    signSharesNumericScript(pieces, lineHeight, baseline)
   ) {
     start -= 1;
   }
   return { core: text.slice(start, end), prefix: text.slice(0, start), suffix: text.slice(end) };
 }
 
-function sharesNumericScriptBaseline(
+function signSharesNumericScript(
   pieces: readonly TextPiece[],
   lineHeight: number,
   baseline: number,
@@ -288,11 +288,14 @@ function sharesNumericScriptBaseline(
   if (!digit || !isShiftedScript(digit, lineHeight, baseline)) return false;
   if (/[+−-]\p{Nd}/u.test(digit.text)) return true;
   const sign = pieces[index - 1];
+  if (!sign || !/[+−-]\s*$/u.test(sign.text)) return false;
+  const signShift = sign.baseline - baseline;
+  const digitShift = digit.baseline - baseline;
+  const gap = digit.box.x - boxRight(sign.box);
   return (
-    sign !== undefined &&
-    /[+−-]\s*$/u.test(sign.text) &&
-    Math.abs(sign.baseline - digit.baseline) <= lineHeight * 0.12 &&
-    Math.abs(sign.baseline - baseline) > scriptShiftThreshold(sign, lineHeight)
+    signShift * digitShift > 0 &&
+    Math.abs(signShift) > scriptShiftThreshold(sign, lineHeight) &&
+    Math.abs(gap) <= Math.min(sign.size, digit.size) * 0.2
   );
 }
 
