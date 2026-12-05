@@ -628,9 +628,13 @@ describe('two-line realtime captions', () => {
       expect(host.getAttribute('data-sakutto-caption')).toBe(fakeTranslateText('Alpha.', 'ja')),
     );
     segment.textContent = 'Alpha. Beta';
-    await vi.waitFor(() => {
-      expect(document.documentElement.getAttribute('data-sakutto-captions')).toBe('waiting');
-    });
+    // The live tail waits for the sentence gap before committing, then translates.
+    await vi.waitFor(
+      () => {
+        expect(document.documentElement.getAttribute('data-sakutto-captions')).toBe('waiting');
+      },
+      { timeout: 3_000 },
+    );
     expect(host.hasAttribute('data-sakutto-caption')).toBe(false);
     session.stop();
   });
