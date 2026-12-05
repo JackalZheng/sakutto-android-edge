@@ -95,7 +95,6 @@ function recoverCaption(anchor: TextLine, pieces: readonly TextPiece[]): Recover
 
   const rows: TextLine[] = [];
   let baseline = prose.baseline;
-  let sentenceEnded = false;
   while (true) {
     const rowPieces = captionRuns.filter(
       (piece) => Math.abs(piece.baseline - baseline) <= em * 0.12,
@@ -115,14 +114,20 @@ function recoverCaption(anchor: TextLine, pieces: readonly TextPiece[]): Recover
         rowPieces.push(piece);
     }
     const row = lineFrom(rowPieces.sort((a, b) => a.box.x - b.box.x));
-    if (rows.length === 0 ? !FIGURE_CAPTION.test(row.text) : NEXT_SECTION.test(row.text)) break;
-    // Adjacent body text can share the caption's left edge and line spacing. After a full
-    // sentence, require an explicit panel label before taking another line.
-    if (sentenceEnded && !PANEL_START.test(row.text)) break;
+    const previous = rows.at(-1);
+    if (previous ? NEXT_SECTION.test(row.text) : !FIGURE_CAPTION.test(row.text)) break;
+    if (previous && SENTENCE_END.test(previous.text) && !PANEL_START.test(row.text)) {
+      const step = baseline - previous.baseline;
+      const earlier = rows.at(-2);
+      // A new sentence can wrap onto a compact row or repeat the caption's established
+      // baseline interval. Alignment by itself can also describe the next body paragraph.
+      const followsCaptionSpacing =
+        earlier && Math.abs(step - (previous.baseline - earlier.baseline)) <= em * 0.08;
+      if (step > em * 1.1 && !followsCaptionSpacing) break;
+    }
     rows.push(row);
 
-    sentenceEnded = SENTENCE_END.test(row.text);
-    if (sentenceEnded && boxRight(row.box) - left < (right - left) * 0.85) break;
+    if (SENTENCE_END.test(row.text) && boxRight(row.box) - left < (right - left) * 0.85) break;
     let next = Infinity;
     for (const run of bodyRuns) {
       const gap = run.baseline - baseline;

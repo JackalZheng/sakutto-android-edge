@@ -159,16 +159,20 @@ describe('figure captions overlapped by plot text', () => {
     },
   );
 
-  it('keeps an aligned body paragraph separate after a full-width caption ends', () => {
+  it.each([
+    { spacing: 'without an established interval', baseline: 202, opening: false },
+    { spacing: 'after the interval increases', baseline: 216, opening: true },
+  ])('keeps an aligned body paragraph separate $spacing', ({ baseline, opening }) => {
     const caption = 'Figure 6: The measured spectra fill the measure.';
     const body = 'This body paragraph must not join the caption.';
     const lines = [
       lineFrom([
-        piece(caption, 49, 190, 500),
+        piece(opening ? 'Figure 6: The measured spectra' : caption, 49, 190, 500),
         { ...piece('Energy (keV)', 98, 188, 54), fontName: 'plot' },
         { ...piece('Energy (keV)', 360, 188, 54), fontName: 'plot' },
       ]),
-      lineFrom([piece(body, 49, 202, 280)]),
+      ...(opening ? [lineFrom([piece('fill the measure.', 49, 202, 500)])] : []),
+      lineFrom([piece(body, 49, baseline, 280)]),
     ];
     const layout = layoutPage(lines);
 
@@ -177,6 +181,31 @@ describe('figure captions overlapped by plot text', () => {
       ['prose', body],
     ]);
     expect(layout.skipped.filter((block) => block.role === 'figure-label')).toHaveLength(2);
+    expect(orphanLineCount(lines, layout)).toBe(0);
+  });
+
+  it.each([
+    { spacing: 'tight', baseline: 200.5, opening: false },
+    { spacing: 'established', baseline: 214, opening: true },
+  ])('keeps a new caption sentence with $spacing line spacing', ({ baseline, opening }) => {
+    const first = 'Figure 7: The measured spectrum fills the first measure.';
+    const last = 'The best-fit model is shown with residuals below.';
+    const lines = [
+      lineFrom([
+        piece(opening ? 'Figure 7: The measured spectrum' : first, 49, 190, 500),
+        { ...piece('Energy (keV)', 98, 188, 54), fontName: 'plot' },
+        { ...piece('Energy (keV)', 360, 188, 54), fontName: 'plot' },
+      ]),
+      ...(opening ? [lineFrom([piece('fills the first measure.', 49, 202, 500)])] : []),
+      lineFrom([piece(last, 49, baseline, 280)]),
+      lineFrom([piece('The discussion continues in the main text.', 49, baseline + 12, 300)]),
+    ];
+    const layout = layoutPage(lines);
+
+    expect(layout.blocks.map((block) => [block.role, block.text])).toEqual([
+      ['caption', `${first} ${last}`],
+      ['prose', 'The discussion continues in the main text.'],
+    ]);
     expect(orphanLineCount(lines, layout)).toBe(0);
   });
 
