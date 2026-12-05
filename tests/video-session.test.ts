@@ -1130,8 +1130,8 @@ The station opens at dawn.
       <div id="player">
         <div class="video-shell">
           <video id="player-video"></video>
+          <div class="captions-display">The station opens at dawn.</div>
         </div>
-        <div class="captions-display">The station opens at dawn.</div>
         <div class="captions-display">駅は夜明けに開きます。</div>
       </div>
       <article><p class="caption">Photo caption outside the player.</p></article>
@@ -1171,6 +1171,106 @@ The station opens at dawn.
       false,
       false,
     ]);
+    view.close();
+  });
+
+  it('keeps a photo caption outside the player visible for a custom-host WebVTT track', async () => {
+    const { Window } = await import('happy-dom');
+    const view = new Window({ url: 'https://videos.example.com/watch' });
+    const doc = view.document;
+    doc.body.innerHTML = `
+      <div class="video-shell">
+        <video id="player-video">
+          <track kind="subtitles" src="/captions.vtt" srclang="en" />
+        </video>
+      </div>
+      <figure><figcaption class="caption">駅の写真</figcaption></figure>
+    `;
+    const player = doc.querySelector('#player-video') as unknown as HTMLVideoElement;
+    stubMedia(player, { paused: false, width: 640, height: 360, currentTime: 0.4 });
+    const session = new VideoCaptionSession(doc as unknown as Document, {
+      engine,
+      labels,
+      preferences: {
+        enabled: true,
+        targetLanguage: 'ja',
+        form: 'polite',
+        display: 'bilingual',
+        tier: 'g',
+        customHosts: ['videos.example.com'],
+      },
+      readTrack: async () => `WEBVTT
+
+00:00:00.000 --> 00:00:02.000
+The station opens at dawn.
+`,
+    });
+    session.start();
+    await vi.waitFor(() => {
+      expect(doc.querySelector('sakutto-captions')?.getAttribute('data-sakutto-caption')).toBe(
+        fakeTranslateText('The station opens at dawn.', 'ja'),
+      );
+    });
+    expect(doc.querySelector('figcaption')?.hasAttribute('data-sakutto-native-caption')).toBe(
+      false,
+    );
+    expect(doc.querySelectorAll('[data-sakutto-native-caption]')).toHaveLength(0);
+    session.stop();
+    view.close();
+  });
+
+  it('re-masks a replaced generic caption node while the track translation stays visible', async () => {
+    const { Window } = await import('happy-dom');
+    const view = new Window({ url: 'https://videos.example.com/watch' });
+    const doc = view.document;
+    doc.body.innerHTML = `
+      <div id="player">
+        <div class="video-shell">
+          <video id="player-video">
+            <track kind="subtitles" src="/captions.vtt" srclang="en" />
+          </video>
+        </div>
+        <div class="captions-display">The station opens at dawn.</div>
+      </div>
+    `;
+    const player = doc.querySelector('#player-video') as unknown as HTMLVideoElement;
+    stubMedia(player, { paused: false, width: 640, height: 360, currentTime: 0.4 });
+    const session = new VideoCaptionSession(doc as unknown as Document, {
+      engine,
+      labels,
+      preferences: {
+        enabled: true,
+        targetLanguage: 'ja',
+        form: 'polite',
+        display: 'bilingual',
+        tier: 'g',
+        customHosts: ['videos.example.com'],
+      },
+      readTrack: async () => `WEBVTT
+
+00:00:00.000 --> 00:00:02.000
+The station opens at dawn.
+`,
+    });
+    session.start();
+    await vi.waitFor(() => {
+      expect(doc.querySelector('sakutto-captions')?.getAttribute('data-sakutto-caption')).toBe(
+        fakeTranslateText('The station opens at dawn.', 'ja'),
+      );
+    });
+    const initial = doc.querySelector('.captions-display') as unknown as HTMLElement;
+    await vi.waitFor(() => {
+      expect(initial.hasAttribute('data-sakutto-native-caption')).toBe(true);
+    });
+    const replacement = doc.createElement('div');
+    replacement.className = 'captions-display';
+    replacement.textContent = 'The station opens at dawn.';
+    initial.replaceWith(replacement as unknown as Node);
+    await vi.waitFor(() => {
+      expect(replacement.hasAttribute('data-sakutto-native-caption')).toBe(true);
+    });
+    expect(doc.querySelectorAll('[data-sakutto-native-caption]')).toHaveLength(1);
+    session.stop();
     view.close();
   });
 

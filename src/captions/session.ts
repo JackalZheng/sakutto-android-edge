@@ -605,6 +605,11 @@ export class VideoCaptionSession {
     }
     this.overlay.attach(captionOverlayRoot(this.doc, video));
     this.place();
+    // A site can swap its caption element without changing the translated line. Re-mark
+    // the player DOM on every sync so the replacement cannot reappear beside the overlay.
+    if (this.allowsGenericDom() && this.overlayShowingCaption()) {
+      maskGenericCaptionDom(this.doc, video);
+    }
     if (forceLoad || !this.loaded) {
       await this.loadTrack(video);
     }
