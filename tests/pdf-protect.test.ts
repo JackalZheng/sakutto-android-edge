@@ -23,6 +23,58 @@ function expectSourcePreserved(
 }
 
 describe('protectInlineMath', () => {
+  it.each([
+    { sign: '+', signBaseline: 100, expected: '¹²C+¹H' },
+    { sign: '−', signBaseline: 99.2, expected: '¹²C−¹H' },
+    { sign: '−', signBaseline: 96, expected: '¹²C⁻¹H' },
+  ])(
+    'preserves the baseline of $sign next to a raised isotope number',
+    ({ sign, signBaseline, expected }) => {
+      const lines = [
+        lineFrom([
+          piece('The isotope expression is ', 40, 100, 120),
+          piece('12', 160, 96, 7, { em: 7 }),
+          piece('C', 167, 100, 7),
+          piece(sign, 174, signBaseline, 4, { em: signBaseline === 100 ? 10 : 7 }),
+          piece('1', 178, 96, 4, { em: 7 }),
+          piece('H', 182, 100, 7),
+          piece(' in the measured spectrum.', 189, 100, 140),
+        ]),
+      ];
+      const block = layoutPage(lines).blocks[0];
+      if (!block) throw new Error('expected a block');
+      const protectedText = protectInlineMath(block);
+
+      expect(restoreInlineMath(protectedText.text, protectedText.slots)).toBe(
+        `The isotope expression is ${expected} in the measured spectrum.`,
+      );
+    },
+  );
+
+  it.each([
+    { signBaseline: 97.35, digitBaseline: 96, expected: '⁻²' },
+    { signBaseline: 102.65, digitBaseline: 104, expected: '₋₂' },
+    { signBaseline: 102.65, digitBaseline: 96, expected: '−²' },
+  ])(
+    'keeps a separately positioned exponent sign at its source level ($signBaseline, $digitBaseline)',
+    ({ signBaseline, digitBaseline, expected }) => {
+      const lines = [
+        lineFrom([
+          piece('The measured fraction is 10', 40, 100, 120),
+          piece('−', 160, signBaseline, 4, { em: 7 }),
+          piece('2', 164, digitBaseline, 4, { em: 7 }),
+          piece(' in the reference sample.', 168, 100, 140),
+        ]),
+      ];
+      const block = layoutPage(lines).blocks[0];
+      if (!block) throw new Error('expected a block');
+      const protectedText = protectInlineMath(block);
+      expect(restoreInlineMath(protectedText.text, protectedText.slots)).toBe(
+        `The measured fraction is 10${expected} in the reference sample.`,
+      );
+    },
+  );
+
   it('protects a whole mathematical call when its name and closing parenthesis share prose runs', () => {
     const lines = groupLines([
       piece('Proof. The space Λ', 317, 431.1, 83),

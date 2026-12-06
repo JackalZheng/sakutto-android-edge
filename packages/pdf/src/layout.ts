@@ -1,4 +1,5 @@
 import { boxBottom, boxRight, median, unionBox, type Box } from './geometry';
+import { separateCaptionArtwork } from './caption-artwork';
 import { insideFigure, type FigureAreas } from './figures';
 import {
   gutterCandidates,
@@ -352,7 +353,10 @@ export function layoutPage(
     pageIndex,
     obstacles,
   });
-  const clean = lines.filter((line) => line.text.trim().length > 0 && !isRotated(line));
+  const extracted = lines.filter((line) => line.text.trim().length > 0 && !isRotated(line));
+  const { remaining, recovered } = separateCaptionArtwork(extracted);
+  const restored = recovered.flatMap((caption) => caption.lines);
+  const clean = restored.length > 0 ? [...remaining, ...restored] : extracted;
   const unit = clean.length > 0 ? Math.max(1, median(clean.map((line) => line.height))) : 10;
   const bodySize = clean.length > 0 ? bodySizeOf(clean) : 0;
   const blocks: LayoutBlock[] = [];
@@ -362,15 +366,15 @@ export function layoutPage(
       ? (chooseGutter(clean, unit)?.at ?? chooseStaggeredGutter(clean, unit)?.at)
       : undefined;
 
-  const listings = numberedPseudocodeListings(clean, unit, pageGutter);
+  const listings = numberedPseudocodeListings(remaining, unit, pageGutter);
   const listingLines = new Set(listings.flat());
-  for (const listing of pseudocodeListingsWithHeaders(clean, listingLines, pageGutter)) {
+  for (const listing of pseudocodeListingsWithHeaders(remaining, listingLines, pageGutter)) {
     listings.push(listing);
     for (const line of listing) listingLines.add(line);
   }
   if (clean.length > 0) {
     for (const region of cutRegions(
-      clean.filter((line) => !listingLines.has(line)),
+      remaining.filter((line) => !listingLines.has(line)),
       unit,
     )) {
       appendRegionBlocks(
@@ -391,6 +395,46 @@ export function layoutPage(
     const column = pageGutter !== undefined && box.x >= pageGutter ? 1 : 0;
     const block = buildBlock(listing, box, column, bodySize, figures, box.x, pageHeight, pageIndex);
     if (block) blocks.push({ ...block, role: 'code' });
+  }
+  for (const caption of recovered) {
+    const box = unionBox(caption.lines.map((line) => line.box));
+    if (!box) continue;
+    let column = 0;
+    if (pageGutter !== undefined) {
+      if (box.x >= pageGutter) column = 1;
+      else if (boxRight(box) > pageGutter) column = -1;
+    }
+    const block = buildBlock(
+      caption.lines,
+      box,
+      column,
+      bodySize,
+      figures,
+      box.x,
+      pageHeight,
+      pageIndex,
+    );
+    if (block) {
+      const following = blocks.findIndex((other) =>
+        column === -1
+          ? other.box.y >= box.y
+          : other.column > column || (other.column === column && other.box.y >= box.y),
+      );
+      blocks.splice(following < 0 ? blocks.length : following, 0, { ...block, role: 'caption' });
+    }
+    for (const line of caption.artwork) {
+      const artwork = buildBlock(
+        [line],
+        line.box,
+        column,
+        bodySize,
+        figures,
+        box.x,
+        pageHeight,
+        pageIndex,
+      );
+      if (artwork) blocks.push({ ...artwork, role: 'figure-label' });
+    }
   }
   assignLeftoverLines(
     lines,
