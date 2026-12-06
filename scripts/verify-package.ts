@@ -70,6 +70,7 @@ export const REQUIRED_ENTRIES = [
   'licenses/PaddleOCR-Apache-2.0.txt',
   'licenses/pdf-lib-ThirdPartyNotices.txt',
   'licenses/MPLUS1p-OFL.txt',
+  'licenses/lucide-LICENSE.txt',
   'ocr/pp-ocrv6-chars.txt',
   'ocr/ort/ThirdPartyNotices.txt',
   'ocr/ort/ort.wasm.min.mjs',
