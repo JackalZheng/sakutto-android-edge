@@ -11,9 +11,6 @@
     "message": "Un LLM locale traduce le pagine sul tuo dispositivo. Gratuito, senza account.",
     "description": "Extension description."
   },
-  "settingsLabel": {
-    "message": "Impostazioni"
-  },
   "targetLanguageLabel": {
     "message": "Traduci in"
   },
@@ -27,7 +24,7 @@
     "message": "Semplice (だ・である)"
   },
   "displayLabel": {
-    "message": "Stile di lettura"
+    "message": "Testo originale"
   },
   "displayReplace": {
     "message": "Sostituire l'originale"
@@ -134,19 +131,13 @@
     "message": "Nessun report WebGPU ancora."
   },
   "paceLabel": {
-    "message": "Anticipazione"
+    "message": "Traduzione anticipata durante lo scorrimento"
   },
   "paceFast": {
     "message": "Guarda oltre"
   },
   "paceQuality": {
     "message": "Visibile per primo"
-  },
-  "paceHelp": {
-    "message": "Traduisce i paragrafi appena prima di apparire. \"Guarda oltre\" prefetcha ulteriori testi sotto il fold, così il testo è pronto al momento dello scorrimento. Per le lingue supportate da PLaMo, ogni riga proviene da PLaMo; la bozza di Chrome non viene mai utilizzata."
-  },
-  "paceHelpFirefox": {
-    "message": "Traduisce i paragrafi appena prima di apparire. \"Guarda oltre\" prefetcha ulteriori testi sotto il fold, così il testo è pronto al momento dello scorrimento. Per le lingue supportate da PLaMo, ogni riga proviene da PLaMo."
   },
   "pageRate": {
     "message": "$TOKENS$ tok/s · $SEGMENTS$ seg/s",
@@ -165,17 +156,11 @@
   "unofficialNotice": {
     "message": "Non ufficiale. Non affiliato a Preferred Networks. Costruito con PLaMo."
   },
-  "optionsTitle": {
-    "message": "Impostazioni"
-  },
-  "optionsLead": {
-    "message": "Scegli come funziona la traduzione, gestisci il modello e imposta il comportamento per singolo sito. Le modifiche vengono salvate automaticamente."
-  },
   "privacyHeading": {
     "message": "Privacy"
   },
   "privacyBody": {
-    "message": "Per impostazione predefinita, questa estensione non invia il testo della pagina a un server di traduzione. Non è prevista alcuna telemetria."
+    "message": "Per impostazione predefinita, né i contenuti della pagina né i dati di utilizzo vengono inviati a server esterni"
   },
   "privacyDestinations": {
     "message": "La richiesta dell'estensione è il download del modello. Inizia su huggingface.co e segue il reindirizzo di Hugging Face verso la propria CDN. Il testo della pagina non è incluso. Chrome scarica i propri language pack autonomamente."
@@ -191,9 +176,6 @@
   },
   "licensesHeading": {
     "message": "Licenze"
-  },
-  "licensesBody": {
-    "message": "La licenza completa della PLaMo Community e la licenza MIT di questa estensione sono incluse nella stessa."
   },
   "licensePlaMoJa": {
     "message": "PLaMo Community License (giapponese)"
@@ -401,23 +383,11 @@
   "displayNowReplace": {
     "message": "La vista di sostituzione è attiva per questo sito."
   },
-  "optionsDefaultHint": {
-    "message": "Questi sono i valori predefiniti. Un sito che traduci può mantenere la propria lingua e lo stile di lettura."
-  },
-  "optionsSiteLive": {
-    "message": "Il linguaggio e lo stile di lettura qui seguono il sito. Le impostazioni sopra indicate vengono utilizzate quando un sito non ha opzioni indipendenti."
-  },
   "alwaysTranslateSite": {
     "message": "Traduci sempre questo sito"
   },
   "shortcutHeading": {
     "message": "Scorciatoie da tastiera"
-  },
-  "shortcutHelp": {
-    "message": "Deseleziona un comando per disattivarlo in Sakutto. «Modifica le scorciatoie» apre l’editor delle scorciatoie di Chrome. I tasti assegnati dal browser funzionano anche quando un campo di testo è attivo. Se un comando è indicato come «Non impostata», apri l’editor e assegna un tasto."
-  },
-  "shortcutHelpFirefox": {
-    "message": "Deseleziona un comando per disattivarlo in Sakutto. «Modifica le scorciatoie» apre l’editor di Firefox. I tasti assegnati lì funzionano anche quando un campo di testo è attivo. Durante l’installazione o l’aggiornamento, Firefox ripristina se possibile il tasto di un comando vuoto mai assegnato; un tasto che hai cancellato resta cancellato."
   },
   "shortcutChange": {
     "message": "Modifica le scorciatoie"
@@ -632,6 +602,12 @@
   "modelHeading": {
     "message": "Modello"
   },
+  "translationModelsHeading": {
+    "message": "Traduzione"
+  },
+  "modelStorageHeading": {
+    "message": "Archiviazione"
+  },
   "modelStandard": {
     "message": "Standard (0,8B)"
   },
@@ -682,9 +658,6 @@
   },
   "modelStorageCopyFolder": {
     "message": "Copia dalla cartella condivisa"
-  },
-  "modelStorageIntro": {
-    "message": "Scegli dove viene salvato il modello. I modelli esistenti vengono spostati in base alla scelta."
   },
   "modelStorageFilesNote": {
     "message": "Il modello di traduzione PLaMo (GGUF) e i modelli OCR (ONNX) vengono salvati qui. I file OCR finiscono in sottocartelle ocr-*; senza una cartella condivisa, entrambi restano in questo browser.",
@@ -825,7 +798,7 @@
     "message": "Glossario"
   },
   "glossaryHelp": {
-    "message": "Scrivi un coppia di \"fonte, traduzione\" per riga. Scegli un sito per utilizzare la lista solo lì."
+    "message": "Scrivi una coppia «fonte,traduzione» per riga"
   },
   "glossaryGlobal": {
     "message": "Tutti i siti"
@@ -855,7 +828,7 @@
     "message": "Rimuovi"
   },
   "noSiteRules": {
-    "message": "Non sono ancora presenti impostazioni per sito."
+    "message": "I siti che aggiungi compaiono qui"
   },
   "siteHostLabel": {
     "message": "Nome dell'host"
@@ -898,9 +871,6 @@
   },
   "tierCpu4": {
     "message": "CPU (4 thread)"
-  },
-  "tierHelp": {
-    "message": "Seleziona automaticamente la modalità adatta a questo PC."
   },
   "slowDeviceHint": {
     "message": "PLaMo è lento su questo PC. Ogni paragrafo appare proprio quando il modello lo completa."
@@ -1172,9 +1142,6 @@
       }
     }
   },
-  "composeHelp": {
-    "message": "Quando una casella di messaggio ha il focus, il pulsante あA (o la scorciatoia) mostra un’anteprima della traduzione. Le bozze in giapponese vanno in inglese (o nella lingua di destinazione sopra); le altre usano quella destinazione. Nulla viene sostituito finché non scegli Sostituisci."
-  },
   "composeTitle": {
     "message": "Traduzione della bozza"
   },
@@ -1222,28 +1189,51 @@
     }
   },
   "composeIconSetting": {
-    "message": "Mostra il pulsante あA sulle caselle di messaggio"
+    "message": "Mostra il pulsante di traduzione nelle caselle di testo"
   },
-  "composeIconSettingHelp": {
-    "message": "La scorciatoia e il menu contestuale funzionano anche se il pulsante è nascosto."
+  "composeHowToWatch": {
+    "message": "Guarda come funziona"
+  },
+  "composeIconDialogTitle": {
+    "message": "Attiva su tutti i siti"
+  },
+  "composeIconDialogOnHeading": {
+    "message": "Se attivo"
+  },
+  "composeIconDialogOnItems": {
+    "message": "Il pulsante di traduzione compare appena selezioni una casella di testo\nIl pulsante di traduzione della selezione compare appena selezioni del testo\nAggiungere un sito alla traduzione automatica non richiede permessi per sito"
+  },
+  "composeIconDialogOffHeading": {
+    "message": "Se resta disattivato"
+  },
+  "composeIconDialogOffItems": {
+    "message": "In ogni pagina aperta devi avviarlo con la scorciatoia o il menu contestuale"
+  },
+  "composeIconDialogNote": {
+    "message": "Il browser chiederà l’accesso a tutti i siti."
+  },
+  "composeIconDialogEnable": {
+    "message": "Attiva"
+  },
+  "composeIconDialogCancel": {
+    "message": "Annulla"
   },
   "composeTargetSetting": {
-    "message": "Lingua di destinazione in scrittura"
+    "message": "Traduci i tuoi testi in"
   },
   "composeTargetAuto": {
-    "message": "Automatico (le bozze in giapponese vanno all’altra lingua della coppia; il resto alla lingua della pagina)"
-  },
-  "composeTargetSettingHelp": {
-    "message": "La lingua scelta nell’anteprima viene ricordata qui."
+    "message": "Automatico ($PAIR$)",
+    "placeholders": {
+      "pair": {
+        "content": "$1"
+      }
+    }
   },
   "composeTargetLabel": {
     "message": "Destinazione"
   },
   "composeInstantSetting": {
-    "message": "Traduci e sostituisci con un solo tasto"
-  },
-  "composeInstantSettingHelp": {
-    "message": "Senza anteprima: un tasto traduce la bozza e la sostituisce. Annulla resta disponibile."
+    "message": "Sostituisci senza anteprima"
   },
   "composeNeedSetup": {
     "message": "PLaMo non è ancora pronto. Apri la configurazione per accettare la licenza e scaricare il modello."
@@ -1286,10 +1276,7 @@
     "message": "Auto"
   },
   "composePlacementSetting": {
-    "message": "Posizione della barra di traduzione in scrittura"
-  },
-  "composePlacementSettingHelp": {
-    "message": "Il valore predefinito per ogni sito. Trascina la maniglia ⋮⋮ della barra per posizionarla dove vuoi in questa pagina. Il menu ⋯ può anche sostituirlo solo per questo sito."
+    "message": "Posizione della barra di traduzione"
   },
   "composePlacementAbove": {
     "message": "Sopra la casella del messaggio"
@@ -1341,9 +1328,6 @@
   },
   "engineSourceLocalServer": {
     "message": "Server locale (sperimentale)"
-  },
-  "engineSourceHelp": {
-    "message": "Il valore predefinito è il motore integrato su questo dispositivo."
   },
   "localServerUrlLabel": {
     "message": "URL del server"
@@ -1467,9 +1451,6 @@
   "videoCaptionsSetting": {
     "message": "Traduci i sottotitoli video"
   },
-  "videoCaptionsSettingHelp": {
-    "message": "Se attiva, i video YouTube (anche in diretta) e X che hanno già i sottotitoli vengono tradotti sul dispositivo durante la riproduzione. Chrome chiede l'accesso a quei siti quando attivi l'impostazione. I video senza sottotitoli non mostrano nulla. Se una riga non può essere tradotta in modo affidabile, resta l'originale."
-  },
   "videoCaptionsDisplayLabel": {
     "message": "Visualizzazione dei sottotitoli"
   },
@@ -1478,9 +1459,6 @@
   },
   "videoCaptionsReplace": {
     "message": "Solo sottotitoli tradotti"
-  },
-  "videoCaptionsDisplayHelp": {
-    "message": "Tenere la riga originale aiuta a studiare e a notare una traduzione sbagliata."
   },
   "videoCaptionsLabel": {
     "message": "Sottotitoli tradotti"
@@ -1498,67 +1476,49 @@
     "message": "L’accesso a YouTube e X non è stato concesso."
   },
   "videoCaptionsShowOriginalSetting": {
-    "message": "Mostra la riga originale"
+    "message": "Mostra anche i sottotitoli originali"
   },
   "videoCaptionsOriginalToggleSetting": {
-    "message": "Mostra il pulsante Nascondi originale sul lettore"
-  },
-  "videoCaptionsOriginalToggleHelp": {
-    "message": "Se è disattivo, il pulsante resta fuori dal video. Puoi comunque passare da originale a traduzione in questa pagina."
+    "message": "Mostra il pulsante dei sottotitoli originali nel lettore"
   },
   "videoCaptionsSizeLabel": {
     "message": "Dimensione dei sottotitoli"
   },
-  "videoCaptionsSizeHelp": {
-    "message": "La dimensione segue il lettore, anche a schermo intero e in modalità teatro. Trascina il cursore per l’anteprima."
-  },
   "translationPopupSizeLabel": {
     "message": "Dimensione del testo dei popup di traduzione"
-  },
-  "translationPopupSizeHelp": {
-    "message": "Cambia la dimensione del testo nei popup di traduzione al passaggio del mouse, alla selezione e durante la composizione. I sottotitoli video hanno un'impostazione di dimensione separata."
   },
   "translationRevealLabel": {
     "message": "Come appaiono le traduzioni della pagina"
   },
-  "translationRevealHelp": {
-    "message": "L'opzione per frase è quella predefinita: mostra ogni frase non appena è tradotta, mantenendo l'altezza del blocco fino alla fine. Un paragrafo che richiede molto tempo viene mostrato mentre viene tradotto e, nella visualizzazione bilingue, la riga tradotta cresce frase per frase. L'opzione di sostituzione mantiene il testo originale di un paragrafo finché la traduzione non è pronta, poi lo sostituisce con un breve movimento, così la pagina non salta durante la traduzione."
-  },
   "translationRevealSmooth": {
-    "message": "Sostituisci ogni paragrafo quando è pronto"
+    "message": "Per paragrafo"
   },
   "translationRevealSentence": {
-    "message": "Mostra ogni frase non appena è tradotta"
+    "message": "Per frase"
   },
   "translationRevealStream": {
-    "message": "Mostra il testo mentre viene tradotto (come prima)"
+    "message": "Man mano"
   },
   "plainTextLineBreaksLabel": {
-    "message": "Interruzioni di riga nella traduzione"
-  },
-  "plainTextLineBreaksHelp": {
-    "message": "Documenti incollati, testo OCR e stralci di libro si interrompono spesso a metà frase. Quelle interruzioni vengono unite per la traduzione; solo fine frase, titoli e righe vuote compaiono come interruzioni nella traduzione. L'ultima opzione segnala inoltre ogni fine riga nel riquadro del testo originale (↵ per le interruzioni dentro una frase) così puoi trovarle e correggerle prima di tradurre. La traduzione delle pagine non cambia."
+    "message": "Interruzioni di riga nel testo incollato"
   },
   "plainTextLineBreaksNone": {
-    "message": "Nessuna interruzione aggiunta (predefinito)"
+    "message": "Nessuna interruzione"
   },
   "plainTextLineBreaksKeep": {
     "message": "Interruzione tra i paragrafi"
   },
   "plainTextLineBreaksBlank": {
-    "message": "Due interruzioni di riga a ogni fine riga dell'originale (una riga vuota)"
+    "message": "Riga vuota tra i paragrafi"
   },
   "plainTextLineBreaksWider": {
-    "message": "Interruzioni di paragrafo nella traduzione e contrassegni dei fine riga nel riquadro sorgente"
+    "message": "Interruzioni tra i paragrafi e segni di a capo"
   },
   "typedSourceBreakLegend": {
     "message": "↵ segnala un'interruzione a metà frase; una linea semplice segnala un'interruzione che la traduzione mantiene."
   },
   "videoCaptionsCustomSitesLabel": {
-    "message": "Siti di sottotitoli personalizzati"
-  },
-  "videoCaptionsCustomSitesHelp": {
-    "message": "Aggiungi un dominio che non sia YouTube o X. La traduzione funziona solo se il sito espone i sottotitoli come tracce video HTML5, WebVTT o un elemento visibile. I siti che disegnano i sottotitoli solo come grafica personalizzata non sono supportati. All’aggiunta viene chiesto l’accesso a quel dominio."
+    "message": "Altri siti di video"
   },
   "videoCaptionsCustomHostPlaceholder": {
     "message": "example.com"
@@ -1580,9 +1540,6 @@
   },
   "videoCaptionsPositionReset": {
     "message": "Reimposta posizione"
-  },
-  "videoCaptionsPositionHelp": {
-    "message": "Tieni premuto un sottotitolo tradotto per spostarlo. YouTube e X ricordano ciascuno la propria posizione, anche a schermo intero e in modalità cinema. Questo pulsante lo riporta in basso nel lettore."
   },
   "pdfOverflow": {
     "message": "$COUNT$ parti non sono entrate nella pagina. Apri il contrassegno per leggere la traduzione.",
@@ -1639,10 +1596,7 @@
     "message": "La traduzione delle email richiede l'autorizzazione ad accedere al sito di posta."
   },
   "settingsGmailBanner": {
-    "message": "Proponi di tradurre le email di Gmail"
-  },
-  "settingsGmailBannerHelp": {
-    "message": "Quando è attivo, un messaggio di Gmail aperto scritto in un’altra lingua mostra un piccolo avviso sopra il corpo. Il messaggio viene tradotto solo dopo il clic. Sakutto richiede l’accesso a mail.google.com; concedilo dal popup o dall’elenco dei siti."
+    "message": "Traduci le email di Gmail e Outlook"
   },
   "gmailBannerTranslated": {
     "message": "Tradotto: $SOURCE$ → $TARGET$",
@@ -1691,12 +1645,6 @@
   "settingsGmailNeverLangs": {
     "message": "Non tradurre mai queste lingue"
   },
-  "settingsGmailNoAutoLangs": {
-    "message": "Nessuna lingua da tradurre sempre."
-  },
-  "settingsGmailNoNeverLangs": {
-    "message": "Nessuna lingua da non tradurre mai."
-  },
   "settingsGmailClearLangs": {
     "message": "Cancella tutto"
   },
@@ -1704,10 +1652,10 @@
     "message": "Rimuovi"
   },
   "allSitesSetting": {
-    "message": "Rendi Sakutto pronto appena si apre una pagina (consigliato)"
+    "message": "Attiva Sakutto su tutti i siti (consigliato)"
   },
   "allSitesSettingHelp": {
-    "message": "Sakutto parte con i permessi più limitati possibile, quindi finché questo è disattivato, il pulsante di traduzione della selezione e le scorciatoie nella pagina funzionano solo dopo che vi hai usato una volta l'icona di Sakutto, il menu del tasto destro o una scorciatoia da tastiera. Per un'esperienza più fluida, ti consigliamo di attivarlo. Consenti una volta l'accesso a tutti i siti e Sakutto funziona su ogni pagina appena si apre. Anche la traduzione dei sottotitoli di YouTube e il banner di traduzione delle e-mail funzionano senza chiedere l'autorizzazione per ogni sito. La traduzione continua a svolgersi solo sul tuo dispositivo e puoi revocare l'accesso in qualsiasi momento disattivando l'opzione."
+    "message": "Se attivata, la traduzione della selezione funziona su ogni pagina appena si apre"
   },
   "allSitesPermissionDenied": {
     "message": "L'accesso a tutti i siti non è stato concesso, quindi resta disattivato."
@@ -1739,16 +1687,8 @@
     "description": "Label for the high-accuracy PP-OCR tier."
   },
   "ocrModelsHeading": {
-    "message": "OCR sul dispositivo",
+    "message": "Riconoscimento del testo (OCR)",
     "description": "Heading for PP-OCR model management."
-  },
-  "ocrModelsDescription": {
-    "message": "PP-OCRv6 riconosce il testo nei PDFs scansionati e nelle immagini su questo dispositivo. La scelta di un livello scarica il relativo rilevatore e riconoscitore.",
-    "description": "Explanation of OCR tiers and downloads."
-  },
-  "ocrTierSwitchHint": {
-    "message": "Cambiando livello vengono scaricati i modelli selezionati. Gli altri livelli restano su questo dispositivo finché non li elimini.",
-    "description": "Explains tier switching and old model cleanup."
   },
   "onboardingOcrNote": {
     "message": "Scarica anche i modelli OCR standard sul dispositivo ($SIZE$) per PDFs scansionati e immagini.",
@@ -1868,5 +1808,71 @@
   "onboardingOcrReady": {
     "message": "Modello OCR: già scaricato su questo dispositivo",
     "description": "OCR line of the onboarding download status, shown when the OCR model is already stored."
+  },
+  "privacyNetworkHeading": {
+    "message": "Connessioni di rete e destinazione dei dati"
+  },
+  "modelSharedFolderHeading": {
+    "message": "Come funziona la cartella condivisa"
+  },
+  "optionsNavLabel": {
+    "message": "Sommario"
+  },
+  "optionsNavTranslate": {
+    "message": "Traduzione"
+  },
+  "optionsNavSites": {
+    "message": "Siti"
+  },
+  "optionsNavCompose": {
+    "message": "Traduzione nelle caselle di testo"
+  },
+  "optionsNavMail": {
+    "message": "Email"
+  },
+  "optionsNavCaptions": {
+    "message": "Sottotitoli video"
+  },
+  "optionsNavAbout": {
+    "message": "Informazioni su Sakutto"
+  },
+  "siteRuleAutoLabel": {
+    "message": "Traduzione automatica"
+  },
+  "cacheLabel": {
+    "message": "Cache di traduzione"
+  },
+  "videoCaptionsPositionLabel": {
+    "message": "Posizione dei sottotitoli"
+  },
+  "optionsNavMedia": {
+    "message": "Email e video"
+  },
+  "optionsShortcutKeys": {
+    "message": "Assegnazione dei tasti"
+  },
+  "optionsModelMissing": {
+    "message": "Scarica un modello per iniziare a tradurre"
+  },
+  "optionsOpenModels": {
+    "message": "Scarica un modello"
+  },
+  "optionsFolderHint": {
+    "message": "Quando richiesto, scegli «Consenti a ogni visita» in Chrome\nIn Edge, scegli «Ask every time I access» (da quel momento l’accesso è consentito automaticamente)"
+  },
+  "optionsNavTyped": {
+    "message": "Traduci testo"
+  },
+  "optionsOnboardingLabel": {
+    "message": "Per iniziare"
+  },
+  "optionsPopupPreviewKicker": {
+    "message": "Traduzione"
+  },
+  "optionsPopupPreviewBody": {
+    "message": "Questa è un'anteprima del popup di traduzione."
+  },
+  "optionsOpen": {
+    "message": "Apri"
   }
 }
