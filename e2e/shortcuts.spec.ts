@@ -54,7 +54,7 @@ async function refreshShortcutUi(page: Page): Promise<void> {
 
 async function openOptions(extension: Awaited<ReturnType<typeof loadExtension>>): Promise<Page> {
   const options = await extension.context.newPage();
-  await options.goto(`chrome-extension://${extension.extensionId}/options.html`);
+  await options.goto(`chrome-extension://${extension.extensionId}/options.html#s-shortcuts`);
   return options;
 }
 

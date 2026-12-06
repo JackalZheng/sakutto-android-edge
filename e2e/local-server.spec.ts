@@ -65,9 +65,9 @@ test.describe('local server options', () => {
     const extension = await loadExtension('en-US');
     try {
       const page = await extension.context.newPage();
-      await page.goto(`chrome-extension://${extension.extensionId}/options.html`);
+      await page.goto(`chrome-extension://${extension.extensionId}/options.html#engine-settings`);
       await expect(page.getByText('Translation engine')).toBeVisible();
-      await page.getByRole('radio', { name: 'Local server (experimental)' }).click();
+      await page.getByText('Local server (experimental)', { exact: true }).click();
       await page.getByRole('button', { name: 'Use local server' }).click();
       const serverUrl = page.getByLabel('Server URL');
       await page.getByRole('button', { name: 'Ollama' }).click();
@@ -92,17 +92,18 @@ test.describe('local server options', () => {
     const extension = await loadExtension('en-US');
     try {
       const options = await extension.context.newPage();
-      await options.goto(`chrome-extension://${extension.extensionId}/options.html`);
-      await options.getByRole('radio', { name: 'Local server (experimental)' }).click();
+      await options.goto(
+        `chrome-extension://${extension.extensionId}/options.html#engine-settings`,
+      );
+      await options.getByText('Local server (experimental)', { exact: true }).click();
       await options.getByRole('button', { name: 'Use local server' }).click();
       const serverUrl = options.getByLabel('Server URL');
       await serverUrl.fill(fake.url);
       await serverUrl.press('Tab');
       await expect(serverUrl).toHaveValue(fake.url);
-      await options
-        .getByLabel('Model', { exact: true })
-        .fill('pfnet/plamo-3-translate-0.8b-MLX-4bit');
-      await options.getByLabel('Model', { exact: true }).press('Tab');
+      const serverModel = options.getByRole('combobox', { name: 'Model', exact: true });
+      await serverModel.fill('pfnet/plamo-3-translate-0.8b-MLX-4bit');
+      await serverModel.press('Tab');
       const testRow = options.locator('.test-row');
       const testButton = testRow.getByRole('button', { name: 'Test connection' });
       await expect(testButton).toBeEnabled();
@@ -204,7 +205,7 @@ test.describe('local server options', () => {
     const extension = await loadExtension('en-US');
     try {
       const page = await extension.context.newPage();
-      await page.goto(`chrome-extension://${extension.extensionId}/options.html`);
+      await page.goto(`chrome-extension://${extension.extensionId}/options.html#engine-settings`);
       await expect(page.getByText('Translation engine')).toBeVisible();
       await page.evaluate(async () => {
         const chrome = (
@@ -238,7 +239,7 @@ test.describe('local server options', () => {
       await expect(builtin).toBeChecked();
       await expect(local).not.toBeChecked();
 
-      await local.click();
+      await page.getByText('Local server (experimental)', { exact: true }).click();
 
       await expect(page.getByRole('button', { name: 'Use local server' })).toHaveCount(0);
       await expect(
@@ -248,7 +249,11 @@ test.describe('local server options', () => {
       ).toBeVisible();
       await expect(builtin).toBeChecked();
       await expect(local).not.toBeChecked();
-      await expect(page.locator('label.on')).toContainText('Built-in (on this device)');
+      await expect(
+        page
+          .getByRole('radiogroup', { name: 'Translation engine' })
+          .locator('label:has(input:checked)'),
+      ).toHaveText('Built-in (on this device)');
 
       const stored = await page.evaluate(async () => {
         const chrome = (
