@@ -103,6 +103,24 @@ describe('translationEchoesSource', () => {
     expect(translationEchoesSource(source, translated, 'ja')).toBe(false);
   });
 
+  it('ignores whitespace differences in unquoted reference metadata and detects a title echo', () => {
+    const reference = {
+      number: '8',
+      before: '  [8] Norman L. Johnson,  Adrienne W. Kemp,\n et al.  ',
+      title: 'Univariate  Discrete Distributions',
+      after: '.\n Third edition, Wiley,  2005.  ',
+    };
+    const source = reference.before + reference.title + reference.after;
+    const metadata = '[8] Norman L. Johnson, Adrienne W. Kemp, et al. ';
+    const imprint = '. Third edition, Wiley, 2005.';
+    const translated = metadata + '一変量離散分布' + imprint;
+    const echo = metadata + 'Univariate Discrete Distributions' + imprint;
+    expect(translationEchoesSource(source, translated, 'ja', reference)).toBe(false);
+    expect(translationRepeatsSource(source, translated, reference)).toBe(false);
+    expect(translationEchoesSource(source, echo, 'ja', reference)).toBe(true);
+    expect(translationRepeatsSource(source, echo, reference)).toBe(true);
+  });
+
   it('does not call a short label, row, header or notation an echo', () => {
     for (const source of ['Data quality', '48', '1.9 s', 'INTRODUCTION', 'α = β']) {
       expect(translationEchoesSource(source, source, 'ja'), source).toBe(false);

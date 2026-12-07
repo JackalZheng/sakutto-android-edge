@@ -140,7 +140,7 @@ The UI says what happens, not how impressive it is. Match that.
 - No exclamation marks, no marketing adjectives, no promises about speed.
 - Use the second person the way the English does. Japanese uses です・ます.
 - Chrome's built-in translation is only ever the real engine for a pair PLaMo cannot translate,
-  and only in Chrome. Firefox hides those languages and that copy (`shortcutHelpFirefox`,
+  and only in Chrome. Firefox hides those languages and that copy (`privacyDestinationsFirefox`,
   `engineFirefoxSingleThread`, `tierCpu1`). Never describe the built-in translator as something a
   reader gets while the model loads, or as a faster stand-in.
 

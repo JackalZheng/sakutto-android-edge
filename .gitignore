@@ -4,6 +4,7 @@ launch-video/
 *.mp4
 !e2e/fixtures/dummy.mp4
 *.webm
+!public/help/*.webm
 *.mov
 *.mkv
 .repro/
@@ -49,6 +50,7 @@ public/licenses/PaddleOCR-Apache-2.0.txt
 public/licenses/pdf-lib-ThirdPartyNotices.txt
 public/licenses/MPLUS1p-OFL.txt
 public/licenses/onnxruntime-ThirdPartyNotices.txt
+public/licenses/lucide-LICENSE.txt
 public/ocr/ort/ort-wasm-simd-threaded.wasm
 public/ocr/ort/ort-wasm-simd-threaded.jsep.wasm
 bench/ocr/fixtures/*.rgba

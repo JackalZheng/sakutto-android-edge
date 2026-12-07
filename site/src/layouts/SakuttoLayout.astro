@@ -34,6 +34,7 @@ const enHref = `${SAKUTTO_ORIGIN}${enPath}`;
 const canonical = ja ? jaHref : enHref;
 const home = ja ? "/" : "/en/";
 const privacyHref = ja ? "/privacy/" : "/en/privacy/";
+const docsHref = ja ? "/docs/" : "/en/docs/";
 ---
 
 <!doctype html>
@@ -134,6 +135,7 @@ const privacyHref = ja ? "/privacy/" : "/en/privacy/";
             </div>
             <div class="footer-column">
               <h2>{ja ? "リソース" : "Resources"}</h2>
+              <a href={docsHref}>{ja ? "ドキュメント" : "Documentation"}</a>
               <a href={SAKUTTO_LINKS.github}>GitHub</a>
               <a href={SAKUTTO_LINKS.issues}>Issues</a>
               <a href={privacyHref}>{ja ? "プライバシー" : "Privacy"}</a>

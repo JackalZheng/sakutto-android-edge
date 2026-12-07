@@ -180,6 +180,10 @@ export interface OverlayLabels {
   /** Shown when copying the translated selection failed. */
   selectionCopyFailed: string;
   close: string;
+  /** Accessible label and tooltip for hiding the fixed page-translation bar. */
+  barHide: string;
+  /** Brief confirmation after the reader hides the page-translation bar. */
+  barHidden: string;
   bilingualOn: string;
   replaceOn: string;
   barLabel: string;
@@ -603,7 +607,8 @@ const BAR_STYLE = `
   justify-content: space-between;
   gap: 4px 12px;
   min-height: 40px;
-  padding: 4px 12px;
+  padding: 4px 44px 4px 12px;
+  position: relative;
   border-bottom: 1px solid #d5dde6;
   background: #ffffff;
   color: #18202d;
@@ -613,6 +618,7 @@ const BAR_STYLE = `
 .actions {
   display: flex;
   flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 8px;
 }
 button {
@@ -628,6 +634,29 @@ button:disabled {
   opacity: 0.7;
   cursor: default;
 }
+button.close {
+  box-sizing: border-box;
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  color: #526274;
+  font-size: 18px;
+  line-height: 1;
+}
+button.close:hover {
+  border-color: #c5d0dc;
+  background: #e8eef4;
+  color: #18202d;
+}
+button.close:focus-visible {
+  outline: 2px solid #0e7490;
+  outline-offset: 1px;
+}
 @media (prefers-color-scheme: dark) {
   .bar {
     border-bottom-color: #2d3947;
@@ -637,6 +666,16 @@ button:disabled {
   button {
     border-color: #3c4b5e;
     background: #1d2631;
+  }
+  button.close {
+    border-color: transparent;
+    background: transparent;
+    color: #aeb9c7;
+  }
+  button.close:hover {
+    border-color: #3c4b5e;
+    background: #263241;
+    color: #edf1f6;
   }
 }
 `;
@@ -664,6 +703,8 @@ export class PageOverlay {
   private readonly barText: HTMLElement;
   private readonly barOriginal: HTMLButtonElement;
   private readonly barAlways: HTMLButtonElement;
+  private readonly barClose: HTMLButtonElement;
+  private onBarClose: () => void = () => undefined;
   private readonly folderEnableHost: HTMLElement;
   private readonly folderEnableShadow: ShadowRoot;
   private readonly folderEnableHint: HTMLElement;
@@ -869,7 +910,19 @@ export class PageOverlay {
       event.stopPropagation();
       this.onAlways();
     });
-    actions.append(this.barOriginal, this.barAlways);
+    this.barClose = doc.createElement('button');
+    this.barClose.type = 'button';
+    this.barClose.className = 'close';
+    this.barClose.textContent = '×';
+    this.barClose.setAttribute('aria-label', this.labels.barHide);
+    this.barClose.title = this.labels.barHide;
+    this.barClose.addEventListener('click', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      if (!event.isTrusted) return;
+      this.onBarClose();
+    });
+    actions.append(this.barOriginal, this.barAlways, this.barClose);
     row.append(this.barText, actions);
     shadow.append(style, row);
     doc.documentElement.append(this.bar);
@@ -929,6 +982,10 @@ export class PageOverlay {
     this.onAlways = actions.onAlways;
   }
 
+  setOnBarClose(handler: () => void): void {
+    this.onBarClose = handler;
+  }
+
   setOnClose(handler: () => void): void {
     this.onClose = handler;
   }
@@ -949,6 +1006,8 @@ export class PageOverlay {
     this.popKicker.textContent = labels.selectionTitle;
     this.popCard.setAttribute('aria-label', labels.selectionTitle);
     this.popButton.textContent = labels.close;
+    this.barClose.setAttribute('aria-label', labels.barHide);
+    this.barClose.title = labels.barHide;
     this.resetCopyFeedback();
     this.iconButton.setAttribute('aria-label', labels.selectionIcon);
     this.iconButton.title = labels.selectionIcon;
@@ -980,11 +1039,18 @@ export class PageOverlay {
     }
   }
 
-  showBar(state: { text: string; original: string; always: string; alwaysEnabled: boolean }): void {
+  showBar(state: {
+    text: string;
+    original: string;
+    always: string;
+    alwaysEnabled: boolean;
+    closable: boolean;
+  }): void {
     this.barText.textContent = state.text;
     this.barOriginal.textContent = state.original;
     this.barAlways.textContent = state.always;
     this.barAlways.disabled = !state.alwaysEnabled;
+    this.barClose.hidden = !state.closable;
     this.bar.hidden = false;
     this.bar.style.display = 'block';
     this.reservePage(true);

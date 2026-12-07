@@ -1,9 +1,10 @@
 # Sakutto official site
 
 Self-contained Astro site for <https://sakutto.jammaru.com>. The Japanese landing
-lives at `/`, the English landing at `/en/`, and the privacy policies at
-`/privacy/` and `/en/privacy/`. The build is fully static: no Worker
-entrypoint and no server-side rendering.
+lives at `/`, the English landing at `/en/`, the privacy policies at
+`/privacy/` and `/en/privacy/`, and the Starlight documentation at `/docs/` and
+`/en/docs/`. The build is fully static: no Worker entrypoint and no server-side
+rendering.
 
 ## Requirements
 
@@ -38,11 +39,24 @@ npx cf deploy --dry-run
 uploading anything and without Cloudflare credentials. `npm run preview` (`cf
 dev`) is the local Cloudflare preview; it also needs no login.
 
+## Documentation pages
+
+The documentation section uses [Starlight](https://starlight.astro.build/), the
+official Astro documentation framework. Because Starlight is mounted under
+`/docs/`, its content lives in the extra nested directories
+`src/content/docs/docs/` (Japanese) and `src/content/docs/en/docs/` (English).
+Keep the Japanese and English page trees aligned. Starlight generates the
+Pagefind search index and `sitemap-index.xml`; do not restore a hand-maintained
+`public/sitemap.xml`.
+
 ## Image delivery
 
-The JA and EN 1200x630 OG cards are committed as static JPEGs in `public/`
-and copied into `dist/` by Astro. Update the files in place when the artwork
-changes; the build does not regenerate them.
+The JA and EN 1200x630 OG cards for the landing and privacy pages are committed
+as static JPEGs in `public/`, and the documentation card is
+`public/og-docs.png` (1200x630 PNG). Astro copies them into `dist/`. Update the
+files in place when the artwork changes; the build does not regenerate them.
+`astro.config.mjs` sets the docs card and its alt text on every Starlight page;
+the landing and privacy pages keep `og-ja.jpg` / `og-en.jpg`.
 
 `scripts/optimize-media.mjs` regenerates the right-sized hero AVIF/WebP
 variants (including an exact 1152w candidate for the 1x desktop wall), the

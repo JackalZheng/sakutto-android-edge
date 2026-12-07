@@ -30,6 +30,7 @@ import {
   isSameLanguage,
   pdfPageLanguage,
   splitQuotedReferenceTitle,
+  splitUnquotedReferenceTitle,
   translationEchoesSource,
   translationRepeatsSource,
   unwrapReferenceTitle,
@@ -319,10 +320,7 @@ export class PdfSession {
   /** Page width in points, used when a paragraph may wrap into unused space on its right. */
   private readonly pageWidths = new Map<number, number>();
   /** Drawn areas that occupy space even when they hold no text: figure images. */
-  private readonly obstacles = new Map<
-    number,
-    readonly { x: number; y: number; width: number; height: number }[]
-  >();
+  private readonly obstacles = new Map<number, readonly PlacementObstacle[]>();
   private readonly queue = new PriorityQueue<Job>();
   private running = 0;
   /**
@@ -372,7 +370,10 @@ export class PdfSession {
     const height = pageHeight > 0 ? pageHeight : layout.pageHeight;
     if (height > 0) this.pageHeights.set(index, height);
     if ((layout.pageWidth ?? 0) > 0) this.pageWidths.set(index, layout.pageWidth);
-    this.obstacles.set(index, layout.obstacles ?? []);
+    this.obstacles.set(
+      index,
+      (layout.obstacles ?? []).map((box) => ({ ...box, artwork: true })),
+    );
     this.pageLanguages.set(index, pdfPageLanguage(layout.blocks));
     const states: BlockState[] = layout.blocks.map((block) => ({
       block,
@@ -583,7 +584,13 @@ export class PdfSession {
         const needs =
           unpaintedProse ||
           state.state === 'failed' ||
-          (text.length > 0 && translationEchoesSource(state.block.text, text, this.target)) ||
+          (text.length > 0 &&
+            translationEchoesSource(
+              state.block.text,
+              text,
+              this.target,
+              splitUnquotedReferenceTitle(state.block) ?? undefined,
+            )) ||
           (state.state === 'done' && !hasDeliverableTranslation(state));
         if (!needs) continue;
         // A sweep is not a fresh translation run: it must not hand a permanently failing block
@@ -754,7 +761,9 @@ export class PdfSession {
       return;
     }
     const pageLanguage = this.pageLanguages.get(job.page) ?? null;
-    const sourceReference = splitQuotedReferenceTitle(state.block.text);
+    const quoted = splitQuotedReferenceTitle(state.block.text);
+    const unquoted = quoted ? null : splitUnquotedReferenceTitle(state.block);
+    const sourceReference = quoted ?? unquoted;
     if (isSameLanguage(sourceReference?.title ?? state.block.text, this.target, pageLanguage)) {
       this.keepOriginal(state);
       return;
@@ -769,8 +778,11 @@ export class PdfSession {
     }
     // A block longer than a paragraph is chunked here rather than in the engine, so a long
     // paragraph shows its first sentences while the rest is still decoding.
-    const reference =
-      sourceReference && splitQuotedReferenceTitle(protectedText.text, sourceReference.number);
+    const reference = quoted
+      ? splitQuotedReferenceTitle(protectedText.text, quoted.number)
+      : protectedText.text === state.block.text
+        ? unquoted
+        : null;
     const pieces = chunkPdfTranslation(reference?.title ?? protectedText.text);
     if (pieces.length === 0) {
       this.failBlock(state);
@@ -884,7 +896,8 @@ export class PdfSession {
       return;
     }
     const sourceText = state.block.text;
-    if (translationEchoesSource(sourceText, state.translation, this.target)) {
+    const echoReference = reference && unquoted ? unquoted : undefined;
+    if (translationEchoesSource(sourceText, state.translation, this.target, echoReference)) {
       // An echo of prose, a caption or a heading is a failed translation, not a deliberate
       // keep. Short prose was slipping through the word-count gate above and was counted as
       // finished with no cover on the page.
@@ -893,7 +906,7 @@ export class PdfSession {
       else this.failBlock(state);
       return;
     }
-    if (translationRepeatsSource(sourceText, state.translation)) {
+    if (translationRepeatsSource(sourceText, state.translation, echoReference)) {
       // Short labels, numeric rows, headers and notation come back as themselves. Keeping the
       // source is honest and avoids failed retries on strings that have nothing to translate.
       if (mayKeepOriginal(state.block, sourceText)) this.keepOriginal(state);

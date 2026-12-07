@@ -16,6 +16,7 @@ import {
   isEngineHostMessage,
   serializeTranslateOptions,
   type EngineHostRequest,
+  type EngineHostMessage,
   type BenchmarkRequest,
   type CacheClearRequest,
   type FolderAdoptRequest,
@@ -151,7 +152,10 @@ export class EngineClient {
   private sourceKey = '';
   private runtimeKey = '';
   private pushedModelId: ModelId | null = null;
-  private inbox: Promise<void> = Promise.resolve();
+  private sourceDirty = true;
+  private storedSettings: Settings | null = null;
+  private settingsSync: Promise<void> = Promise.resolve();
+  private controlInbox: Promise<void> = Promise.resolve();
   /** Recognitions whose result the host has not posted yet. */
   private activeRecognitions = 0;
 
@@ -290,12 +294,14 @@ export class EngineClient {
 
   async setSource(settings: Settings): Promise<void> {
     const port = await this.connect();
+    this.storedSettings = settings;
     await this.pushSource(port, settings);
   }
 
   /**
-   * Chrome's offscreen document cannot read chrome.storage. Push the current source
-   * before any status, warm, or translate so local-server actually takes effect.
+   * Chrome's offscreen document cannot read chrome.storage. The initial connect pushes
+   * the stored settings; after that, storage-change events mark the source dirty and this
+   * method resynchronizes it. The translation hot path no longer calls this method.
    */
   private async ensureSource(): Promise<void> {
     const settings = await loadSettings().catch(() => null);
@@ -309,11 +315,25 @@ export class EngineClient {
    * still processing that event.
    */
   syncStoredSettings(settings: Settings): void {
-    setTimeout(() => {
+    this.storedSettings = settings;
+    this.sourceDirty = true;
+    // A model-persist save triggers this listener while its control response is still
+    // queued. Yield one turn before using the same port for the follow-up sync.
+    const gate = new Promise<void>((resolve) => {
+      setTimeout(resolve, 0);
+    });
+    this.settingsSync = this.settingsSync.then(async () => {
+      await gate;
       const port = this.port;
-      if (!port) return;
-      void this.pushLive(port, settings).catch(() => undefined);
-    }, 0);
+      if (!port || !this.sourceDirty) return;
+      const latest = this.storedSettings;
+      if (!latest) return;
+      try {
+        await this.pushLive(port, latest);
+      } catch {
+        this.sourceDirty = true;
+      }
+    });
   }
 
   /** Host load transitions, so the service worker can broadcast them to every surface. */
@@ -490,7 +510,7 @@ export class EngineClient {
     try {
       const port = await this.connect();
       if (cancelled || options.signal.aborted) return;
-      await this.ensureSource();
+      if (this.sourceDirty) await raceWithAbort(this.settingsSync, options.signal);
       if (cancelled || options.signal.aborted) return;
 
       port.postMessage({
@@ -581,7 +601,7 @@ export class EngineClient {
       throw hostError('The translation host could not be opened.', error);
     }
     port.onMessage.addListener((message: unknown) => {
-      this.inbox = this.inbox.then(() => this.handleMessage(message)).catch(() => undefined);
+      this.dispatchMessage(message);
     });
     bindPortDisconnectCleanup(port, () => {
       if (this.port === port) this.handleDisconnect();
@@ -597,6 +617,7 @@ export class EngineClient {
   private async pushStoredSource(port: Browser.runtime.Port): Promise<void> {
     const settings = await loadSettings().catch(() => null);
     if (!settings) return;
+    this.storedSettings = settings;
     await this.pushSource(port, settings);
     await this.pushRuntime(port, settings);
     await this.pushModel(port, settings);
@@ -611,9 +632,12 @@ export class EngineClient {
   private async pushSource(port: Browser.runtime.Port, settings: Settings): Promise<void> {
     const payload = sourceSetPayload(settings);
     const key = sourceKeyOf(payload);
-    if (key === this.sourceKey && this.port === port) return;
-    await this.roundTrip(port, { ...payload, requestId: createRequestId() }, 2_000);
-    this.sourceKey = key;
+    if (key !== this.sourceKey || this.port !== port) {
+      await this.roundTrip(port, { ...payload, requestId: createRequestId() }, 2_000);
+      this.sourceKey = key;
+    }
+    const latest = this.storedSettings;
+    if (latest && sourceKeyOf(sourceSetPayload(latest)) === key) this.sourceDirty = false;
   }
 
   private async pushRuntime(port: Browser.runtime.Port, settings: Settings): Promise<void> {
@@ -686,14 +710,37 @@ export class EngineClient {
     });
   }
 
-  private async handleMessage(message: unknown): Promise<void> {
+  private dispatchMessage(message: unknown): void {
     if (!isEngineHostMessage(message)) return;
 
+    // Streaming events are ordered by the port itself. Dispatch them synchronously so a
+    // slow settings save or an unrelated control response cannot head-of-line block chunks
+    // for another translation stream.
+    if (
+      message.type === 'chunk' ||
+      message.type === 'done' ||
+      message.type === 'error' ||
+      message.type === 'model-progress' ||
+      message.type === 'ocr-progress'
+    ) {
+      this.handleEventMessage(message);
+      return;
+    }
+
+    this.controlInbox = this.controlInbox
+      .then(() => this.handleControlMessage(message))
+      .catch(() => undefined);
+  }
+
+  private async handleControlMessage(message: EngineHostMessage): Promise<void> {
     if (message.type === 'model-persist') {
       await saveSettings({ selectedModelId: message.modelId }).catch(() => undefined);
       return;
     }
+    this.handleEventMessage(message);
+  }
 
+  private handleEventMessage(message: EngineHostMessage): void {
     switch (message.type) {
       case 'chunk': {
         this.streams.get(message.requestId)?.push(message.chunk);
@@ -755,6 +802,8 @@ export class EngineClient {
         else pending.reject(errorFromPayload(message.error));
         return;
       }
+      case 'model-persist':
+        return;
     }
   }
 
@@ -782,6 +831,7 @@ export class EngineClient {
     this.sourceKey = '';
     this.runtimeKey = '';
     this.pushedModelId = null;
+    this.sourceDirty = true;
   }
 
   private failAll(error: EngineError): void {

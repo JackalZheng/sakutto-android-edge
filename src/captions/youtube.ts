@@ -14,6 +14,21 @@ export interface YoutubeCaptionTrack {
 export const YOUTUBE_CAPTION_SEGMENT_SELECTOR = '.ytp-caption-segment';
 export const YOUTUBE_CAPTION_WINDOW_SELECTOR = '.ytp-caption-window-container';
 
+const YOUTUBE_PLAYER_SELECTOR = '#movie_player, #shorts-player, .html5-video-player';
+const YOUTUBE_AD_CLASSES = ['ad-showing', 'ad-interrupting'] as const;
+
+/**
+ * YouTube plays ads inside the same player (and often the same <video>) as the
+ * main video, marking the player with `ad-showing` / `ad-interrupting` while the
+ * ad owns the playhead. Main-video cues must not be read or painted then.
+ */
+export function isYouTubeAdPlaying(doc: Document): boolean {
+  for (const player of doc.querySelectorAll(YOUTUBE_PLAYER_SELECTOR)) {
+    if (YOUTUBE_AD_CLASSES.some((name) => player.classList.contains(name))) return true;
+  }
+  return false;
+}
+
 const YOUTUBE_HOSTS = new Set([
   'youtube.com',
   'm.youtube.com',

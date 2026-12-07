@@ -1,6 +1,7 @@
 import { canonicalLanguage } from '@/shared/languages';
 import { contradictsScript, inferLanguage } from '@/dom/detect';
 import type { LayoutBlock } from './layout';
+import { joinPieces } from './lines';
 import { hasReferenceAuthors } from '@sakutto/pdf/reference-authors';
 
 const ENGLISH_WORD =
@@ -43,8 +44,12 @@ import { hasTranslatableProse } from './prose-detect';
 
 export { hasSourceProse, hasTranslatableProse } from './prose-detect';
 
+function collapseWhitespace(text: string): string {
+  return text.replace(/\s+/gu, ' ');
+}
+
 function normalizedText(text: string): string {
-  return text.replace(/\s+/gu, ' ').trim();
+  return collapseWhitespace(text).trim();
 }
 
 /**
@@ -108,7 +113,7 @@ function isReferenceTitleEnd(text: string, end: number): boolean {
   );
 }
 
-interface QuotedReferenceTitle {
+export interface ReferenceTitle {
   number: string;
   title: string;
   before: string;
@@ -119,7 +124,7 @@ interface QuotedReferenceTitle {
 export function splitQuotedReferenceTitle(
   text: string,
   verifiedNumber?: string,
-): QuotedReferenceTitle | null {
+): ReferenceTitle | null {
   const match = QUOTED_REFERENCE_START.exec(text);
   const number = match?.[1];
   const authors = match?.[2];
@@ -154,6 +159,76 @@ export function splitQuotedReferenceTitle(
   return { number, title, before: text.slice(0, start), after: text.slice(start + title.length) };
 }
 
+const FULL_REFERENCE_AUTHOR =
+  /^(?:\p{Lu}\.|\p{Lu}[\p{L}\p{M}\p{Pd}'’]*)(?:\s+(?:(?:de|del|da|van|von)\s+)?(?:\p{Lu}\.|\p{Lu}[\p{L}\p{M}\p{Pd}'’]*)){1,4}$/u;
+const BOOK_PUBLISHER =
+  /^(?:ACM|IEEE|Addison[- ]Wesley|Elsevier|McGraw[- ]Hill|Pearson|Prentice[- ]Hall|Routledge|Sage|Springer(?:-Verlag)?|Wiley|John Wiley\s*(?:&|and)\s*Sons)$|\b(?:Press|Publishing|Publishers|Books)$/iu;
+const BOOK_EDITION =
+  /^(?:(?:\d+(?:st|nd|rd|th)|first|second|third|fourth|revised) (?:ed\.|edition),?\s*)/iu;
+
+/** Keeps an unquoted title only when its font run and the surrounding book citation agree. */
+export function splitUnquotedReferenceTitle(block: LayoutBlock): ReferenceTitle | null {
+  if (
+    block.role !== 'prose' ||
+    !/^\[\d+\]\s/u.test(block.text.trimStart()) ||
+    /["“”「」]/u.test(block.text)
+  ) {
+    return null;
+  }
+  const runs: { font: string; line: number; lines: string[] }[] = [];
+  for (const [index, line] of block.lines.entries()) {
+    const pieces = line.pieces.filter((piece) => piece.text.trim().length > 0);
+    let start = 0;
+    while (start < pieces.length) {
+      const font = pieces[start]?.fontName ?? '';
+      let end = start + 1;
+      while (end < pieces.length && pieces[end]?.fontName === font) end++;
+      const text = joinPieces(pieces.slice(start, end));
+      const last = runs.at(-1);
+      if (last?.font === font) {
+        const previous = last.lines.at(-1) ?? '';
+        if (last.line + 1 === index && /[-‐‑]$/u.test(previous) && /^\p{Ll}/u.test(text)) {
+          last.lines[last.lines.length - 1] = previous.slice(0, -1) + text;
+        } else {
+          last.lines.push(text);
+        }
+        last.line = index;
+      } else {
+        runs.push({ font, line: index, lines: [text] });
+      }
+      if (runs.length > 3) return null;
+      start = end;
+    }
+  }
+  const [authors, titleRun, imprint] = runs;
+  if (!authors?.font || !titleRun?.font || authors.font !== imprint?.font) return null;
+  const title = titleRun.lines.join(' ').replace(/[.,]\s*$/u, '');
+  if (!hasTranslatableProse(title)) return null;
+  const start = block.text.indexOf(title);
+  if (start < 0 || start !== block.text.lastIndexOf(title)) return null;
+  const before = block.text.slice(0, start);
+  const after = block.text.slice(start + title.length);
+  const authorMatch = /^\[(\d+)\]\s+(.+?)[,.] $/u.exec(collapseWhitespace(before).trimStart());
+  const number = authorMatch?.[1];
+  const names = authorMatch?.[2];
+  if (!number || !names) return null;
+  if (
+    !hasReferenceAuthors(names) &&
+    !names
+      .replace(/(?:,\s*|\s+)et al\.?$/iu, '')
+      .split(/\s*,\s*(?:and\s+)?|\s+and\s+/u)
+      .every((name) => FULL_REFERENCE_AUTHOR.test(name.trim()))
+  ) {
+    return null;
+  }
+  if (!/^\.\s+/u.test(after)) return null;
+  const publisher = /^(.*?)\s*,\s*(?:18|19|20|21)\d{2}\b/u.exec(
+    normalizedText(after.slice(1)).replace(BOOK_EDITION, ''),
+  )?.[1];
+  if (!publisher || !BOOK_PUBLISHER.test(publisher) || /\[\d+\]/u.test(after)) return null;
+  return { number, title, before, after };
+}
+
 /** Removes a pair the model added around the entire title. The reference supplies its own pair. */
 function removeEnclosingTitleQuotes(translation: string): string {
   const opening = translation[0];
@@ -183,19 +258,26 @@ export function unwrapReferenceTitle(translation: string, sourceTitle: string): 
   return title.replace(/(?<!\.)[.。]$/u, '').trimEnd();
 }
 
-/** A reference's authors and venue can stay in English when its quoted title is translated. */
-function echoTextPair(source: string, output: string): [string, string] {
-  const from = splitQuotedReferenceTitle(source);
+/** A reference's authors and publication metadata can stay in English when its title is translated. */
+function echoTextPair(
+  source: string,
+  output: string,
+  reference?: ReferenceTitle,
+): [string, string] {
+  const from = reference ?? splitQuotedReferenceTitle(source);
   if (!from) return [source, output];
-  const end = output.length - from.after.length;
+  const before = collapseWhitespace(from.before).trimStart();
+  const after = collapseWhitespace(from.after).trimEnd();
+  const title = normalizedText(from.title);
+  const end = output.length - after.length;
   // The session reuses the original metadata and quotes. Those boundaries also work when
   // the translated title itself contains the same quote character.
-  if (end >= from.before.length && output.startsWith(from.before) && output.endsWith(from.after)) {
-    return [from.title, output.slice(from.before.length, end).trim()];
+  if (end >= before.length && output.startsWith(before) && output.endsWith(after)) {
+    return [title, output.slice(before.length, end).trim()];
   }
   const to = splitQuotedReferenceTitle(output, from.number);
   if (!to) return [source, output];
-  return [from.title, to.title];
+  return [title, to.title];
 }
 
 function sameOrSharedOpening(source: string, output: string): boolean {
@@ -208,8 +290,14 @@ function sameOrSharedOpening(source: string, output: string): boolean {
 }
 
 /** True when the translated text is unchanged or starts with the same long opening. */
-export function translationRepeatsSource(source: string, output: string): boolean {
-  return sameOrSharedOpening(...echoTextPair(normalizedText(source), normalizedText(output)));
+export function translationRepeatsSource(
+  source: string,
+  output: string,
+  reference?: ReferenceTitle,
+): boolean {
+  return sameOrSharedOpening(
+    ...echoTextPair(normalizedText(source), normalizedText(output), reference),
+  );
 }
 
 /**
@@ -238,7 +326,12 @@ export function translationStaysInSourceLanguage(
  * the reader asked for another language. Only real prose counts: a short label that comes
  * back unchanged is intentionally kept by the session, not a failed translation.
  */
-export function translationEchoesSource(source: string, output: string, target: string): boolean {
+export function translationEchoesSource(
+  source: string,
+  output: string,
+  target: string,
+  reference?: ReferenceTitle,
+): boolean {
   const canonicalTarget = canonicalLanguage(target);
   if (!canonicalTarget) return false;
   const trimmedOut = normalizedText(output);
@@ -252,7 +345,7 @@ export function translationEchoesSource(source: string, output: string, target: 
   // because the Latin word counter undercounts it; a two- or three-glyph label still falls
   // under the CJK sentence threshold and stays exempt.
   if (!hasTranslatableProse(trimmedSrc)) return false;
-  const [from, to] = echoTextPair(trimmedSrc, trimmedOut);
+  const [from, to] = echoTextPair(trimmedSrc, trimmedOut, reference);
   if (__SAKUTTO_FAKE_ENGINE__ && to.startsWith(fakePrefix)) return false;
   if (to.length === 0) return true;
   // Latin targets cannot be compared by script: a correct German translation may still look

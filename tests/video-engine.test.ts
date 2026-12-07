@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from 'vitest';
+import { abortError } from '@sakutto/core/engine/errors';
 import { isBrokenTranslation } from '@sakutto/core/engine/text/degenerate';
 import type { PageEngine } from '@/dom/session';
 import type {
@@ -213,6 +214,32 @@ describe('caption translator', () => {
     expect(translator.getCached('The station opens at dawn.', options)).toBeUndefined();
   });
 
+  it('reports engine preemption as aborted so the cue can be retried', async () => {
+    let calls = 0;
+    const translator = new CaptionTranslator({
+      async *translate(segments) {
+        calls += 1;
+        if (calls === 1) throw abortError();
+        for (const segment of segments) {
+          yield {
+            id: segment.id,
+            final: `訳:${segment.text}`,
+            engine: 'plamo' as const,
+          };
+        }
+      },
+    });
+    const options = { tgt: 'ja', form: 'polite' as const };
+    await expect(
+      translator.translateCueResult(cue('Tickets please.'), options, 1),
+    ).resolves.toEqual({ aborted: true });
+    expect(translator.getCached('Tickets please.', options)).toBeUndefined();
+    await expect(translator.translateCue(cue('Tickets please.'), options, 1)).resolves.toBe(
+      '訳:Tickets please.',
+    );
+    expect(calls).toBe(2);
+  });
+
   it('prefetches a longer window on the GPU tier than on CPU', () => {
     expect(captionPrefetchWindowMs('g')).toBeGreaterThan(captionPrefetchWindowMs('c4'));
     expect(captionPrefetchWindowMs('c8')).toBeGreaterThan(captionPrefetchWindowMs(null));
@@ -403,7 +430,7 @@ describe('caption translator', () => {
   });
 
   it.each(['Opus 55.', 'Opus.', 'Opus ⟦N:B⟧.', 'Opus ⟦N:A⟧ ⟦N:A⟧.'])(
-    'uses the exact source fallback for hostile numeric output %s',
+    'falls back to the exact source for hostile numeric output %s without caching it',
     async (output) => {
       let calls = 0;
       const translator = new CaptionTranslator(
@@ -420,9 +447,14 @@ describe('caption translator', () => {
       await expect(translator.translateCue(cue('Opus 5.5.'), options, 2)).resolves.toBe(
         'Opus 5.5.',
       );
-      expect(translator.getCached('Opus 5.5.', options)).toBe('Opus 5.5.');
-      await translator.translateCue(cue('Opus 5.5.'), options, 2);
-      expect(calls).toBe(1);
+      expect(translator.getCached('Opus 5.5.', options)).toBeUndefined();
+      expect(translator.getFallback('Opus 5.5.', options)).toBe('Opus 5.5.');
+      await expect(translator.translateCue(cue('Opus 5.5.'), options, 2)).resolves.toBe(
+        'Opus 5.5.',
+      );
+      expect(translator.getCached('Opus 5.5.', options)).toBeUndefined();
+      expect(translator.getFallback('Opus 5.5.', options)).toBe('Opus 5.5.');
+      expect(calls).toBe(2);
     },
   );
 

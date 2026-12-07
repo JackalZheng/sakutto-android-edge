@@ -118,6 +118,339 @@ describe('video caption session', () => {
     session.stop();
   });
 
+  it('hides main-video captions while a YouTube ad plays and resumes plain json3 at main time', async () => {
+    document.body.innerHTML = `
+      <div id="movie_player" class="html5-video-player">
+        <video id="player" class="html5-main-video"></video>
+      </div>
+      <script>
+        var ytInitialPlayerResponse = {
+          "captions": {
+            "playerCaptionsTracklistRenderer": {
+              "captionTracks": [{
+                "baseUrl": "/youtube-timedtext.json",
+                "languageCode": "en",
+                "name": { "simpleText": "English" }
+              }]
+            }
+          }
+        };
+      </script>
+    `;
+    const timedtext = {
+      events: [
+        { tStartMs: 0, dDurationMs: 2000, segs: [{ utf8: 'The station opens at dawn.' }] },
+        { tStartMs: 4000, dDurationMs: 2000, segs: [{ utf8: 'A red train waits.' }] },
+        { tStartMs: 8000, dDurationMs: 2000, segs: [{ utf8: 'The north window sells tickets.' }] },
+        { tStartMs: 12000, dDurationMs: 2000, segs: [{ utf8: 'The last train departs.' }] },
+      ],
+    };
+    const video = document.querySelector('video') as HTMLVideoElement;
+    stubMedia(video, { paused: false, width: 640, height: 360, currentTime: 0.4, duration: 20 });
+    const requests: string[] = [];
+    const counted: PageEngine = {
+      async *translate(segments, options) {
+        for (const segment of segments) {
+          requests.push(segment.text);
+          yield {
+            id: segment.id,
+            final: fakeTranslateText(segment.text, options.tgt),
+            engine: 'plamo',
+          };
+        }
+      },
+    };
+    const session = new VideoCaptionSession(document, {
+      engine: counted,
+      labels,
+      preferences: {
+        enabled: true,
+        targetLanguage: 'ja',
+        form: 'polite',
+        display: 'bilingual',
+        tier: 'c1',
+      },
+      readTrack: async () => JSON.stringify(timedtext),
+    });
+    session.start();
+    const host = document.querySelector('sakutto-captions') as HTMLElement | null;
+    await vi.waitFor(() => {
+      expect(host?.getAttribute('data-sakutto-caption')).toBe(
+        fakeTranslateText('The station opens at dawn.', 'ja'),
+      );
+    });
+    const loaded = (session as unknown as { loaded: { source?: string } | null }).loaded;
+    expect(loaded?.source).toBe('cue-list');
+
+    const player = document.getElementById('movie_player') as HTMLElement;
+    player.classList.add('ad-showing');
+    // The ad owns the playhead, so this lands inside a later main-video cue.
+    video.currentTime = 12.4;
+    video.dispatchEvent(new Event('timeupdate', { bubbles: true }));
+    window.dispatchEvent(new Event('timeupdate', { bubbles: true }));
+    await vi.waitFor(() => {
+      expect(host?.hidden).toBe(true);
+    });
+    expect(host?.hasAttribute('data-sakutto-caption')).toBe(false);
+    expect(document.documentElement.getAttribute('data-sakutto-captions')).toBe('waiting');
+    const requestsDuringAd = requests.length;
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    expect(host?.hidden).toBe(true);
+    expect(requests).not.toContain('The last train departs.');
+    expect(requests.length).toBe(requestsDuringAd);
+
+    player.classList.remove('ad-showing');
+    // Back at the main-video playhead, the ad-time cue must not linger.
+    video.currentTime = 0.4;
+    video.dispatchEvent(new Event('timeupdate', { bubbles: true }));
+    window.dispatchEvent(new Event('timeupdate', { bubbles: true }));
+    await vi.waitFor(() => {
+      expect(host?.hidden).toBe(false);
+      expect(host?.getAttribute('data-sakutto-caption')).toBe(
+        fakeTranslateText('The station opens at dawn.', 'ja'),
+      );
+    });
+
+    // Advancing the main video selects its own cue, not the ad's playhead.
+    video.currentTime = 12.4;
+    video.dispatchEvent(new Event('timeupdate', { bubbles: true }));
+    window.dispatchEvent(new Event('timeupdate', { bubbles: true }));
+    await vi.waitFor(() => {
+      expect(host?.getAttribute('data-sakutto-caption')).toBe(
+        fakeTranslateText('The last train departs.', 'ja'),
+      );
+    });
+    expect(requests).toContain('The last train departs.');
+    session.stop();
+  });
+
+  it('resumes ASR json3 prefetch after a YouTube ad at the main playhead', async () => {
+    const lines = Array.from(
+      { length: 40 },
+      (_, index) =>
+        `ASR line ${String.fromCharCode(65 + Math.floor(index / 26))}${String.fromCharCode(
+          65 + (index % 26),
+        )} speaks here today.`,
+    );
+    document.body.innerHTML = `
+      <div id="movie_player" class="html5-video-player">
+        <video id="player" class="html5-main-video"></video>
+      </div>
+      <script>
+        var ytInitialPlayerResponse = {
+          "captions": {
+            "playerCaptionsTracklistRenderer": {
+              "captionTracks": [{
+                "baseUrl": "/youtube-timedtext.json",
+                "languageCode": "en",
+                "name": { "simpleText": "English" },
+                "kind": "asr"
+              }]
+            }
+          }
+        };
+      </script>
+    `;
+    const video = document.querySelector('video') as HTMLVideoElement;
+    stubMedia(video, { paused: false, width: 640, height: 360, currentTime: 0.4, duration: 200 });
+    const events = lines.map((text, index) => ({
+      tStartMs: index * 4_000,
+      dDurationMs: 2_000,
+      segs: [{ utf8: text, tOffsetMs: 0 }],
+    }));
+    const requests: string[] = [];
+    const counted: PageEngine = {
+      async *translate(segments, options) {
+        for (const segment of segments) {
+          requests.push(segment.text);
+          yield {
+            id: segment.id,
+            final: fakeTranslateText(segment.text, options.tgt),
+            engine: 'plamo',
+          };
+        }
+      },
+    };
+    const session = new VideoCaptionSession(document, {
+      engine: counted,
+      labels,
+      preferences: {
+        enabled: true,
+        targetLanguage: 'ja',
+        form: 'polite',
+        display: 'bilingual',
+        tier: 'c1',
+      },
+      readTrack: async () => JSON.stringify({ events }),
+    });
+    session.start();
+    const host = document.querySelector('sakutto-captions') as HTMLElement | null;
+    await vi.waitFor(() => {
+      expect(host?.getAttribute('data-sakutto-caption')).toBe(
+        fakeTranslateText(lines[0] ?? '', 'ja'),
+      );
+    });
+    const loaded = (session as unknown as { loaded: { source?: string } | null }).loaded;
+    expect(loaded?.source).toBe('vod-json3');
+    const firstLine = lines[0] ?? '';
+    const firstLineRequests = requests.filter((text) => text === firstLine).length;
+    expect(firstLineRequests).toBeGreaterThan(0);
+
+    const player = document.getElementById('movie_player') as HTMLElement;
+    player.classList.add('ad-showing');
+    // The ad owns the playhead; this is far beyond the main-video prefetch window.
+    video.currentTime = 99.4;
+    video.dispatchEvent(new Event('timeupdate', { bubbles: true }));
+    window.dispatchEvent(new Event('timeupdate', { bubbles: true }));
+    await vi.waitFor(() => {
+      expect(host?.hidden).toBe(true);
+    });
+    const requestsDuringAd = requests.length;
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    expect(host?.hidden).toBe(true);
+    expect(requests.length).toBe(requestsDuringAd);
+
+    player.classList.remove('ad-showing');
+    // Resume at the main playhead that the ad interrupted, then advance normally.
+    video.currentTime = 0.4;
+    video.dispatchEvent(new Event('timeupdate', { bubbles: true }));
+    window.dispatchEvent(new Event('timeupdate', { bubbles: true }));
+    await vi.waitFor(() => {
+      expect(host?.hidden).toBe(false);
+      expect(host?.getAttribute('data-sakutto-caption')).toBe(
+        fakeTranslateText(lines[0] ?? '', 'ja'),
+      );
+    });
+    expect((session as unknown as { vodPrefetch: unknown }).vodPrefetch).not.toBeNull();
+    expect(requests.filter((text) => text === firstLine)).toHaveLength(firstLineRequests);
+
+    const destinationIndex = 25;
+    const destination = lines[destinationIndex] ?? '';
+    video.currentTime = destinationIndex * 4 + 0.4;
+    window.dispatchEvent(new Event('seeking', { bubbles: true }));
+    window.dispatchEvent(new Event('seeked', { bubbles: true }));
+    await vi.waitFor(() => {
+      expect(host?.getAttribute('data-sakutto-original')).toBe(destination);
+      expect(host?.getAttribute('data-sakutto-caption')).toBe(fakeTranslateText(destination, 'ja'));
+    });
+    expect(requests).toContain(destination);
+    session.stop();
+  });
+
+  it('resumes VTT captions after a YouTube ad at the main playhead', async () => {
+    const lines = [
+      'The station opens at dawn.',
+      'A red train waits.',
+      'The north window sells tickets.',
+      'The last train departs.',
+    ];
+    const vtt = `WEBVTT
+
+00:00:00.000 --> 00:00:02.000
+${lines[0]}
+
+00:00:04.000 --> 00:00:06.000
+${lines[1]}
+
+00:00:08.000 --> 00:00:10.000
+${lines[2]}
+
+00:00:12.000 --> 00:00:14.000
+${lines[3]}
+`;
+    document.body.innerHTML = `
+      <div id="movie_player" class="html5-video-player">
+        <video id="player" class="html5-main-video"></video>
+      </div>
+      <script>
+        var ytInitialPlayerResponse = {
+          "captions": {
+            "playerCaptionsTracklistRenderer": {
+              "captionTracks": [{
+                "baseUrl": "/youtube-timedtext.json",
+                "languageCode": "en",
+                "name": { "simpleText": "English" }
+              }]
+            }
+          }
+        };
+      </script>
+    `;
+    const video = document.querySelector('video') as HTMLVideoElement;
+    stubMedia(video, { paused: false, width: 640, height: 360, currentTime: 0.4, duration: 20 });
+    const requests: string[] = [];
+    const counted: PageEngine = {
+      async *translate(segments, options) {
+        for (const segment of segments) {
+          requests.push(segment.text);
+          yield {
+            id: segment.id,
+            final: fakeTranslateText(segment.text, options.tgt),
+            engine: 'plamo',
+          };
+        }
+      },
+    };
+    const session = new VideoCaptionSession(document, {
+      engine: counted,
+      labels,
+      preferences: {
+        enabled: true,
+        targetLanguage: 'ja',
+        form: 'polite',
+        display: 'bilingual',
+        tier: 'c1',
+      },
+      readTrack: async (url) => (url.includes('fmt=vtt') ? vtt : ''),
+    });
+    session.start();
+    const host = document.querySelector('sakutto-captions') as HTMLElement | null;
+    await vi.waitFor(() => {
+      expect(host?.getAttribute('data-sakutto-caption')).toBe(
+        fakeTranslateText(lines[0] ?? '', 'ja'),
+      );
+    });
+    const loaded = (session as unknown as { loaded: { source?: string } | null }).loaded;
+    expect(loaded?.source).toBe('cue-list');
+
+    const player = document.getElementById('movie_player') as HTMLElement;
+    player.classList.add('ad-showing');
+    video.currentTime = 12.4;
+    video.dispatchEvent(new Event('timeupdate', { bubbles: true }));
+    window.dispatchEvent(new Event('timeupdate', { bubbles: true }));
+    await vi.waitFor(() => {
+      expect(host?.hidden).toBe(true);
+    });
+    const requestsDuringAd = requests.length;
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    expect(host?.hidden).toBe(true);
+    expect(requests).not.toContain(lines[3]);
+    expect(requests.length).toBe(requestsDuringAd);
+
+    player.classList.remove('ad-showing');
+    video.currentTime = 0.4;
+    video.dispatchEvent(new Event('timeupdate', { bubbles: true }));
+    window.dispatchEvent(new Event('timeupdate', { bubbles: true }));
+    await vi.waitFor(() => {
+      expect(host?.hidden).toBe(false);
+      expect(host?.getAttribute('data-sakutto-caption')).toBe(
+        fakeTranslateText(lines[0] ?? '', 'ja'),
+      );
+    });
+
+    video.currentTime = 12.4;
+    video.dispatchEvent(new Event('timeupdate', { bubbles: true }));
+    window.dispatchEvent(new Event('timeupdate', { bubbles: true }));
+    await vi.waitFor(() => {
+      expect(host?.getAttribute('data-sakutto-original')).toBe(lines[3]);
+      expect(host?.getAttribute('data-sakutto-caption')).toBe(
+        fakeTranslateText(lines[3] ?? '', 'ja'),
+      );
+    });
+    expect(requests).toContain(lines[3]);
+    session.stop();
+  });
+
   it('hides the original line when display switches to replace', async () => {
     document.body.innerHTML = `
       <div id="movie_player" class="html5-video-player">
@@ -3382,6 +3715,133 @@ A red train waits at platform two.
     } finally {
       session.stop();
       poll.restore();
+      view.close();
+    }
+  });
+
+  it('switches from DOM fallback to json3 when the player token appears later', async () => {
+    const { view, doc, video, poll } = await youtubeTestWindow('latexpe0001', true);
+    video.currentTime = 0.4;
+    let token = false;
+    const urls: string[] = [];
+    const session = new VideoCaptionSession(doc as unknown as Document, {
+      engine,
+      labels,
+      preferences: captionPreferences(),
+      readPlayerResponse: async () =>
+        youtubePlayerResponse('latexpe0001', '/youtube-timedtext.json?v=latexpe0001&exp=xpe'),
+      readTrack: async (url) => {
+        urls.push(url);
+        return token
+          ? JSON.stringify({
+              events: [
+                {
+                  tStartMs: 0,
+                  dDurationMs: 4000,
+                  segs: [{ utf8: 'The station opens at dawn.', tOffsetMs: 0 }],
+                },
+              ],
+            })
+          : '';
+      },
+    });
+    try {
+      session.start();
+      await vi.waitFor(() => expect(urls).toHaveLength(2));
+      token = true;
+      poll.run();
+      await vi.waitFor(() => {
+        const loaded = (session as unknown as { loaded: { source?: string } | null }).loaded;
+        expect(loaded?.source).toBe('vod-json3');
+      });
+      const loadedFetches = urls.length;
+      poll.run();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(urls).toHaveLength(loadedFetches);
+      (video as unknown as { dispatchEvent(event: unknown): boolean }).dispatchEvent(
+        new view.Event('timeupdate', { bubbles: true }),
+      );
+      await vi.waitFor(() => {
+        expect(doc.querySelector('sakutto-captions')?.getAttribute('data-sakutto-original')).toBe(
+          'The station opens at dawn.',
+        );
+      });
+    } finally {
+      session.stop();
+      poll.restore();
+      view.close();
+    }
+  });
+
+  it('tries VTT when the page world found the token but json3 had no cues', async () => {
+    const { view, doc, video } = await youtubeTestWindow('latevtt001', true);
+    video.currentTime = 0.4;
+    const urls: string[] = [];
+    const session = new VideoCaptionSession(doc as unknown as Document, {
+      engine,
+      labels,
+      preferences: captionPreferences(),
+      readPlayerResponse: async () =>
+        youtubePlayerResponse('latevtt001', '/youtube-timedtext.json?v=latevtt001&exp=xpe'),
+      readTrack: async (url) => {
+        urls.push(url);
+        if (url.includes('fmt=json3')) return { body: '', proof: true };
+        if (url.includes('fmt=vtt')) {
+          return {
+            body: 'WEBVTT\n\n00:00:00.000 --> 00:00:04.000\nThe station opens at dawn.\n',
+            proof: true,
+          };
+        }
+        return { body: '', proof: false };
+      },
+    });
+    try {
+      session.start();
+      await vi.waitFor(() => expect(urls.some((url) => url.includes('fmt=vtt'))).toBe(true));
+      await vi.waitFor(() => {
+        const loaded = (session as unknown as { loaded: { cues: unknown[] } | null }).loaded;
+        expect(loaded?.cues.length).toBeGreaterThan(0);
+      });
+      (video as unknown as { dispatchEvent(event: unknown): boolean }).dispatchEvent(
+        new view.Event('timeupdate', { bubbles: true }),
+      );
+      (
+        doc.defaultView as unknown as { dispatchEvent(event: unknown): boolean } | null
+      )?.dispatchEvent(new view.Event('timeupdate'));
+      await vi.waitFor(() => {
+        expect(doc.querySelector('sakutto-captions')?.getAttribute('data-sakutto-original')).toBe(
+          'The station opens at dawn.',
+        );
+      });
+    } finally {
+      session.stop();
+      view.close();
+    }
+  });
+
+  it('skips VTT when the page world could not obtain a token', async () => {
+    const { view, doc, video } = await youtubeTestWindow('notokenvtt1', true);
+    video.currentTime = 0.4;
+    const urls: string[] = [];
+    const session = new VideoCaptionSession(doc as unknown as Document, {
+      engine,
+      labels,
+      preferences: captionPreferences(),
+      readPlayerResponse: async () =>
+        youtubePlayerResponse('notokenvtt1', '/youtube-timedtext.json?v=notokenvtt1&exp=xpe'),
+      readTrack: async (url) => {
+        urls.push(url);
+        return { body: '', proof: false };
+      },
+    });
+    try {
+      session.start();
+      await vi.waitFor(() => expect(urls).toHaveLength(1));
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(urls).toHaveLength(1);
+      expect(urls[0]).toContain('fmt=json3');
+    } finally {
+      session.stop();
       view.close();
     }
   });

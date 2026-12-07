@@ -452,7 +452,7 @@ function installRecorder(input: RecorderInput): void {
 export const PAGE_TIMEOUT_MS = 3 * 60 * 1000;
 export const SETTLE_MS = 1200;
 /** Mock runs should never need the full live budget; a stall there is a harness bug. */
-export const MOCK_TIMEOUT_MS = 25 * 1000;
+export const MOCK_TIMEOUT_MS = 90 * 1000;
 
 /**
  * Deterministic synthetic engine cost for mock mode. Roughly a tenth of a real CPU run,

@@ -30,16 +30,17 @@ node scripts/ci-stats.ts jammaru/sakutto 200
 | `ci.yml`                                          | PR（draft と `ready_for_review` を含む）、`main` への push、手動 | lint / 型 / 単体 / e2e / ピン留め検査 / 必要ならパッケージ                  |
 | `model-pins.yml`                                  | 同じ PR/`main`、毎日 03:17 UTC                                   | 上流 `resolve/main` の GGUF ハッシュ/サイズをカタログの既知リビジョンと照合 |
 | `release.yml`                                     | `v*` タグ、手動                                                  | タグ検証、wllama をソースからビルド、Chrome zip、GitHub Release 下書き      |
+| `publish-libraries.yml`                           | `libs-v*.*.*` タグ                                               | タグ検証、wllama をソースからビルド、未公開の `@sakutto/*` を npm に公開    |
 | `chrome-web-store.yml` / `amo.yml`                | 手動だけ                                                         | ストア提出。PR から dispatch しない                                         |
 | `pr-labeler.yml` / `community.yml` / `labels.yml` | ラベルと歓迎コメント                                             | 安い。残す                                                                  |
 
 ## CI ジョブ
 
-`changes` のあと、次のジョブが並列で動きます。
+`checks-static` と `checks-unit` は `changes` を待たずに開始します。e2e は docs だけの PR を skip できるよう `changes` の判定後に開始します。
 
-- `checks-static`: `pnpm lint`、`pnpm format:check`、`pnpm typecheck`。常に実行。
+- `checks-static`: `pnpm lint`、`pnpm format:check`、`pnpm typecheck`、`pnpm api:check`。常に実行。
 - `checks-unit`: `pnpm test`、`pnpm bench:equality --check`。`fetch-depth: 0` で常に実行。
-- `e2e`: Playwright の `--shard=i/3` で 3 並列。`fullyParallel: true` なのでファイル単位ではなくテスト単位で分かれます。PR が docs だけ（`code=false`）のときだけ skip。`main` への push と `workflow_dispatch` では skip しません。
+- `e2e`: Playwright の `--shard=i/4` で 4 並列、CI では 3 workers。`fullyParallel: true` なのでファイル単位ではなくテスト単位で分かれます。shard ごとの偏りを抑え、各 shard の wall clock を短くします。PR が docs だけ（`code=false`）のときだけ skip。`main` への push と `workflow_dispatch` では skip しません。
 - `checks`: 上記と `changes` を `needs` に持つ集約ジョブ。branch protection 用の名前を固定し、失敗・キャンセルがあれば赤、e2e の意図的な skip なら緑。
 
 `main` への push と手動実行では e2e を必ず実行します。docs だけの PR でも static と unit は実行します。
@@ -61,9 +62,9 @@ PR に CI が無く、label と community だけが動いているときは、�
 - 保存は `wllama` ジョブが `verify:wllama` のあと、パッケージの前に行います。
 - ヒットしたキャッシュは再検証し、壊れていれば捨ててソースからビルドします。
 - キーを捨てるときはプレフィックスを変えます。
-- Playwright は `playwright-chromium-${RUNNER_OS}-${ImageOS}-<pnpm-lock sha256>` を 3 つの e2e shard で共有し、キャッシュヒット時は `PLAYWRIGHT_SKIP_INSTALL=1` で install を省きます。apt のフォントは入れません（`--with-deps` なし）。
+- Playwright は `playwright-chromium-${RUNNER_OS}-${ImageOS}-<pnpm-lock sha256>` を 4 つの e2e shard で共有し、キャッシュヒット時は `PLAYWRIGHT_SKIP_INSTALL=1` で install を省きます。apt のフォントは入れません（`--with-deps` なし）。
 
-`main` では in-progress をキャンセルしません。PR ブランチだけキャンセルします。
+`main` では in-progress をキャンセルしません。PR ブランチだけキャンセルします。`changes` は 1 コミットだけ checkout し、diff の基準コミットだけを depth 1 で fetch します。
 
 ## 遅い・赤いとき
 

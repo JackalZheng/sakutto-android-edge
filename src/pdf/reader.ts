@@ -20,11 +20,24 @@ import {
 } from './layout';
 import { layoutPage } from './layout';
 import { withoutPageBackground, type TableDecoration } from './figures';
-import { COVER_PAD_TOP_EM, HINTING_PAD_PX, coverPaintLayout, drawnBox } from './place';
-import { coverInkOverflowPx, coverStyle, READER_STYLE, TextMeasurer } from './render';
+import {
+  COVER_PAD_TOP_EM,
+  HINTING_PAD_PX,
+  coverPaintLayout,
+  drawnBox,
+  sourceEdgePatches,
+} from './place';
+import {
+  COVER_INK_MIN_SCALE,
+  coverInkOverflowPx,
+  coverStyle,
+  PDF_PAPER_COLOR,
+  READER_STYLE,
+  TextMeasurer,
+} from './render';
 import { extractPage, renderPage, type ExtractedPage, type PdfDocument } from './extract';
-import { pngBytesFromDataUrl, type ExportPage } from './export';
-import { rasterizeStage } from './raster-export';
+import { pngBytesFromDataUrl, type ExportPage, type ExportTextLine } from './export';
+import { paintedSourceEdges, rasterizeStage } from './raster-export';
 import { paintedScriptLines, scriptLineNodes, wrapScriptRuns } from './inline-script';
 import { paintTableBackground } from './table-background';
 import type { TextLine } from './lines';
@@ -116,6 +129,9 @@ export interface ReaderOptions {
   /** Starts the inline download on click. The reader never downloads on its own. */
   onOcrDownload?: ((tier: OcrTier) => Promise<boolean> | boolean) | undefined;
 }
+
+/** A painted cover whose last glyph may have clipped, and the size it was fitted at. */
+type CoverInkCheck = { node: HTMLElement; fontSize: number; key: string };
 
 export interface ReaderProgress {
   done: number;
@@ -1072,6 +1088,7 @@ export class PdfReader {
           height: extracted.height,
           index: next,
         });
+        if (element) element.layout = nativeLayout;
         fallback = {
           layout: nativeLayout,
           lines: extracted.lines,
@@ -1148,6 +1165,7 @@ export class PdfReader {
         // No OCR, or an OCR pass that added nothing, leaves the layout already handed to the
         // session above. Replacing it with the same blocks would requeue work in flight.
         if (!nativePublished || pageLayout !== nativeLayout) {
+          if (element) element.layout = pageLayout;
           this.session.replacePage(next, pageLayout, extracted.height);
         }
         this.skippedBlocks.set(next, pageLayout.skipped.length);
@@ -1353,7 +1371,7 @@ export class PdfReader {
    */
   private paint(): void {
     if (this.destroyed) return;
-    const inkChecks: { node: HTMLElement; fontSize: number; key: string }[] = [];
+    const inkChecks: CoverInkCheck[] = [];
     for (const [index, element] of this.pageElements) {
       if (!this.parsed.has(index)) continue;
       const states = this.session.pageBlocks(index);
@@ -1405,7 +1423,7 @@ export class PdfReader {
     element: PageElement,
     state: BlockState,
     pageIndex: number,
-  ): { node: HTMLElement; fontSize: number; key: string } | null {
+  ): CoverInkCheck | null {
     const fit = state.fit;
     if (!fit) return null;
 
@@ -1539,6 +1557,29 @@ export class PdfReader {
       node.style.transform = '';
     }
     const { left, top, width, height, transformOrigin, transform, clipPath } = node.style;
+    const patches = element.layout ? sourceEdgePatches(block, painted, drawn, element.layout) : [];
+    const scaled = patches.map(({ x, y, width, height }) => ({
+      x: x * scale,
+      y: y * scale,
+      width: width * scale,
+      height: height * scale,
+    }));
+    if (scaled.length > 0) paintedSourceEdges.set(node, scaled);
+    else paintedSourceEdges.delete(node);
+    cover.background.replaceChildren(
+      ...scaled.map((patch) => {
+        const strip = document.createElement('div');
+        Object.assign(strip.style, {
+          position: 'absolute',
+          background: PDF_PAPER_COLOR,
+          left: `${patch.x - box.x}px`,
+          top: `${patch.y - box.y}px`,
+          width: `${patch.width}px`,
+          height: `${patch.height}px`,
+        });
+        return strip;
+      }),
+    );
     Object.assign(cover.background.style, {
       left,
       top,
@@ -1561,29 +1602,31 @@ export class PdfReader {
   }
 
   /** Correct canvas/DOM measurement drift in one layout pass instead of clipping the last glyph. */
-  private correctCoverInk(
-    covers: readonly { node: HTMLElement; fontSize: number; key: string }[],
-  ): void {
+  private correctCoverInk(covers: readonly CoverInkCheck[]): void {
     const unchecked = covers.filter(
       (cover) => this.inkCorrections.get(cover.node)?.key !== cover.key,
     );
     const measurable = unchecked.filter((cover) => cover.node.clientWidth > 0);
+    const minimums = new Map<CoverInkCheck, number>();
+    for (const cover of measurable) minimums.set(cover, cover.fontSize * COVER_INK_MIN_SCALE);
     for (let round = 0; round < 3; round += 1) {
-      const corrections: {
-        cover: { node: HTMLElement; fontSize: number; key: string };
-        ratio: number;
-      }[] = [];
+      const corrections: { cover: CoverInkCheck; fontSize: number }[] = [];
       for (const cover of measurable) {
         if (coverInkOverflowPx(cover.node) <= 1) continue;
-        corrections.push({
-          cover,
-          ratio: Math.max(0.85, (cover.node.clientWidth - 1) / Math.max(1, cover.node.scrollWidth)),
-        });
+        const ratio = Math.max(
+          0.85,
+          (cover.node.clientWidth - 1) / Math.max(1, cover.node.scrollWidth),
+        );
+        const minimum = minimums.get(cover) ?? cover.fontSize;
+        const fontSize = Math.max(minimum, cover.fontSize * ratio);
+        // Clamping at the floor leaves the size unchanged; stop instead of rewriting it.
+        if (fontSize >= cover.fontSize) continue;
+        corrections.push({ cover, fontSize });
       }
       if (corrections.length === 0) break;
       for (const correction of corrections) {
-        correction.cover.fontSize *= correction.ratio;
-        correction.cover.node.style.fontSize = `${correction.cover.fontSize.toFixed(2)}px`;
+        correction.cover.fontSize = correction.fontSize;
+        correction.cover.node.style.fontSize = `${correction.fontSize.toFixed(2)}px`;
       }
     }
     for (const cover of measurable) {
@@ -1851,6 +1894,7 @@ export class PdfReader {
       await renderPage(page, exportScale, base, { maxDimension: 4096 }).promise;
       const pixelRatio =
         geometry.width > 0 && base.width > 0 ? base.width / geometry.width : exportScale;
+      const paintedText = new Map<HTMLElement, ExportTextLine[]>();
       const stage = rasterizeStage({
         stage: element.translatedStage,
         base,
@@ -1858,20 +1902,42 @@ export class PdfReader {
         pageHeight: geometry.height,
         pixelRatio,
         viewerScale: this.scale,
+        onTextLine: (cover, line) => {
+          const lines = paintedText.get(cover);
+          if (lines) lines.push(line);
+          else paintedText.set(cover, [line]);
+        },
       });
       const image = pngBytesFromDataUrl(stage.toDataURL('image/png'));
-      // Every translation belongs in the search layer and in the snapshot, including ones
-      // that did not fit and are shown through a marker rather than a painted cover.
-      const texts = this.session
-        .pageBlocks(geometry.index)
-        .map((state) => state.translation.trim())
-        .filter((text) => text.length > 0);
+      const texts: string[] = [];
+      const textLines: ExportTextLine[] = [];
+      // Search follows session reading order even if asynchronous painting inserted the
+      // covers in another order. Marker-only translations stay searchable at their source.
+      for (const state of this.session.pageBlocks(geometry.index)) {
+        const text = state.translation.trim();
+        if (!text) continue;
+        texts.push(text);
+        const cover = element.covers.get(state)?.text;
+        const lines = (cover && paintedText.get(cover)) || [];
+        textLines.push(...lines);
+        const remaining = unpaintedSearchText(text, lines);
+        if (remaining) {
+          const { x, y, height } = state.block.box;
+          textLines.push({
+            text: remaining,
+            x: Math.max(0, x),
+            y: Math.min(geometry.height - 0.5, Math.max(1, y + height)),
+            size: 1,
+          });
+        }
+      }
       pages.push({
         index: geometry.index,
         width: geometry.width,
         height: geometry.height,
         image,
         texts,
+        textLines,
       });
     }
     return pages;
@@ -1881,6 +1947,23 @@ export class PdfReader {
   async exportPages(scale = 2): Promise<ExportPage[]> {
     return this.exportRasterPages({ scale });
   }
+}
+
+/** Keep any clipped suffix searchable without encoding the visible line twice. */
+function unpaintedSearchText(text: string, lines: readonly ExportTextLine[]): string {
+  if (lines.length === 0) return text;
+  const painted = lines
+    .map((line) => line.text)
+    .join('')
+    .replace(/\s/gu, '');
+  const full = text.replace(/\s/gu, '');
+  if (painted.length >= full.length || !full.startsWith(painted)) return '';
+  let length = 0;
+  for (const match of text.matchAll(/\S/gu)) {
+    if (length === painted.length) return text.slice(match.index);
+    length += match[0].length;
+  }
+  return '';
 }
 
 export interface CoverageEntry {
@@ -1908,6 +1991,7 @@ interface PageElement {
   originalCanvas: HTMLCanvasElement;
   canvas: HTMLCanvasElement;
   tableDecorations?: TableDecoration[];
+  layout?: PageLayout;
   /** Transparent glyphs a reader can select; the visible text is a canvas or a cover. */
   text: HTMLElement;
   layer: HTMLElement;

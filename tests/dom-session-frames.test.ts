@@ -16,6 +16,8 @@ const labels = {
   selectionCopied: 'コピーしました',
   selectionCopyFailed: 'コピーできませんでした。訳文を選んでコピーしてください。',
   close: '閉じる',
+  barHide: 'ページ翻訳バーを隠す',
+  barHidden: 'ページ翻訳バーを隠しました。設定で再表示できます。',
   bilingualOn: 'このサイトの表示を対訳にしました。',
   replaceOn: 'このサイトの表示を置換にしました。',
   barLabel: '翻訳の進み具合',

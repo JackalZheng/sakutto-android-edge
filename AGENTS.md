@@ -7,15 +7,26 @@ This is the canonical guide for AI coding agents in this repository. Read [CONTR
 - Do not add steps for extension users or for development. Existing setup, build, test, and release commands must keep working unless the maintainer explicitly approves a new workflow.
 - Do not add a remote service, telemetry, analytics, account requirement, or hidden network call for page content. The existing experimental local server is the only user-controlled exception: text may go only to the address the user configured, and a non-local address requires the existing explicit consent. Do not weaken that consent path.
 - Do not commit secrets, model weights, generated wllama output, private fixtures, or private page content. Do not paste them into issues, PRs, screenshots, or logs.
-- Do not add browser or host permissions without a clear need and an explanation in the PR.
+- Do not add install-time host permissions (`host_permissions` or content script matches) or new manifest permissions without explicit repo owner approval. Runtime optional permissions are the only allowed path. Do not change permission tests to make them pass.
 - Do not disable tests, weaken assertions, broaden ignores, or narrow an input just to hide a failure.
 - Do not change release versions, tags, signing secrets, store metadata, or release workflows unless the task is explicitly about them.
+- Update `PRIVACY.md` and `site/content/PRIVACY.md`, including their "Last updated" / 最終更新 dates, only when data collection, external transmission destinations, or permissions actually change. Do not edit them for bug fixes, UI-only changes, or unrelated docs. Keep policy text to the important points rather than adding detailed unrelated information on each change, and keep the two files in sync when they must match.
 
 ## Shape of the change
 
 - Search existing issues, PRs, docs, tests, and git history before proposing a fix. Do not silently retry an approach the maintainer already rejected.
 - Keep one PR to one understandable change. Do not mix in unrelated cleanup, formatting, dependency updates, or renames.
 - Make the smallest maintainable change that fixes the root cause, following the surrounding style.
+
+## Library releases
+
+The five `@sakutto/*` libraries under `packages/` are released with Changesets as one fixed group, independently from the extension.
+
+- Every library-affecting PR adds a changeset with `pnpm changeset`. Extension-only changes do not bump library versions.
+- Libraries follow semver. Breaking changes go only in a major release. Deprecate an API first with `@deprecated` JSDoc and a runtime warning where reasonable, keep it for at least one minor, then remove it in the next major.
+- Mark experimental APIs clearly in their names, JSDoc, or documentation.
+- Run `pnpm api:check`. For an intentional public API change, run `pnpm api:update` and commit the updated `packages/*/api-report.txt` reports in the same PR.
+- Release with `pnpm changeset version`, then `pnpm release:libraries` and the `libs-vX.Y.Z` tag. `pnpm release` does not create library tags. See `docs/RELEASING.md`.
 
 ## Verification
 

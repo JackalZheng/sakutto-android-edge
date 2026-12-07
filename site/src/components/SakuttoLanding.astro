@@ -26,6 +26,9 @@ const ja = locale === "ja";
         <div class="store-actions">
           <StoreCtaPair locale={locale} />
         </div>
+        <a class="hero-docs-link" href={ja ? "/docs/" : "/en/docs/"}>
+          {ja ? "使い方と npm SDK のドキュメントを見る" : "Read the usage and npm SDK docs"}
+        </a>
         <SocialProofStats locale={locale} />
 
       </div>

@@ -11,6 +11,10 @@ export const LOCAL_SERVER_PRESETS = {
     id: 'lm-studio',
     url: 'http://127.0.0.1:1234/v1',
   },
+  ollama: {
+    id: 'ollama',
+    url: 'http://127.0.0.1:11434/v1',
+  },
 } as const;
 
 export type LocalServerPresetId = keyof typeof LOCAL_SERVER_PRESETS;
@@ -20,6 +24,7 @@ export interface ParsedServerUrl {
   origin: string;
   protocol: 'http:' | 'https:';
   hostname: string;
+  port: string;
   completionsUrl: string;
   modelsUrl: string;
 }
@@ -95,6 +100,7 @@ export function parseServerUrl(value: string): ParsedServerUrl | null {
     origin: parsed.origin,
     protocol: parsed.protocol,
     hostname: parsed.hostname,
+    port: parsed.port,
     completionsUrl: `${base}/completions`,
     modelsUrl: `${base}/models`,
   };

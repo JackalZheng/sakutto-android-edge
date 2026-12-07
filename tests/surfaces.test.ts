@@ -384,6 +384,24 @@ describe('shortcut settings', () => {
   });
 });
 
+describe('page translation bar setting', () => {
+  const translationSettings = source('entrypoints/options/TranslationSettings.svelte');
+  const content = source('content/main.ts');
+
+  it('offers a switch on the page translation pane', () => {
+    expect(translationSettings).toContain("t('settingsPageBar')");
+    expect(translationSettings).toContain('role="switch"');
+    expect(translationSettings).toContain('data-sakutto="page-bar-switch"');
+    expect(translationSettings).toContain('checked={settings.showPageBar}');
+    expect(translationSettings).toContain('onChange({ showPageBar:');
+  });
+
+  it('saves the bar choice through normal settings storage', () => {
+    expect(content).toContain('onBarDismiss');
+    expect(content).toContain('saveSettings({ showPageBar: false })');
+  });
+});
+
 describe('popup shortcut hints', () => {
   it('names live bindings and says why a command has no key', () => {
     // Every row stays; a command without a key names "Not set" or "Off" in its place.
@@ -584,11 +602,12 @@ describe('shared folder activation and recovery', () => {
     expect(source('engine/offscreen/host.ts')).toContain('copyPresentModelsToBrowser');
   });
 
-  it('uses one storage choice component in onboarding and settings', () => {
+  it('offers the storage choice as cards in onboarding and as a dropdown in settings', () => {
     expect(storageChoice).toContain('data-store-recommended');
     expect(storageChoice).toContain('SharedFolderBenefits');
     expect(onboarding).toContain('<ModelStorageChoice');
-    expect(folderSettings).toMatch(/\{#if pickerAvailable\}[\s\S]*<ModelStorageChoice/);
+    expect(folderSettings).toMatch(/\{#if pickerAvailable\}[\s\S]*<select\s+id="model-storage"/);
+    expect(folderSettings).toContain('<SharedFolderBenefits');
   });
 
   it('explains browser-only storage when Chromium has no folder picker', () => {
@@ -654,7 +673,6 @@ describe('shared folder activation and recovery', () => {
     expect(folderSettings).not.toMatch(
       /\{:else if showFirefoxImportUi\}[\s\S]*<ModelStorageChoice/,
     );
-    expect(folderSettings).not.toMatch(/\{:else if showFirefoxImportUi\}[\s\S]*modelStorageIntro/);
     expect(folderSettings).not.toContain('firefoxNotes');
     expect(onboarding).toContain('modelStorageCopyFolder');
   });

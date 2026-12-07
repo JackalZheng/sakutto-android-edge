@@ -29,6 +29,7 @@ For PLaMo's 53 languages, every translated line comes from PLaMo. On Chrome, Chr
 - [Privacy](#privacy)
 - [Permissions](#permissions)
 - [Development](#development)
+- [Libraries](#libraries)
 - [Contributing](#contributing)
 - [Support](#support)
 - [Contributors](#contributors)
@@ -120,11 +121,11 @@ For PLaMo's 53 languages, every translated line comes from PLaMo. On Chrome, Chr
   <tr>
     <td width="54%" valign="top">
       <h3>Local OpenAI-compatible server (experimental)</h3>
-      <p>Settings can point PLaMo requests at an OpenAI-compatible server on this computer, such as <code>mlx_lm.server</code>, LM Studio, or a <code>llama-server</code>-class tool. Only PLaMo models are supported.</p>
-      <p>Sakutto sends its PFML3 prompt to raw <code>/v1/completions</code>; chat completions are not used. Accuracy is not guaranteed and output can differ from the built-in engine, including mistranslations. The built-in engine stays the default.</p>
+      <p>Settings can point PLaMo requests at an OpenAI-compatible server on this computer, such as <code>mlx_lm.server</code>, LM Studio, Ollama, or a <code>llama-server</code>-class tool. Only PLaMo models are supported.</p>
+      <p>Sakutto sends its PFML3 prompt to raw <code>/v1/completions</code>, or raw <code>/api/generate</code> for Ollama; chat completions are not used. Ollama also requires browser extension origins in <code>OLLAMA_ORIGINS</code>. Accuracy is not guaranteed and output can differ from the built-in engine, including mistranslations. The built-in engine stays the default.</p>
     </td>
     <td width="46%" valign="top">
-      <img src="docs/images/readme/en/local-server.jpg" width="100%" alt="Experimental local server settings with mlx_lm.server and LM Studio presets">
+      <img src="docs/images/readme/en/local-server.jpg" width="100%" alt="Experimental local server settings with mlx_lm.server, LM Studio, and Ollama presets">
     </td>
   </tr>
 </table>
@@ -185,7 +186,17 @@ PLaMo is the only engine used for its languages, so a page waiting for the model
 
 **Can I use a local OpenAI-compatible server?**
 
-Yes, as an experimental option. It works with PLaMo models on servers such as `mlx_lm.server`, LM Studio, or a `llama-server`-class process. Sakutto uses the PFML3 prompt with raw `/v1/completions`. Accuracy is not guaranteed, and translations can differ from the built-in engine. Design notes and model pins: [docs/design/mlx-backend.md](docs/design/mlx-backend.md). Mac timings: [bench/README.md](bench/README.md).
+Yes, as an experimental option. It works with PLaMo models on servers such as `mlx_lm.server`, LM Studio, Ollama, or a `llama-server`-class process. Sakutto uses the PFML3 prompt with raw `/v1/completions`, or Ollama's raw `/api/generate` when Ollama is detected. Ollama must allow browser extension origins in `OLLAMA_ORIGINS`; otherwise it rejects `/api/generate` with 403. On Linux, run `sudo systemctl edit ollama`, add `[Service]` and `Environment="OLLAMA_ORIGINS=chrome-extension://mhlbjjijfkoghmcjndgdimhdlfkhadfl"` for the Chrome Web Store build (use the exact origin Sakutto shows for Firefox or unpacked builds), then run `sudo systemctl daemon-reload && sudo systemctl restart ollama`. macOS and Windows use the same variable with their service/app restart flow; see the [Ollama FAQ](https://docs.ollama.com/faq).
+
+To load the pinned GGUF into Ollama, put this in a file named `Modelfile` next to the GGUF:
+
+```dockerfile
+FROM ./plamo-3-translate-0.8b-Q4_K_M.gguf
+```
+
+Run `ollama create plamo-translate -f Modelfile`, then enter `plamo-translate` as the model name in Settings. To change the context window, add `PARAMETER num_ctx <size>` to the Modelfile or set `OLLAMA_CONTEXT_LENGTH` before starting Ollama. Sakutto does not send `num_ctx` itself; the default 4096 covers the 2048-token planner budget.
+
+Accuracy is not guaranteed, and translations can differ from the built-in engine. Design notes and model pins: [docs/design/mlx-backend.md](docs/design/mlx-backend.md). Mac timings: [bench/README.md](bench/README.md).
 
 **What happens with PDFs?**
 
@@ -218,7 +229,7 @@ The model file is not bundled. You can remove it and clear the translation cache
 | `scripting`        | Injects the content script into the active tab after you ask for a translation.      |
 | `contextMenus`     | Adds page, selection, image, and PDF translation to the right-click menu.            |
 
-The release package asks for no install-time host permissions. Optional host permissions (`https://*/*` and `http://*/*`) are requested only when you turn on automatic translation for a site, enable video captions, add a custom caption site, or enable the Gmail/Outlook mail banner. Nothing is granted for every site at install time. The PDF reader adds no permission: it reads the file from the origin the `activeTab` grant already covers. Access to a local server is also optional.
+The release package asks for no install-time host permissions. Optional host permissions (`https://*/*` and `http://*/*`) are requested only when you turn on automatic translation for a site, enable video captions, add a custom caption site, or enable the Gmail/Outlook mail banner. Nothing is granted for every site at install time. The PDF reader adds no permission: it reads the file from the origin the `activeTab` grant already covers. A PDF on a GitHub preview page may need the optional all-sites grant because GitHub redirects the file to its download host. Access to a local server is also optional.
 
 ## Development
 
@@ -261,7 +272,7 @@ pnpm zip:firefox    # Firefox zip; then pnpm source:firefox for the AMO source z
 
 `pnpm bench` loads the built extension in headless Chromium (Playwright's Chrome for Testing build, because branded Chrome refuses `--load-extension`) and translates four fixed local pages with the real 0.8B model: a long article, a news article, a docs page, and a client-rendered page. It also runs a short engine probe for time to first token and output speed. Pass `--pages-only`, `--engine-only`, or `--sweep` (thread, context, and batch sizes). The model is cached under `bench/.cache/` after a SHA-256 check. Build with `SAKUTTO_E2E_REAL=1 pnpm build` first so the harness can script the local pages. Results are written to `bench/results/`.
 
-`pnpm bench:mock` and `pnpm bench:live` measure whole pages the way a reader experiences them, on eight fixtures in [bench/pages](bench/pages) that each isolate a different cost (a long article, a short lead with a long tail, many short cards, one very long paragraph, a sidebar, mixed UI, a headline inside the article header, and late-mounted content). Every run appends to `bench/history/pages.jsonl`, so a later commit can be diffed against an earlier one on the same pages. `pnpm bench:serve` opens those fixtures in your own browser. See [bench/README.md](bench/README.md) for the metrics, the mock-versus-live distinction, and how to add a fixture.
+`pnpm bench:mock` and `pnpm bench:live` measure whole pages the way a reader experiences them, on 10 fixtures in [bench/pages](bench/pages) that each isolate a different cost (a long article, a short lead with a long tail, many short cards, one very long paragraph, a sidebar, mixed UI, a headline inside the article header, late-mounted content, a dense table with short links, and a 1,200+ block manual). Every run appends to `bench/history/pages.jsonl`, so a later commit can be diffed against an earlier one on the same pages. `pnpm bench:serve` opens those fixtures in your own browser. See [bench/README.md](bench/README.md) for the metrics, the mock-versus-live distinction, and how to add a fixture.
 
 </details>
 
@@ -288,6 +299,29 @@ pnpm bench:pdf --keep-cache  # reuse translations already in the profile
 **One model, downloaded once.** The profile at `bench/.cache/pdf-profile` keeps what the extension stored in it, so the 546 MB model is fetched on the first run and loaded from disk afterwards; a later run prints `loaded from the profile` and requests nothing. The extension is always staged at `bench/.cache/ext-live` because an unpacked extension's ID comes from its path, and its private file system is keyed by that ID — loading a build from a second path would put a second copy of the model in the same profile. The run reports how many copies it found (`1 copy of the model on disk`) and warns when it is more. Delete the profile directory to start from nothing.
 
 </details>
+
+## Libraries
+
+Reusable parts of Sakutto are published on npm as separate `@sakutto/*` packages, so other applications can use only the pieces they need. The browser extension remains the main product.
+
+| Package                                                                            | Purpose                                                                                                                         |
+| ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| [`@sakutto/core`](https://www.npmjs.com/package/@sakutto/core)                     | Runtime-independent PLaMo translation pipeline for Sakutto: prompts, batching, scheduling, caching, and a local-server runtime. |
+| [`@sakutto/models`](https://www.npmjs.com/package/@sakutto/models)                 | Verified PLaMo and PP-OCRv6 model downloads with resumable storage adapters for Sakutto.                                        |
+| [`@sakutto/runtime-wllama`](https://www.npmjs.com/package/@sakutto/runtime-wllama) | Browser runtime for running PLaMo GGUF models with Sakutto's patched wllama build.                                              |
+| [`@sakutto/ocr`](https://www.npmjs.com/package/@sakutto/ocr)                       | Pure PP-OCRv6 pipeline and ONNX Runtime Web adapter for Sakutto.                                                                |
+| [`@sakutto/pdf`](https://www.npmjs.com/package/@sakutto/pdf)                       | Pure PDF layout and text fitting helpers extracted from Sakutto's PDF reader.                                                   |
+
+| Use case                              | Install                                                                  |
+| ------------------------------------- | ------------------------------------------------------------------------ |
+| Browser translation with PLaMo        | `npm install @sakutto/core @sakutto/models @sakutto/runtime-wllama`      |
+| Browser OCR with PP-OCRv6             | `npm install @sakutto/core @sakutto/models @sakutto/ocr onnxruntime-web` |
+| OpenAI-compatible local server client | `npm install @sakutto/core`                                              |
+| PDF layout and text fitting helpers   | `npm install @sakutto/pdf`                                               |
+
+See the [npm SDK documentation](https://sakutto.jammaru.com/en/docs/sdk/) and the runnable [examples](examples/) for browser and Node.js setups. The package code is MIT-licensed, but model weights are not included; PLaMo remains under the PLaMo Community License, which users must review and accept before a model download.
+
+Each package has its own README under [`packages/`](packages/) (`packages/<name>/README.md`); the design rationale is in [`docs/design/core-library.md`](docs/design/core-library.md). All five packages share one semver and are versioned independently from the extension with Changesets, then released from a `libs-v*` tag; see [`docs/RELEASING.md`](docs/RELEASING.md).
 
 ## Contributing
 

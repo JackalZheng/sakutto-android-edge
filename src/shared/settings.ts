@@ -288,6 +288,11 @@ export interface Settings {
   /** Width of the anchored image-translation popup, in em at 100% scale. */
   imagePopupWidth: number;
   /**
+   * When false, the fixed page-translation bar stays hidden for normal progress and
+   * completion. Action and error states still use the bar so they are not swallowed.
+   */
+  showPageBar: boolean;
+  /**
    * How line breaks in typed, selected, or pasted plain text appear in the translation.
    * `none` keeps the historical joined-paragraph output; `wider` formats the translation
    * like `keep` and additionally marks each break in the typed page's source box.
@@ -386,6 +391,7 @@ export type SettingsPatch = Partial<
     | 'translationPopupSize'
     | 'translationPopupWidth'
     | 'imagePopupWidth'
+    | 'showPageBar'
     | 'plainTextLineBreaks'
     | 'translationReveal'
     | 'consent'
@@ -431,6 +437,7 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
   translationPopupSize: TRANSLATION_POPUP_SIZE_DEFAULT,
   translationPopupWidth: TRANSLATION_POPUP_WIDTH_AUTO,
   imagePopupWidth: TRANSLATION_POPUP_WIDTH_AUTO,
+  showPageBar: true,
   plainTextLineBreaks: 'none',
   translationReveal: 'sentence',
   consent: null,
@@ -502,6 +509,7 @@ export function normalizeSettings(value: unknown, uiLanguage: string): Settings 
     translationPopupSize: normalizeTranslationPopupSize(value.translationPopupSize),
     translationPopupWidth: normalizeTranslationPopupWidth(value.translationPopupWidth),
     imagePopupWidth: normalizeTranslationPopupWidth(value.imagePopupWidth),
+    showPageBar: value.showPageBar !== false,
     plainTextLineBreaks: normalizePlainTextLineBreaks(value.plainTextLineBreaks),
     translationReveal: normalizeTranslationReveal(value.translationReveal),
     consent: normalizeConsent(value.consent),

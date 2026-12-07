@@ -38,6 +38,7 @@ function stored(overrides: Partial<Settings> = {}): Settings {
     translationPopupSize: 100,
     translationPopupWidth: 0,
     imagePopupWidth: 0,
+    showPageBar: true,
     plainTextLineBreaks: 'none',
     translationReveal: 'sentence',
     consent: null,
@@ -284,6 +285,38 @@ describe('settings defaults', () => {
         'en-US',
       ).videoCaptionDisplay,
     ).toBe('bilingual');
+  });
+
+  it('shows the page bar by default and keeps an explicit dismissal', () => {
+    const defaults = normalizeSettings(
+      {
+        schemaVersion: SETTINGS_SCHEMA_VERSION,
+        targetLanguage: 'en',
+      },
+      'en-US',
+    );
+    expect(defaults.showPageBar).toBe(true);
+    expect(DEFAULT_SETTINGS.showPageBar).toBe(true);
+    expect(
+      normalizeSettings(
+        {
+          schemaVersion: SETTINGS_SCHEMA_VERSION,
+          targetLanguage: 'en',
+          showPageBar: false,
+        },
+        'en-US',
+      ).showPageBar,
+    ).toBe(false);
+    expect(
+      normalizeSettings(
+        {
+          schemaVersion: SETTINGS_SCHEMA_VERSION,
+          targetLanguage: 'en',
+          showPageBar: 'off',
+        },
+        'en-US',
+      ).showPageBar,
+    ).toBe(true);
   });
 
   it('defaults the Gmail banner on and keeps an explicit opt-out', () => {

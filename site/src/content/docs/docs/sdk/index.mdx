@@ -1,0 +1,101 @@
+---
+title: npm SDK の概要
+description: npm で公開している @sakutto/* パッケージの役割、インストール方法、ライセンス上の注意。
+sidebar:
+  order: 2
+---
+
+import { Aside, Card, CardGrid, LinkCard } from '@astrojs/starlight/components';
+
+`@sakutto/*` は、Sakutto 拡張機能の中で使っている翻訳パイプラインやモデル管理、ブラウザ推論、OCR、PDF レイアウトを再利用できる TypeScript ライブラリ群です。ブラウザ拡張機能を使うだけなら、これらをインストールする必要はありません。
+
+## パッケージ一覧
+
+| パッケージ | 役割 | インストール |
+| --- | --- | --- |
+| [`@sakutto/core`](https://www.npmjs.com/package/@sakutto/core) | PFML3 プロンプト、翻訳パイプライン、バッチ処理、キャッシュ、ローカルサーバークライアント | `npm install @sakutto/core` |
+| [`@sakutto/models`](https://www.npmjs.com/package/@sakutto/models) | PLaMo / PP-OCRv6 の検証付きダウンロード、再開、OPFS / Node ストレージ | `npm install @sakutto/models` |
+| [`@sakutto/runtime-wllama`](https://www.npmjs.com/package/@sakutto/runtime-wllama) | 検証済み PLaMo GGUF をブラウザ内の wllama で実行 | `npm install @sakutto/runtime-wllama` |
+| [`@sakutto/ocr`](https://www.npmjs.com/package/@sakutto/ocr) | PP-OCRv6 パイプラインと ONNX Runtime Web アダプター | `npm install @sakutto/ocr onnxruntime-web` |
+| [`@sakutto/pdf`](https://www.npmjs.com/package/@sakutto/pdf) | PDF の行グループ化、レイアウト、訳文フィットの純粋関数 | `npm install @sakutto/pdf` |
+
+## 用途別インストール
+
+### ブラウザで翻訳したい
+
+```sh
+npm install @sakutto/core @sakutto/models @sakutto/runtime-wllama
+```
+
+翻訳モデルのダウンロード、検証、OPFS への保存、wllama での実行、翻訳パイプラインまでを組み合わせます。
+
+### ブラウザで OCR もしたい
+
+```sh
+npm install @sakutto/core @sakutto/models @sakutto/ocr onnxruntime-web
+```
+
+ONNX Runtime Web は peer dependency です。OCR モデルと ONNX Runtime の WASM / worker ファイルは、自分のアプリのオリジンから配信します。
+
+### ローカル推論サーバーへ接続したい
+
+```sh
+npm install @sakutto/core
+```
+
+OpenAI 互換の `/v1/completions` エンドポイントへ PFML3 プロンプトを送るクライアントだけを使えます。
+
+### PDF レイアウトだけ使いたい
+
+```sh
+npm install @sakutto/pdf
+```
+
+PDF を開いたり描画したりする機能はありません。抽出済みの `TextPiece` を行にまとめ、レイアウトし、フォント幅の計測関数を使って訳文を収めるためのライブラリです。
+
+## 最小の翻訳例
+
+```ts
+import { createTranslator } from '@sakutto/core';
+import { createModelManager, DEFAULT_MODEL_ID } from '@sakutto/models';
+import { openOpfsModelStore } from '@sakutto/models/browser';
+import { createWllamaRuntime } from '@sakutto/runtime-wllama';
+
+const store = await openOpfsModelStore('my-app');
+const models = createModelManager({ store });
+
+// ユーザーが PLaMo Community License に同意した後だけ呼び出します。
+await models.download(DEFAULT_MODEL_ID, { acceptLicense: 'plamo-community' });
+
+const runtime = await createWllamaRuntime(await models.open());
+try {
+  const translator = createTranslator({ runtime });
+  console.log(await translator.translateText('こんにちは', { src: 'ja', tgt: 'en' }));
+} finally {
+  await runtime.dispose();
+}
+```
+
+<Aside type="caution" title="モデルライセンス">
+  npm パッケージのコードは MIT ですが、PLaMo モデル本体は Preferred Networks の PLaMo Community License で配布されます。モデルの重みはパッケージに含まれません。商用利用条件と「Built with PLaMo」表示要件を必ず確認し、ダウンロード前に利用者へ明示して同意を取ってください。
+</Aside>
+
+## 次に読む
+
+<CardGrid>
+  <LinkCard
+    title="ブラウザで推論"
+    href="/docs/sdk/browser/"
+    description="Vite アプリでモデルを取得し、翻訳と OCR を動かす手順。"
+  />
+  <LinkCard
+    title="Node / ローカルサーバー"
+    href="/docs/sdk/node/"
+    description="ローカル推論プロセスへ安全に接続する最小例。"
+  />
+  <LinkCard
+    title="実行例リポジトリ"
+    href="https://github.com/jammaru/sakutto/tree/main/examples"
+    description="web-vite と node-server の完全な example。"
+  />
+</CardGrid>

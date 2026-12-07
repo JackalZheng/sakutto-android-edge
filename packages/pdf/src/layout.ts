@@ -1,4 +1,5 @@
 import { boxBottom, boxRight, median, unionBox, type Box } from './geometry';
+import { separateCaptionArtwork } from './caption-artwork';
 import { insideFigure, type FigureAreas } from './figures';
 import {
   gutterCandidates,
@@ -352,27 +353,40 @@ export function layoutPage(
     pageIndex,
     obstacles,
   });
-  const clean = lines.filter((line) => line.text.trim().length > 0 && !isRotated(line));
+  const extracted = lines.filter((line) => line.text.trim().length > 0 && !isRotated(line));
+  const { remaining, recovered } = separateCaptionArtwork(extracted);
+  const restored = recovered.flatMap((caption) => caption.lines);
+  const clean = restored.length > 0 ? [...remaining, ...restored] : extracted;
   const unit = clean.length > 0 ? Math.max(1, median(clean.map((line) => line.height))) : 10;
   const bodySize = clean.length > 0 ? bodySizeOf(clean) : 0;
   const blocks: LayoutBlock[] = [];
+  const separatedHeadings = new Set<TextLine>();
   const pageGutter =
     clean.length > 0
       ? (chooseGutter(clean, unit)?.at ?? chooseStaggeredGutter(clean, unit)?.at)
       : undefined;
 
-  const listings = numberedPseudocodeListings(clean, unit, pageGutter);
+  const listings = numberedPseudocodeListings(remaining, unit, pageGutter);
   const listingLines = new Set(listings.flat());
-  for (const listing of pseudocodeListingsWithHeaders(clean, listingLines, pageGutter)) {
+  for (const listing of pseudocodeListingsWithHeaders(remaining, listingLines, pageGutter)) {
     listings.push(listing);
     for (const line of listing) listingLines.add(line);
   }
   if (clean.length > 0) {
     for (const region of cutRegions(
-      clean.filter((line) => !listingLines.has(line)),
+      remaining.filter((line) => !listingLines.has(line)),
       unit,
     )) {
-      appendRegionBlocks(region, bodySize, blocks, figures, pageHeight, pageIndex, pageGutter);
+      appendRegionBlocks(
+        region,
+        bodySize,
+        blocks,
+        figures,
+        separatedHeadings,
+        pageHeight,
+        pageIndex,
+        pageGutter,
+      );
     }
   }
   for (const listing of listings) {
@@ -381,6 +395,46 @@ export function layoutPage(
     const column = pageGutter !== undefined && box.x >= pageGutter ? 1 : 0;
     const block = buildBlock(listing, box, column, bodySize, figures, box.x, pageHeight, pageIndex);
     if (block) blocks.push({ ...block, role: 'code' });
+  }
+  for (const caption of recovered) {
+    const box = unionBox(caption.lines.map((line) => line.box));
+    if (!box) continue;
+    let column = 0;
+    if (pageGutter !== undefined) {
+      if (box.x >= pageGutter) column = 1;
+      else if (boxRight(box) > pageGutter) column = -1;
+    }
+    const block = buildBlock(
+      caption.lines,
+      box,
+      column,
+      bodySize,
+      figures,
+      box.x,
+      pageHeight,
+      pageIndex,
+    );
+    if (block) {
+      const following = blocks.findIndex((other) =>
+        column === -1
+          ? other.box.y >= box.y
+          : other.column > column || (other.column === column && other.box.y >= box.y),
+      );
+      blocks.splice(following < 0 ? blocks.length : following, 0, { ...block, role: 'caption' });
+    }
+    for (const line of caption.artwork) {
+      const artwork = buildBlock(
+        [line],
+        line.box,
+        column,
+        bodySize,
+        figures,
+        box.x,
+        pageHeight,
+        pageIndex,
+      );
+      if (artwork) blocks.push({ ...artwork, role: 'figure-label' });
+    }
   }
   assignLeftoverLines(
     lines,
@@ -417,6 +471,9 @@ export function layoutPage(
   // translating it glues the number onto the neighbour's words. Notation has no word at all
   // and is set smaller than the body.
   const isProse = (block: LayoutBlock): boolean => {
+    // A numbered heading identified by its neighbour can look like a row of short acronyms.
+    const first = block.lines[0];
+    if (block.role === 'heading' && first && separatedHeadings.has(first)) return true;
     if (isNumericRow(block.text)) return false;
     if (block.role === 'caption' || block.role === 'heading' || block.role === 'prose') {
       return true;
@@ -1247,6 +1304,7 @@ function appendRegionBlocks(
   bodySize: number,
   out: LayoutBlock[],
   figures: FigureAreas,
+  separatedHeadings: Set<TextLine>,
   pageHeight = 0,
   pageIndex = 0,
   pageGutter?: number,
@@ -1348,20 +1406,45 @@ function appendRegionBlocks(
     for (const [cellIndex, cell] of row.entries()) {
       const line = cell[0];
       const next = row[cellIndex + 1]?.[0];
-      if (!line || cell.length !== 1 || !next) continue;
-      let right = next.box.x;
-      // A missing cell must not make this column claim the space of the next column over.
-      // Check nearby rows with the same left edge to confirm where the adjacent column starts.
+      if (!line || cell.length !== 1) continue;
+      let right: number;
       let aligned = false;
-      for (const other of nearbyRows) {
-        if (other === row) continue;
-        const match = other.findIndex(
-          ([candidate]) => candidate && Math.abs(candidate.box.x - line.box.x) <= 1.5,
-        );
-        const neighbour = match >= 0 ? other[match + 1]?.[0] : undefined;
-        if (!neighbour) continue;
-        right = Math.min(right, neighbour.box.x);
-        aligned = true;
+      if (next) {
+        right = next.box.x;
+        // A missing cell must not make this column claim the space of the next column over.
+        // Check nearby rows with the same left edge to confirm where the adjacent column starts.
+        for (const other of nearbyRows) {
+          if (other === row) continue;
+          const match = other.findIndex(
+            ([candidate]) => candidate && Math.abs(candidate.box.x - line.box.x) <= 1.5,
+          );
+          const neighbour = match >= 0 ? other[match + 1]?.[0] : undefined;
+          if (!neighbour) continue;
+          right = Math.min(right, neighbour.box.x);
+          aligned = true;
+        }
+      } else {
+        // A row-group label is vertically centred beside several detail rows, so its own
+        // baseline often has no adjacent cell. The repeated start of the nearest detail
+        // column is still a hard boundary for it.
+        right = Infinity;
+        const starts: number[] = [];
+        for (const other of nearbyRows) {
+          if (other === row) continue;
+          for (const otherCell of other) {
+            const candidate = otherCell[0];
+            if (!candidate || candidate.box.x <= boxRight(line.box) + 0.5) continue;
+            starts.push(candidate.box.x);
+          }
+        }
+        starts.sort((left, right) => left - right);
+        for (const start of starts) {
+          const repeats = starts.filter((candidate) => Math.abs(candidate - start) <= 1.5);
+          if (repeats.length < 2) continue;
+          right = Math.min(...repeats);
+          aligned = true;
+          break;
+        }
       }
       if (!aligned) continue;
       if (region.gutter !== undefined && line.box.x < region.gutter) {
@@ -1391,6 +1474,7 @@ function appendRegionBlocks(
     // is nothing but a centred formula starts at its own left by definition.
     const columnLeft = columnLeftEdge(column.cells);
     let current: TextLine[] = [];
+    let firstCell: RegionCell | undefined;
     let currentFragments = false;
     // Backstop for a column whose paragraph gaps were missed: measure the cumulative prose
     // up to the last completed sentence, not just whether the previous line happened to end
@@ -1434,12 +1518,27 @@ function appendRegionBlocks(
                 (gapStartsBlock(gapPrevious ?? previous, next, leading, columnLeft) ||
                   isListBoundary(gapPrevious ?? previous, next)))),
           );
-      if (previous && next && starts) {
+      const parentStart = firstCell?.lines[0];
+      // The hierarchy is useful for classifying both headings even when spacing already splits them.
+      const subsection =
+        !isTable &&
+        !referenceContinues &&
+        previous &&
+        next &&
+        firstCell &&
+        parentStart &&
+        startsNumberedSubsection(firstCell.lines, cell.lines, bodySize);
+      if (subsection) {
+        separatedHeadings.add(parentStart);
+        separatedHeadings.add(next);
+      }
+      if (previous && next && (starts || subsection)) {
         splitLongProse();
         emit(current, room, blockColumn, columnLeft, currentFragments, isTable);
         current = [];
         currentFragments = false;
       }
+      if (current.length === 0) firstCell = cell;
       if (cell.fragments === true) currentFragments = true;
       current.push(...cell.lines);
     }
@@ -1447,6 +1546,31 @@ function appendRegionBlocks(
     splitLongProse();
     emit(current, room, blockColumn, columnLeft, currentFragments, isTable);
   }
+}
+
+const NUMBERED_HEADING_PREFIX = /^(\d+(?:\.\d+)*)\.?\s+[\p{L}\p{N}]/u;
+
+/** Recognizes a new numbered subsection even when its type size and leading match the parent. */
+function startsNumberedSubsection(
+  parent: readonly TextLine[],
+  next: readonly TextLine[],
+  bodySize: number,
+): boolean {
+  if (!/^\d/u.test(next[0]?.text ?? '') || !/^\d/u.test(parent[0]?.text ?? '')) return false;
+  const parentLine = dominantLastLine(parent);
+  const nextLine = dominantLastLine(next);
+  if (!parentLine || !nextLine || parentLine.baseline >= nextLine.baseline) return false;
+
+  const headingNumber = (line: TextLine): string | undefined => {
+    const number = NUMBERED_HEADING_PREFIX.exec(line.text)?.[1];
+    if (!number || endsSentence(line.text)) return undefined;
+    if (bodySize > 0 && textSize(line) >= bodySize * 1.08) return number;
+    return sharesWeight([line], 'bold') ? number : undefined;
+  };
+  const nextNumber = headingNumber(nextLine);
+  if (!nextNumber) return false;
+  const dot = nextNumber.lastIndexOf('.');
+  return dot > 0 && nextNumber.slice(0, dot) === headingNumber(parentLine);
 }
 
 /**
@@ -2882,9 +3006,15 @@ function roleOf(
   }
   // A numbered caption is still a caption on a page without figures.
   if (isCaptionLine(text)) return 'caption';
+  const largerThanBody = bodySize > 0 && fontSize >= bodySize * 1.08;
+  const numberedSubsection =
+    (largerThanBody || bold) &&
+    !endsSentence(text) &&
+    NUMBERED_HEADING_PREFIX.exec(text)?.[1]?.includes('.');
   if (
-    /^(?:(?:[IVXLC]+\.|[A-Z]\.|\d+(?:\.\d+)*\.?)\s+|#{1,6}\s*)\p{Lu}/u.test(text) &&
-    lines.length <= 2
+    lines.length <= 2 &&
+    (/^(?:(?:[IVXLC]+\.|[A-Z]\.|\d+(?:\.\d+)*\.?)\s+|#{1,6}\s*)\p{Lu}/u.test(text) ||
+      numberedSubsection)
   ) {
     return 'heading';
   }
@@ -2894,7 +3024,7 @@ function roleOf(
   if (isUnitLabel(text)) return 'label';
   // Table column titles such as `Settings` are bold but must not become section headings.
   if (isTableHeaderLine(text) && lines.length <= 2) return 'label';
-  if (bodySize > 0 && fontSize >= bodySize * 1.08) return 'heading';
+  if (largerThanBody) return 'heading';
   // A bold run of one or two lines above the body is a heading, even when the typesetter
   // gave it the body's size.
   if (bold && lines.length <= 2) return 'heading';

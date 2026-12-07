@@ -62,7 +62,12 @@ import { hasLicenseConsent } from '@/shared/agreement';
 import type { EngineCapabilities } from '@/shared/capabilities';
 import { isEngineCapabilities } from '@/shared/capabilities';
 import { pageReadPlayerResponse } from '@/captions/youtube';
-import { pageFetchTimedtext, resolveCaptionFetchUrl } from '@/captions/timedtext';
+import {
+  isTimedtextFetchResult,
+  pageFetchTimedtext,
+  resolveCaptionFetchUrl,
+  TIMEDTEXT_PROOF_WAIT_MS,
+} from '@/captions/timedtext';
 import {
   isCacheClearRequest,
   isCaptionPlayerResponseRequest,
@@ -408,14 +413,16 @@ export default defineBackground(() => {
           target: { tabId },
           world: 'MAIN',
           func: pageFetchTimedtext,
-          args: [resolved],
+          args: [resolved, TIMEDTEXT_PROOF_WAIT_MS, true],
         })
         .then(
           (results) => {
             const value = results[0]?.result;
-            sendResponse(typeof value === 'string' ? value : '');
+            if (isTimedtextFetchResult(value)) sendResponse(value);
+            else if (typeof value === 'string') sendResponse({ body: value, proof: true });
+            else sendResponse({ body: '', proof: false });
           },
-          () => sendResponse(''),
+          () => sendResponse({ body: '', proof: false }),
         );
       return true;
     }

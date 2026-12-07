@@ -196,6 +196,8 @@ export interface SessionPreferences {
   popupSize?: number;
   /** Selection popup width in em at 100% scale; `0` or missing means automatic width. */
   popupWidth?: number;
+  /** False hides normal page progress; action and error states still use the bar. */
+  showPageBar?: boolean;
   /** How source line breaks are reflected in a selection translation. Missing means `none`. */
   plainTextLineBreaks?: PlainTextLineBreakMode;
   /** How a finished page block appears in replace mode. Missing means `stream`. */
@@ -312,8 +314,8 @@ interface Live {
   linePieces?: { lineBreak: string }[];
   /** The request form of `source`, kept with the source it was made from. */
   wire?: { source: string; codec: PlaceholderWire | null };
-  /** What has arrived of each piece as the model wrote it, when its request left tags out. */
-  partSent?: string[];
+  /** Engine-facing output of each piece as the model wrote it, before its tags are restored. */
+  partOutput?: string[];
   /** When this block's final translation was last written to the DOM. */
   lastPaintedAt?: number;
   /** Consecutive quick reverts back to `source` right after painting. */
@@ -324,7 +326,12 @@ interface Live {
 
 interface InflightBatch {
   controller: AbortController;
+  /** Owners plus duplicate blocks that share an owner's request. */
   items: Live[];
+  /** Blocks whose pieces are actually sent to the engine, in packed request order. */
+  owners: Live[];
+  /** Duplicate blocks receiving each owner's chunks without a request of their own. */
+  mirrors: Map<Live, Set<Live>>;
   priority: number;
   settled: boolean;
   /** The engine has sent this batch's first chunk, so the model is already decoding it. */
@@ -418,6 +425,8 @@ export interface PageSessionOptions {
   onPageCommand?: (command: PageCommandName) => void;
   /** Saves a width chosen by dragging or keyboard, in em at 100% text scale. */
   onPopupWidth?: (widthEm: number) => void | Promise<void>;
+  /** Persists the reader closing the page bar. The session hides it immediately. */
+  onBarDismiss?: () => void | Promise<void>;
   /** True only while the shared folder grant actually needs the reader to act. */
   folderGrantUiActive?: boolean;
   /** Opens the toolbar popup or a top-level grant window from the in-page hint. */
@@ -439,6 +448,7 @@ export function preferencesFor(
     display: rule.display ?? settings.display,
     popupSize: settings.translationPopupSize,
     popupWidth: settings.translationPopupWidth,
+    showPageBar: settings.showPageBar,
     plainTextLineBreaks: settings.plainTextLineBreaks,
     reveal: settings.translationReveal,
     auto: rule.auto,
@@ -460,6 +470,7 @@ export class PageSession {
   private readonly onSitePatch: PageSessionOptions['onSitePatch'];
   private readonly onGrantSite: PageSessionOptions['onGrantSite'];
   private readonly onPopupWidth: PageSessionOptions['onPopupWidth'];
+  private readonly onBarDismiss: PageSessionOptions['onBarDismiss'];
   private readonly selectionKey: ((event: KeyboardEvent) => boolean) | undefined;
   private readonly pageKey: ((event: KeyboardEvent) => boolean) | undefined;
   private readonly bilingualKey: ((event: KeyboardEvent) => boolean) | undefined;
@@ -469,6 +480,10 @@ export class PageSession {
   });
   private grantPending = false;
   private eagerOnce = true;
+  /** The first visible heading of a run has already been given its immediate solo request. */
+  private visibleHeadingStarted = false;
+  /** The first visible non-heading prose block of a run has already started on its own. */
+  private visibleProseStarted = false;
   private lastRateAt = 0;
   private tokenCountAt = 0;
   private throughputSamples: ThroughputSample[] = [];
@@ -498,6 +513,13 @@ export class PageSession {
   private nextBatchToken = 0;
   private pageController: AbortController | null = null;
   private readonly inflightBatches = new Set<InflightBatch>();
+  /** Current dedupe key of each page block that can lead or share a duplicate request. */
+  private readonly coalesceKeys = new Map<Live, string>();
+  /** The queued, running, or completed block whose request represents a dedupe key. */
+  private readonly coalesceLeaders = new Map<string, Live>();
+  /** Duplicate blocks waiting for a queued leader. Running duplicates live in InflightBatch. */
+  private readonly coalesceQueuedFollowers = new Map<Live, Set<Live>>();
+  private readonly coalesceLeaderOf = new Map<Live, Live>();
   private selection: Live | null = null;
   /** True while the selection popover is the thing the user is looking at. */
   private selectionShown = false;
@@ -600,6 +622,7 @@ export class PageSession {
     this.onSitePatch = options.onSitePatch;
     this.onGrantSite = options.onGrantSite;
     this.onPopupWidth = options.onPopupWidth;
+    this.onBarDismiss = options.onBarDismiss;
     this.selectionKey = options.selectionKey;
     this.pageKey = options.pageKey;
     this.bilingualKey = options.bilingualKey;
@@ -637,6 +660,7 @@ export class PageSession {
     });
     this.overlay.setOnClose(() => this.dismissSelection());
     this.overlay.setOnSelectionIcon(() => this.activateSelectionIcon());
+    this.overlay.setOnBarClose(() => this.dismissBar());
     this.overlay.setBarActions({
       onOriginal: () => this.restore(),
       onAlways: () => {
@@ -818,6 +842,9 @@ export class PageSession {
       this.overlay.setPopupWidth(this.prefs.popupWidth ?? TRANSLATION_POPUP_WIDTH_AUTO);
     }
     if (next.auto !== previous.auto && this.active) this.publishState();
+    if ((next.showPageBar !== false) !== (previous.showPageBar !== false) && this.active) {
+      this.publishState();
+    }
     const languageChanged =
       next.targetLanguage !== previous.targetLanguage ||
       next.form !== previous.form ||
@@ -936,6 +963,8 @@ export class PageSession {
     this.writePerf();
     this.pageController = new AbortController();
     this.eagerOnce = true;
+    this.visibleHeadingStarted = false;
+    this.visibleProseStarted = false;
     this.lastRateAt = 0;
     this.rememberSourceLanguage();
     this.alignTargetLanguage();
@@ -969,6 +998,7 @@ export class PageSession {
     this.pageController = null;
     this.abortRunning(false);
     this.queue.clear();
+    this.clearCoalescing();
     for (const item of this.live.values()) this.resetLive(item);
     this.live.clear();
     this.liveByBlock.clear();
@@ -1566,6 +1596,7 @@ export class PageSession {
     this.pageController?.abort();
     this.pageController = null;
     this.queue.clear();
+    this.clearCoalescing();
     for (const item of this.live.values()) {
       if (item.state !== 'queued') continue;
       item.state = 'idle';
@@ -1613,15 +1644,174 @@ export class PageSession {
     if (item.state === 'running') return;
     if (item.state === 'queued') {
       if (!force) return;
+      // A queued duplicate is already represented by its leader's queue entry.
+      if (this.coalesceLeaderOf.has(item)) return;
       this.queue.remove((candidate) => candidate === item);
     } else if (item.state === 'done' && !force) {
       return;
     }
+    if (item.role === 'page' && this.tryCoalesce(item)) return;
     item.state = 'queued';
     this.queue.enqueue(item, this.priorityOf(item));
   }
 
-  private priorityOf(item: Live): number {
+  /**
+   * Duplicate page blocks share one engine request only when every input that can change
+   * the answer is the same. `source` is already the normalized segment source, including
+   * the protected inline slots; the newline mode and flatten retry decide how that source
+   * is cut and sent, so they belong to the key as well.
+   */
+  private coalesceKey(item: Live): string | null {
+    if (item.role !== 'page' || !item.model) return null;
+    return JSON.stringify([
+      item.lang ?? '',
+      this.contextFor(item) ?? '',
+      this.prefs.targetLanguage,
+      this.prefs.form,
+      glossaryKey(this.prefs.glossary),
+      this.prefs.engineSource ?? '',
+      item.flatten,
+      shouldPreserveNewlines(item.model.block),
+      item.source,
+    ]);
+  }
+
+  /**
+   * Registers a block under its current key. A retry can change that key (notably when a
+   * placeholder retry flattens the source); the old key then needs a new representative
+   * from its waiting duplicates rather than pointing at a block that no longer uses it.
+   */
+  private rekeyCoalesced(item: Live, nextKey: string): void {
+    const previousKey = this.coalesceKeys.get(item);
+    if (previousKey === undefined || previousKey === nextKey) return;
+    this.detachQueuedFollower(item);
+    if (this.coalesceLeaders.get(previousKey) === item) {
+      if (!this.promoteCoalesceFollower(item, previousKey)) {
+        this.coalesceLeaders.delete(previousKey);
+      }
+    }
+    this.coalesceKeys.delete(item);
+  }
+
+  /** Moves leadership of a still-queued duplicate group to its highest-priority follower. */
+  private promoteCoalesceFollower(leader: Live, key: string): boolean {
+    const followers = this.coalesceQueuedFollowers.get(leader);
+    if (!followers || followers.size === 0) {
+      this.coalesceQueuedFollowers.delete(leader);
+      return false;
+    }
+    const next = [...followers].sort((left, right) => {
+      const priority = this.ownPriorityOf(left) - this.ownPriorityOf(right);
+      return priority !== 0 ? priority : left.index - right.index;
+    })[0];
+    if (!next) return false;
+
+    followers.delete(next);
+    this.coalesceLeaderOf.delete(next);
+    this.coalesceQueuedFollowers.delete(leader);
+    if (followers.size > 0) {
+      this.coalesceQueuedFollowers.set(next, followers);
+      for (const follower of followers) this.coalesceLeaderOf.set(follower, next);
+    }
+    this.coalesceLeaders.set(key, next);
+    this.coalesceKeys.set(next, key);
+    next.state = 'queued';
+    // Followers are not in the scheduler queue while they wait. The promoted one now is.
+    this.queue.remove((candidate) => candidate === next);
+    this.queue.enqueue(next, this.priorityOf(next));
+    return true;
+  }
+
+  private detachQueuedFollower(item: Live): void {
+    const leader = this.coalesceLeaderOf.get(item);
+    if (!leader) return;
+    const followers = this.coalesceQueuedFollowers.get(leader);
+    followers?.delete(item);
+    if (followers && followers.size === 0) this.coalesceQueuedFollowers.delete(leader);
+    this.coalesceLeaderOf.delete(item);
+    this.coalesceKeys.delete(item);
+    this.refreshQueuedLeader(leader);
+  }
+
+  private refreshQueuedLeader(leader: Live): void {
+    if (leader.state !== 'queued' || this.coalesceLeaderOf.has(leader)) return;
+    this.queue.remove((candidate) => candidate === leader);
+    this.queue.enqueue(leader, this.priorityOf(leader));
+  }
+
+  /** Removes a block from duplicate bookkeeping, promoting a queued follower if needed. */
+  private removeCoalescedItem(item: Live): void {
+    this.detachQueuedFollower(item);
+    const key = this.coalesceKeys.get(item);
+    if (key === undefined || this.coalesceLeaders.get(key) !== item) return;
+    if (!this.promoteCoalesceFollower(item, key)) this.coalesceLeaders.delete(key);
+    this.coalesceKeys.delete(item);
+  }
+
+  private clearCoalescing(): void {
+    this.coalesceKeys.clear();
+    this.coalesceLeaders.clear();
+    this.coalesceQueuedFollowers.clear();
+    this.coalesceLeaderOf.clear();
+  }
+
+  /**
+   * Puts a block behind the existing representative for its key, copies a finished result,
+   * or joins the running request. Returns true when no scheduler queue entry is needed.
+   */
+  private tryCoalesce(item: Live): boolean {
+    const key = this.coalesceKey(item);
+    if (key === null) return false;
+    this.rekeyCoalesced(item, key);
+    let leader = this.coalesceLeaders.get(key);
+    if (leader && (!this.live.has(leader.id) || leader.role !== 'page')) {
+      this.coalesceLeaders.delete(key);
+      this.coalesceKeys.delete(leader);
+      leader = undefined;
+    }
+    if (!leader) {
+      this.coalesceLeaders.set(key, item);
+      this.coalesceKeys.set(item, key);
+      return false;
+    }
+    if (leader === item) {
+      this.coalesceKeys.set(item, key);
+      return false;
+    }
+
+    if (leader.state === 'done' && this.adoptFinishedCoalesced(item, leader, key)) {
+      return true;
+    }
+    if (leader.state === 'running' && this.joinRunningCoalesced(item, leader)) {
+      this.coalesceKeys.set(item, key);
+      return true;
+    }
+    if (leader.state === 'queued') {
+      let followers = this.coalesceQueuedFollowers.get(leader);
+      if (!followers) {
+        followers = new Set();
+        this.coalesceQueuedFollowers.set(leader, followers);
+      }
+      followers.add(item);
+      this.coalesceLeaderOf.set(item, leader);
+      this.coalesceKeys.set(item, key);
+      item.state = 'queued';
+      // A visible duplicate of a far leader must pull the shared request forward.
+      this.refreshQueuedLeader(leader);
+      return true;
+    }
+
+    // An idle or failed representative cannot provide a result. Replace it when no queued
+    // group still depends on it; otherwise the group's promoted follower will replace it.
+    if ((this.coalesceQueuedFollowers.get(leader)?.size ?? 0) === 0) {
+      this.coalesceLeaders.set(key, item);
+      this.coalesceKeys.delete(leader);
+      this.coalesceKeys.set(item, key);
+    }
+    return false;
+  }
+
+  private ownPriorityOf(item: Live): number {
     if (item.role === 'selection') return translationPriority('selection', 0, 'prose');
     // Sentence mode keeps the lead of the main column ahead of label-like prose. A tag
     // cloud, a row of tabs or a byline is `prose` to the segment builder, but on a GPU
@@ -1635,6 +1825,14 @@ export class PageSession {
         ? 'chrome'
         : item.kind;
     return translationPriority(item.band, item.index, kind);
+  }
+
+  private priorityOf(item: Live): number {
+    let priority = this.ownPriorityOf(item);
+    for (const follower of this.coalesceQueuedFollowers.get(item) ?? []) {
+      priority = Math.min(priority, this.ownPriorityOf(follower));
+    }
+    return priority;
   }
 
   private hasVisibleProse(): boolean {
@@ -1725,11 +1923,32 @@ export class PageSession {
   }
 
   private beginBatch(batch: Live[], priority: number): void {
-    for (const item of batch) item.state = 'running';
+    const owners = [...batch];
+    const items = [...batch];
+    const mirrors = new Map<Live, Set<Live>>();
+    for (const owner of owners) {
+      const followers = this.coalesceQueuedFollowers.get(owner);
+      if (!followers) continue;
+      for (const follower of [...followers]) {
+        this.detachQueuedFollower(follower);
+        if (follower.state !== 'queued') continue;
+        follower.state = 'running';
+        items.push(follower);
+        let shared = mirrors.get(owner);
+        if (!shared) {
+          shared = new Set();
+          mirrors.set(owner, shared);
+        }
+        shared.add(follower);
+      }
+    }
+    for (const item of items) item.state = 'running';
     const controller = new AbortController();
     const entry: InflightBatch = {
       controller,
-      items: batch,
+      items,
+      owners,
+      mirrors,
       priority,
       settled: false,
       streaming: false,
@@ -1748,13 +1967,37 @@ export class PageSession {
     first.state = 'running';
     const batch = [first];
     // The very first request of a run paints one block on its own, so the reader sees text
-    // before the rest of the screen is packed. Every later request packs.
+    // before the rest of the screen is packed. The first visible heading keeps that same
+    // immediate path. Later short headings are independent segments and may share packed
+    // requests; below the fold every short heading may do so.
     const eager = this.eagerOnce;
     this.eagerOnce = false;
-    if (first.role === 'selection' || first.heading || first.solo || eager) return batch;
-
     const limit = PACK_TOKEN_LIMIT;
     const firstTokens = estimateTokens(first.source);
+    const immediateHeading =
+      first.heading && first.band === 'visible' && !this.visibleHeadingStarted;
+    const immediateProse =
+      first.role === 'page' &&
+      first.band === 'visible' &&
+      first.kind === 'prose' &&
+      !first.heading &&
+      !this.visibleProseStarted;
+    const packableHeading =
+      first.heading &&
+      !immediateHeading &&
+      this.visibleProseStarted &&
+      firstTokens <= PACK_SEGMENT_TOKENS;
+    if (
+      first.role === 'selection' ||
+      first.solo ||
+      eager ||
+      immediateProse ||
+      (first.heading && !packableHeading)
+    ) {
+      if (immediateHeading) this.visibleHeadingStarted = true;
+      if (immediateProse) this.visibleProseStarted = true;
+      return batch;
+    }
     if (firstTokens > PACK_SEGMENT_TOKENS) return batch;
 
     let tokens = firstTokens;
@@ -1765,7 +2008,25 @@ export class PageSession {
       if (!peeked) break;
       const next = peeked.value;
       if (next.role !== 'page' || next.lang !== first.lang) break;
-      if (next.heading || next.solo) break;
+      if (next.solo) break;
+      // Only the first visible heading starts alone. Later visible headings can join
+      // short neighbours; each block remains its own segment in the request, so the
+      // translation contract and the answer splitting do not change.
+      if (
+        next.heading &&
+        next.band === 'visible' &&
+        (!this.visibleHeadingStarted || !this.visibleProseStarted)
+      ) {
+        break;
+      }
+      if (
+        next.band === 'visible' &&
+        next.kind === 'prose' &&
+        !next.heading &&
+        !this.visibleProseStarted
+      ) {
+        break;
+      }
       if ((first.band === 'visible') !== (next.band === 'visible')) break;
       if (peeked.priority > firstPriority + PACK_PRIORITY_SLACK) break;
       const added = estimateTokens(next.source);
@@ -1784,72 +2045,171 @@ export class PageSession {
       placeholders += nextPlaceholders;
     }
 
+    if (batch.some((item) => item.heading && item.band === 'visible')) {
+      this.visibleHeadingStarted = true;
+    }
+    if (batch.some((item) => item.band === 'visible' && item.kind === 'prose' && !item.heading)) {
+      this.visibleProseStarted = true;
+    }
     return batch;
   }
 
+  /**
+   * Initializes one attempt of a block. Owners use the returned pieces to build the
+   * engine request; mirrors use the same layout so owner chunks can fan out by index.
+   */
+  private prepareAttempt(
+    item: Live,
+    pieces: { id: string; text: string }[] = expandSource(item),
+  ): { id: string; text: string }[] {
+    if (item.role === 'page' && item.model) {
+      item.model.block.setAttribute('data-sakutto-pending', '1');
+      // Claim the block when the request starts, not when its first text is painted.
+      // Smooth mode holds every token until the final, and sentence mode holds
+      // unterminated text on slow and below-fold blocks: without this mark a page
+      // edit in that window is invisible to onMutations and the stale final lands.
+      this.claim(item, item.model);
+      // The source is still on the page here, so measure the blocks that will write
+      // a decoded chunk at once and hold their height before the first token arrives.
+      // Nothing under them may move while the words come in. Blocks that keep their
+      // source until a whole sentence reserve just before that write instead: a page
+      // of labels and sidebar chrome should not hold a queue of layout reads in front
+      // of the first request.
+      if (this.prefs.reveal === 'sentence' && this.firstChunkImmediate(item)) {
+        this.revealer.reserve(item.model.block);
+      }
+    }
+    item.firstPieceAt = null;
+    delete item.firstChunkGeneration;
+    delete item.fastFlushAt;
+    delete item.fastFlushLength;
+    item.partSource = pieces.map((piece) => piece.text.length);
+    item.partAlone = pieces.map(
+      (piece) => piece.text.includes('\n') || estimateTokens(piece.text) > PACK_SEGMENT_TOKENS,
+    );
+    const preserve = item.failures > 0 && item.partText.length === pieces.length;
+    const previousOutput = item.partOutput ?? [];
+    item.partFinal = pieces.map((_, index) => (preserve ? item.partFinal[index] === true : false));
+    item.partError = pieces.map((_, index) => (preserve ? item.partError[index] === true : false));
+    if (preserve) {
+      // A retry restarts unfinished pieces, so their half-decoded text must go;
+      // otherwise attempt two appends onto the fragment attempt one left behind.
+      item.partText = pieces.map((_, index) =>
+        item.partFinal[index] === true ? (item.partText[index] ?? '') : '',
+      );
+      item.partOutput = pieces.map((_, index) =>
+        item.partFinal[index] === true ? (previousOutput[index] ?? '') : '',
+      );
+      // The matching high-water marks must go too: a retry's first clause is not an
+      // extension of the failed attempt's fragment and would otherwise be rejected
+      // until the final settle, leaving the stale fragment on the page.
+      this.keepFinalShownParts(item);
+    } else {
+      item.partText = pieces.map(() => '');
+      item.partOutput = pieces.map(() => '');
+      // Every piece is requested again here, including after an engine abort that does
+      // not burn a page retry. No mark from the interrupted attempt may block the
+      // replacement's partials, so clear the high-water marks and any queued fast flush.
+      this.keepFinalShownParts(item);
+    }
+    return pieces;
+  }
+
+  /**
+   * Copies the engine-facing progress of a duplicate's representative. Each block still
+   * expands the shared wire output through its own placeholder codec, so protected slots
+   * are restored for the DOM node they belong to.
+   */
+  private copyCoalescedProgress(item: Live, leader: Live): void {
+    const output = leader.partOutput ?? [];
+    const count = output.length;
+    const wire = wireOf(item);
+    item.partOutput = [...output];
+    item.partFinal = [...leader.partFinal];
+    item.partError = [...leader.partError];
+    item.partText = output.map((raw, index) => {
+      const final = item.partFinal[index] === true;
+      return wire?.expand(raw, { first: index === 0, last: index === count - 1, final }) ?? raw;
+    });
+    item.engine = leader.engine;
+    if (!output.some((part) => part.length > 0)) return;
+    item.firstPieceAt = leader.firstPieceAt;
+    item.lastPieceAt = leader.lastPieceAt;
+    if (leader.traceRequestedAt !== undefined) item.traceRequestedAt ??= leader.traceRequestedAt;
+    if (leader.traceTokenAt !== undefined) item.traceTokenAt ??= leader.traceTokenAt;
+  }
+
+  private reusableCoalescedResult(leader: Live): boolean {
+    return (
+      leader.state === 'done' &&
+      leader.translation.trim().length > 0 &&
+      leader.partFinal.length > 0 &&
+      leader.partFinal.every(Boolean) &&
+      leader.partOutput !== undefined &&
+      leader.partOutput.length === leader.partFinal.length &&
+      this.endedEarly.get(leader) === undefined
+    );
+  }
+
+  /** Gives a later duplicate the finished answer of the same input without another IPC. */
+  private adoptFinishedCoalesced(item: Live, leader: Live, key: string): boolean {
+    if (!this.reusableCoalescedResult(leader)) return false;
+    const pieces = expandSource(item);
+    if (pieces.length !== leader.partFinal.length) return false;
+    this.prepareAttempt(item, pieces);
+    this.copyCoalescedProgress(item, leader);
+    this.complete(item);
+    // A broken-placeholder final requeues a flattened attempt inside complete(). That
+    // attempt is already scheduled under its new key, so this adoption is handled either
+    // way and the caller must not enqueue the block a second time.
+    if (item.state === 'done') this.coalesceKeys.set(item, key);
+    return true;
+  }
+
+  /** Attaches a newly scanned duplicate to a request that is already decoding. */
+  private joinRunningCoalesced(item: Live, leader: Live): boolean {
+    const entry = [...this.inflightBatches].find((batch) => batch.owners.includes(leader));
+    if (!entry) return false;
+    if (leader.partOutput === undefined || leader.partOutput.length !== leader.partFinal.length) {
+      return false;
+    }
+    const pieces = expandSource(item);
+    if (pieces.length !== leader.partFinal.length) return false;
+
+    this.prepareAttempt(item, pieces);
+    this.copyCoalescedProgress(item, leader);
+    item.state = 'running';
+    item.batchToken = leader.batchToken;
+    entry.items.push(item);
+    let mirrors = entry.mirrors.get(leader);
+    if (!mirrors) {
+      mirrors = new Set();
+      entry.mirrors.set(leader, mirrors);
+    }
+    mirrors.add(item);
+    if (item.partFinal.length > 0 && item.partFinal.every(Boolean)) {
+      this.complete(item);
+    } else if (item.partText.some((part) => part.trim().length > 0)) {
+      this.queuePaint(item);
+    }
+    return true;
+  }
+
   private async runBatch(entry: InflightBatch): Promise<void> {
-    const { controller, items: batch, priority } = entry;
+    const { controller, owners: batch, priority } = entry;
     const pageSignal = this.pageController?.signal ?? null;
     const signal = pageSignal
       ? AbortSignal.any([pageSignal, controller.signal])
       : controller.signal;
     const token = ++this.nextBatchToken;
-    for (const item of batch) item.batchToken = token;
+    for (const item of entry.items) item.batchToken = token;
     const requests: { id: string; text: string }[] = [];
     const owners = new Map<string, Live>();
+    const requestOwners = new Set(batch);
 
-    for (const item of batch) {
-      if (item.role === 'page' && item.model) {
-        item.model.block.setAttribute('data-sakutto-pending', '1');
-        // Claim the block when the request starts, not when its first text is painted.
-        // Smooth mode holds every token until the final, and sentence mode holds
-        // unterminated text on slow and below-fold blocks: without this mark a page
-        // edit in that window is invisible to onMutations and the stale final lands.
-        this.claim(item, item.model);
-        // The source is still on the page here, so measure the blocks that will write
-        // a decoded chunk at once and hold their height before the first token arrives.
-        // Nothing under them may move while the words come in. Blocks that keep their
-        // source until a whole sentence reserve just before that write instead: a page
-        // of labels and sidebar chrome should not hold a queue of layout reads in front
-        // of the first request.
-        if (this.prefs.reveal === 'sentence' && this.firstChunkImmediate(item)) {
-          this.revealer.reserve(item.model.block);
-        }
-      }
-      item.firstPieceAt = null;
-      delete item.firstChunkGeneration;
-      delete item.fastFlushAt;
-      delete item.fastFlushLength;
-      const pieces = expandSource(item);
-      delete item.partSent;
-      item.partSource = pieces.map((piece) => piece.text.length);
-      item.partAlone = pieces.map(
-        (piece) => piece.text.includes('\n') || estimateTokens(piece.text) > PACK_SEGMENT_TOKENS,
-      );
-      const preserve = item.failures > 0 && item.partText.length === pieces.length;
-      item.partFinal = pieces.map((_, index) =>
-        preserve ? item.partFinal[index] === true : false,
-      );
-      item.partError = pieces.map((_, index) =>
-        preserve ? item.partError[index] === true : false,
-      );
-      if (preserve) {
-        // A retry restarts unfinished pieces, so their half-decoded text must go;
-        // otherwise attempt two appends onto the fragment attempt one left behind.
-        item.partText = pieces.map((_, index) =>
-          item.partFinal[index] === true ? (item.partText[index] ?? '') : '',
-        );
-        // The matching high-water marks must go too: a retry's first clause is not an
-        // extension of the failed attempt's fragment and would otherwise be rejected
-        // until the final settle, leaving the stale fragment on the page.
-        this.keepFinalShownParts(item);
-      } else {
-        item.partText = pieces.map(() => '');
-        // Every piece is requested again here, including after an engine abort that does
-        // not burn a page retry. No mark from the interrupted attempt may block the
-        // replacement's partials, so clear the high-water marks and any queued fast flush.
-        this.keepFinalShownParts(item);
-      }
+    for (const item of entry.items) {
+      const pieces = this.prepareAttempt(item);
+      if (!requestOwners.has(item)) continue;
       for (const piece of pieces) {
         const index = partIndex(piece.id);
         if (item.partFinal[index]) continue;
@@ -1859,7 +2219,7 @@ export class PageSession {
     }
 
     if (requests.length === 0) {
-      for (const item of batch) {
+      for (const item of entry.items) {
         if (item.partFinal.length > 0 && item.partFinal.every(Boolean)) this.complete(item);
       }
       return;
@@ -1885,79 +2245,9 @@ export class PageSession {
         const item = owners.get(chunk.id);
         if (!item || item.batchToken !== token) continue;
         const index = partIndex(chunk.id);
-        const wire = wireOf(item);
-        if (item.state !== 'running') {
-          // A line that was finished when the next line of its request began. The request
-          // answers for it now; that answer counts where it says something else.
-          if (chunk.final !== undefined && this.endedEarly.get(item) === token) {
-            const final = wire?.expand(chunk.final, wirePiece(item, index, true)) ?? chunk.final;
-            this.correctLine(item, final, chunk.error === true, token, signal);
-          }
-          continue;
-        }
-        if (chunk.engine) item.engine = chunk.engine;
-        if (chunk.textDelta !== undefined) {
-          const firstChunk = item.firstPieceAt === null;
-          if (wire) {
-            // The tags come back for the whole text so far: a chunk can end inside a tag.
-            const sent = item.partSent ?? [];
-            item.partSent = sent;
-            sent[index] = (chunk.restart === true ? '' : (sent[index] ?? '')) + chunk.textDelta;
-            item.partText[index] = wire.expand(sent[index], wirePiece(item, index, false));
-          } else {
-            const before = chunk.restart === true ? '' : (item.partText[index] ?? '');
-            item.partText[index] = before + chunk.textDelta;
-          }
-          if (item.firstPieceAt === null && chunk.textDelta.length > 0) {
-            this.endLineBefore(batch, item, token);
-          }
-          item.firstPieceAt ??= performance.now();
-          if (chunk.textDelta.length > 0) {
-            item.traceTokenAt ??= performance.now();
-            if (this.firstTokenAt === null) {
-              this.firstTokenAt = performance.now();
-              this.writePerf();
-            }
-            item.lastPieceAt = performance.now();
-            if (this.pieceFor !== item) {
-              this.otherPieceAt = this.pieceAt;
-              this.pieceFor = item;
-            }
-            this.pieceAt = item.lastPieceAt;
-          }
-          // Text that is kept back needs no frame.
-          if (this.holdsBack(item)) this.noteLiveRate();
-          else if (
-            this.prefs.reveal === 'sentence' &&
-            (this.fastVisible(item) || (firstChunk && this.firstChunkImmediate(item)))
-          ) {
-            // The first visible word must not wait for a paint frame: on a busy page the
-            // frame can be far behind the 40 ms decode budget. Write in this turn, both
-            // for a fast block and for the first chunk of any other block on the screen.
-            // A heading or a third paragraph used to hold that chunk until its sentence
-            // ended, which made the page's first paint late and bimodal. paintVisibleTokens
-            // still holds later partials to a clause or budget, and arms the flush timer
-            // from the write it just made, so the timer fires at the deadline. Other
-            // visible blocks go back to sentence discipline after their first chunk.
-            this.paint(item, true);
-            this.noteTiming();
-            this.noteLiveRate();
-          } else this.queuePaint(item);
-        }
-        if (chunk.final !== undefined) {
-          item.partText[index] =
-            wire?.expand(chunk.final, wirePiece(item, index, true)) ?? chunk.final;
-          item.partFinal[index] = true;
-          if (chunk.error === true) item.partError[index] = true;
-          if (item.partFinal.every(Boolean)) {
-            this.notePace(item);
-            if (item.partError.length > 0 && item.partError.every(Boolean)) {
-              this.markUntranslated(item, signal);
-            } else {
-              this.complete(item);
-            }
-          } else if (this.holdsBack(item)) this.noteLiveRate();
-          else this.queuePaint(item);
+        const targets = [item, ...(entry.mirrors.get(item) ?? [])];
+        for (const target of targets) {
+          this.acceptChunk(entry, batch, target, index, chunk, token, signal, target === item);
         }
       }
     } catch (error) {
@@ -1965,7 +2255,7 @@ export class PageSession {
       if (isAbortError(error)) {
         abortedByEngine = true;
       } else if (isModelChangedError(error)) {
-        for (const item of batch) {
+        for (const item of entry.items) {
           if (item.batchToken !== token || item.state !== 'running') continue;
           this.discardUnfinishedPaint(item);
         }
@@ -1981,7 +2271,7 @@ export class PageSession {
       // time was added, so the payload has to be rewritten once the batch's cost is known.
       this.writePerf();
       const sessionStopped = pageSignal?.aborted === true;
-      for (const item of batch) {
+      for (const item of entry.items) {
         if (item.batchToken !== token || item.state !== 'running') {
           if (item.batchToken === token) this.showSelectionFailure(item, signal);
           continue;
@@ -2037,6 +2327,91 @@ export class PageSession {
     }
   }
 
+  /** Applies one owner chunk to that owner or to one duplicate sharing its request. */
+  private acceptChunk(
+    entry: InflightBatch,
+    batch: readonly Live[],
+    item: Live,
+    index: number,
+    chunk: TranslationChunk,
+    token: number,
+    signal: AbortSignal,
+    requestOwner: boolean,
+  ): void {
+    const wire = wireOf(item);
+    if (item.state !== 'running') {
+      // A line that was finished when the next line of its request began. The request
+      // answers for it now; that answer counts where it says something else.
+      if (chunk.final !== undefined && this.endedEarly.get(item) === token) {
+        const final = wire?.expand(chunk.final, wirePiece(item, index, true)) ?? chunk.final;
+        this.correctLine(item, final, chunk.error === true, token, signal);
+      }
+      return;
+    }
+    if (chunk.engine) item.engine = chunk.engine;
+    if (chunk.textDelta !== undefined) {
+      const firstChunk = item.firstPieceAt === null;
+      const output = item.partOutput ?? [];
+      item.partOutput = output;
+      // The tags come back for the whole text so far: a chunk can end inside a tag.
+      const sent = (chunk.restart === true ? '' : (output[index] ?? '')) + chunk.textDelta;
+      output[index] = sent;
+      item.partText[index] = wire ? wire.expand(sent, wirePiece(item, index, false)) : sent;
+      if (requestOwner && item.firstPieceAt === null && chunk.textDelta.length > 0) {
+        this.endLineBefore(entry, batch, item, token);
+      }
+      item.firstPieceAt ??= performance.now();
+      if (chunk.textDelta.length > 0) {
+        item.traceTokenAt ??= performance.now();
+        if (this.firstTokenAt === null) {
+          this.firstTokenAt = performance.now();
+          this.writePerf();
+        }
+        item.lastPieceAt = performance.now();
+        if (this.pieceFor !== item) {
+          this.otherPieceAt = this.pieceAt;
+          this.pieceFor = item;
+        }
+        this.pieceAt = item.lastPieceAt;
+      }
+      // Text that is kept back needs no frame.
+      if (this.holdsBack(item)) this.noteLiveRate();
+      else if (
+        this.prefs.reveal === 'sentence' &&
+        (this.fastVisible(item) || (firstChunk && this.firstChunkImmediate(item)))
+      ) {
+        // The first visible word must not wait for a paint frame: on a busy page the
+        // frame can be far behind the 40 ms decode budget. Write in this turn, both
+        // for a fast block and for the first chunk of any other block on the screen.
+        // A heading or a third paragraph used to hold that chunk until its sentence
+        // ended, which made the page's first paint late and bimodal. paintVisibleTokens
+        // still holds later partials to a clause or budget, and arms the flush timer
+        // from the write it just made, so the timer fires at the deadline. Other
+        // visible blocks go back to sentence discipline after their first chunk.
+        this.paint(item, true);
+        this.noteTiming();
+        this.noteLiveRate();
+      } else this.queuePaint(item);
+    }
+    if (chunk.final !== undefined) {
+      const output = item.partOutput ?? [];
+      item.partOutput = output;
+      output[index] = chunk.final;
+      item.partText[index] = wire?.expand(chunk.final, wirePiece(item, index, true)) ?? chunk.final;
+      item.partFinal[index] = true;
+      if (chunk.error === true) item.partError[index] = true;
+      if (item.partFinal.every(Boolean)) {
+        this.notePace(item);
+        if (item.partError.length > 0 && item.partError.every(Boolean)) {
+          this.markUntranslated(item, signal);
+        } else {
+          this.complete(item);
+        }
+      } else if (this.holdsBack(item)) this.noteLiveRate();
+      else this.queuePaint(item);
+    }
+  }
+
   /**
    * A retry answers every unfinished piece afresh. Keep only the high-water marks of
    * pieces that finished: an old mark would reject the replacement's partials and hold
@@ -2065,7 +2440,9 @@ export class PageSession {
       item.partFinal[index] === true ? (item.partText[index] ?? '') : '',
     );
     // What had arrived of the unfinished pieces goes with their text.
-    delete item.partSent;
+    item.partOutput = pieces.map((_, index) =>
+      item.partFinal[index] === true ? (item.partOutput?.[index] ?? '') : '',
+    );
     // A shown clause/token fragment is not a finished sentence. Leaving its high-water
     // mark would make the repaint re-write it and reject every retry partial whose text
     // does not extend that fragment, freezing the block until the final settle.
@@ -2713,27 +3090,41 @@ export class PageSession {
    * after it in the request, and the reader would see a screen of labels change all at once
    * where the text came line by line.
    */
-  private endLineBefore(batch: readonly Live[], item: Live, token: number): void {
+  private endLineBefore(
+    entry: InflightBatch,
+    batch: readonly Live[],
+    item: Live,
+    token: number,
+  ): void {
     if (this.prefs.reveal !== 'smooth' && this.prefs.reveal !== 'sentence') {
       return;
     }
     if (item.partAlone[0] === true) return;
     const line = batch[batch.indexOf(item) - 1];
-    if (!line || line.role !== 'page' || line.state !== 'running' || line.batchToken !== token) {
-      return;
+    if (!line) return;
+    for (const target of [line, ...(entry.mirrors.get(line) ?? [])]) {
+      if (
+        target.role !== 'page' ||
+        target.state !== 'running' ||
+        target.batchToken !== token ||
+        target.partText.length !== 1 ||
+        target.partAlone[0] === true ||
+        target.partFinal[0] === true ||
+        (target.partText[0] ?? '').trim().length === 0
+      ) {
+        continue;
+      }
+      // The line is whole, so the tags its request left out close here as on a final answer.
+      const sent = target.partOutput?.[0];
+      const wire = wireOf(target);
+      if (wire && sent !== undefined) {
+        target.partText[0] = wire.expand(sent, wirePiece(target, 0, true));
+      }
+      target.partFinal[0] = true;
+      this.endedEarly.set(target, token);
+      this.notePace(target);
+      this.complete(target);
     }
-    if (line.partText.length !== 1 || line.partAlone[0] === true || line.partFinal[0] === true) {
-      return;
-    }
-    if ((line.partText[0] ?? '').trim().length === 0) return;
-    // The line is whole, so the tags its request left out close here as on a final answer.
-    const sent = line.partSent?.[0];
-    const wire = wireOf(line);
-    if (wire && sent !== undefined) line.partText[0] = wire.expand(sent, wirePiece(line, 0, true));
-    line.partFinal[0] = true;
-    this.endedEarly.set(line, token);
-    this.notePace(line);
-    this.complete(line);
   }
 
   /** Takes the request's own answer for a line that `endLineBefore` finished. */
@@ -2930,6 +3321,7 @@ export class PageSession {
     this.pace = null;
     this.invalidatePaints();
     this.abortRunning(false);
+    this.clearCoalescing();
     if (this.active && !this.navigating && !this.pageController) {
       this.pageController = new AbortController();
     }
@@ -3052,11 +3444,13 @@ export class PageSession {
           // for the old source before the caller can forget it. Invalidating the token makes
           // every chunk the still-open request sends a no-op, so a stale final cannot repaint
           // the newer page text.
+          this.removeCoalescedItem(item);
           item.state = 'idle';
           item.batchToken = -1;
           item.partText = [];
           item.partFinal = [];
           item.partError = [];
+          delete item.partOutput;
           this.cancelFastFlush(item);
           item.model?.block.removeAttribute('data-sakutto-pending');
           continue;
@@ -3074,13 +3468,16 @@ export class PageSession {
         item.partText = [];
         item.partFinal = [];
         item.partError = [];
+        delete item.partOutput;
         if (batch.streaming) this.restorePaintedSource(item);
         // Every piece is requested again after this abort. No mark from the interrupted
         // attempt may block the replacement partials, and no stale flush may fire later.
         this.keepFinalShownParts(item);
         if (this.navigating && item.model) this.revealer.forget(item.model.block);
         item.model?.block.removeAttribute('data-sakutto-pending');
-        if (requeue && this.active && !this.navigating) this.enqueue(item);
+        if (requeue && this.active && !this.navigating && item.model?.block.isConnected !== false) {
+          this.enqueue(item);
+        }
       }
     }
     if (released) this.pump();
@@ -3128,6 +3525,7 @@ export class PageSession {
   }
 
   private forgetLive(item: Live, restore: boolean): void {
+    this.removeCoalescedItem(item);
     this.changingReveal(() => {
       if (item.model) {
         if (restore) this.resetLive(item);
@@ -3232,6 +3630,25 @@ export class PageSession {
     while (this.throughputSamples.length > 2 && (this.throughputSamples[0]?.atMs ?? 0) < cutoff) {
       this.throughputSamples.shift();
     }
+  }
+
+  /** Hides normal progress and asks the caller to save the reader's choice. */
+  private dismissBar(): void {
+    this.prefs = { ...this.prefs, showPageBar: false };
+    this.overlay.hideBar();
+    this.overlay.showStatus(this.labels.barHidden);
+    void this.onBarDismiss?.();
+  }
+
+  /**
+   * Action and error states stay on the bar even when the reader hid normal progress:
+   * the bar is the only place these messages name what the reader has to do.
+   */
+  private barRequired(view: PageViewState): boolean {
+    if (this.modelMissingFault) return true;
+    if (this.folderPermissionFault) return true;
+    if (this.serverFault && this.labels.engineFailed !== undefined) return true;
+    return view.pending === 0 && view.skipped > 0;
   }
 
   private barText(view: PageViewState): string {
@@ -3384,11 +3801,17 @@ export class PageSession {
     } else {
       delete root.dataset.sakuttoRate;
     }
+    const required = this.barRequired(view);
+    if (this.prefs.showPageBar === false && !required) {
+      this.overlay.hideBar();
+      return;
+    }
     this.overlay.showBar({
       text: this.barText(view),
       original: this.labels.barOriginal,
       always: view.auto === 'always' ? this.labels.barAlwaysOn : this.labels.barAlways,
       alwaysEnabled: view.auto !== 'always',
+      closable: !required,
     });
   }
 
@@ -3963,7 +4386,7 @@ export class PageSession {
     const queued: Live[] = [];
     this.queue.clear();
     for (const item of this.live.values()) {
-      if (item.state === 'queued') queued.push(item);
+      if (item.state === 'queued' && !this.coalesceLeaderOf.has(item)) queued.push(item);
     }
     if (this.selection?.state === 'queued') queued.push(this.selection);
     let hasQueuedVisible = false;

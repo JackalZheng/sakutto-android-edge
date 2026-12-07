@@ -23,6 +23,8 @@ const labels: OverlayLabels = {
   selectionCopied: 'Copied',
   selectionCopyFailed: 'Could not copy. Select and copy the text manually.',
   close: 'Close',
+  barHide: 'Hide the page translation bar',
+  barHidden: 'Page translation bar hidden. You can turn it back on in Settings.',
   bilingualOn: 'Bilingual on',
   replaceOn: 'Replace on',
   barLabel: 'Translation progress',

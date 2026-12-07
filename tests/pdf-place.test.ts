@@ -22,6 +22,7 @@ import {
   gutterSliverOverlap,
   placePage,
   resolveOverlaps,
+  sourceEdgePatches,
   verticalCut,
   wrapWidth,
   type PlacedBlock,
@@ -52,6 +53,62 @@ function place(
 }
 
 describe('placePage', () => {
+  it('covers a narrow strip of source ink beyond the left column cap', () => {
+    const pageWidth = 612;
+    const line = lineFrom([piece('The source runs just beyond the cap.', 79.2, 210, 224.04)]);
+    const block: LayoutBlock = {
+      box: line.box,
+      room: line.box,
+      lines: [line],
+      text: line.text,
+      role: 'prose',
+      fontSize: 10,
+      lineHeight: 1.2,
+      align: 'left',
+      bold: false,
+      italic: false,
+      column: 0,
+      advance: line.box.width,
+      writing: 0,
+    };
+    const fit = {
+      fits: true as const,
+      width: 224.04,
+      fontSize: 10,
+      lineHeight: 12,
+      lines: ['翻訳された段落です。'],
+      height: 12,
+      grown: false,
+    };
+    const layout = {
+      ...layoutPage([], undefined, { width: pageWidth }),
+      blocks: [block],
+    };
+    const drawn = drawnBox(block, fit, fit.width, pageWidth);
+    const paint = coverPaintLayout(block, fit.width, drawn, DEFAULT_PAINT_SCALE, pageWidth);
+    expect(paint.x + paint.width).toBeCloseTo(301.88);
+    const [patch] = sourceEdgePatches(block, paint, drawn, layout);
+    expect(patch?.x).toBeCloseTo(301.38);
+    expect(patch?.width).toBeCloseTo(2.36);
+
+    const nextBox = { ...line.box, x: 303.8, width: 60 };
+    const next = { ...block, box: nextBox, column: 1 as const };
+    const withNeighbour = { ...layout, blocks: [block, next] };
+    const [limited] = sourceEdgePatches(block, paint, drawn, withNeighbour);
+    expect(limited?.width).toBeCloseTo(1.92);
+
+    const below = { ...line.box, y: line.box.y + line.box.height + 1 };
+    const [trimmed] = sourceEdgePatches(block, paint, drawn, {
+      ...layout,
+      obstacles: [below],
+    });
+    expect(trimmed?.width).toBeCloseTo(2.36);
+    expect(trimmed && trimmed.y + trimmed.height).toBeCloseTo(below.y - 0.5);
+
+    const figure = { ...nextBox, x: 301.9 };
+    expect(sourceEdgePatches(block, paint, drawn, { ...layout, obstacles: [figure] })).toEqual([]);
+  });
+
   it('fits a two-column page without overlapping boxes', () => {
     const lines = groupLines([
       piece('left top line that fills the column of the page with prose', 40, 100, 240),
@@ -141,6 +198,81 @@ describe('placePage', () => {
       expect(cover.x + cover.width).toBeGreaterThanOrEqual(box.x + box.width);
       expect(placed.drawn.y + placed.drawn.height).toBeLessThan(caption.y);
       expect(clippedPaintWidth(placed, measure, DEFAULT_PAINT_SCALE, 612)).toBe(0);
+    },
+  );
+
+  it.each([
+    ['Neural Alignment', 'ニューラルアライメント', 30.43, 13.2, 6],
+    ['Intra-group Edge Construction', 'グループ内エッジ構築', 47.38, 13.07, 6.86],
+    ['Deepfake Detector', 'ディープフェイク検出器', 26.25, 15.67, 6.85],
+    ['Fault Injector', 'フォールトインジェクター', 27.89, 17.93, 8.97],
+    ['Online Feedback', 'オンラインフィードバック', 24.98, 14.3, 6.33],
+  ])(
+    'fits the Japanese translation of %s inside its two source rows',
+    (text, translation, width, height, fontSize) => {
+      const box = { x: 90, y: 200, width, height };
+      const [first = '', ...rest] = text.split(' ');
+      const label: LayoutBlock = {
+        box,
+        room: box,
+        lines: groupLines([
+          piece(first, box.x, box.y + fontSize, width, { em: fontSize }),
+          piece(rest.join(' '), box.x, box.y + height, width, { em: fontSize }),
+        ]),
+        text,
+        role: 'label',
+        fontSize,
+        lineHeight: 1.22,
+        align: 'left',
+        bold: false,
+        italic: false,
+        column: 0,
+        advance: width,
+        writing: 0,
+      };
+      const measureLabel = (value: string, size: number) => [...value].length * size;
+      const fit = fitTranslation(label, translation, 'ja', measureLabel, [], 612, 792);
+      expect(fit.fits).toBe(true);
+      expect(fit.lines.join('')).toBe(translation);
+      expect(fit.fontSize).toBeGreaterThanOrEqual(4.8);
+      expect(fit.width).toBeLessThanOrEqual(width);
+      expect(fit.height).toBeLessThanOrEqual(height + 1);
+      const frame = { x: box.x - 6, y: box.y - 6, width: width + 12, height: height + 12 };
+      const layout = layoutPage([], undefined, { width: 612, height: 792, index: 2 });
+      const [framed] = placePage({
+        layout: { ...layout, blocks: [label], obstacles: [frame] },
+        translationOf: () => translation,
+        target: 'ja',
+        measure: (_block, value, size) => measureLabel(value, size),
+        pageWidth: 612,
+        pageHeight: 792,
+      });
+      expect(framed).toMatchObject({ paint: true, overflow: false });
+      // A text box with the same bounds still has to stay visible.
+      expect(fitTranslation(label, translation, 'ja', measureLabel, [frame], 612, 792).fits).toBe(
+        false,
+      );
+      const tableFit = fitTranslation(
+        { ...label, tableCell: true },
+        translation,
+        'ja',
+        measureLabel,
+        [],
+        612,
+        792,
+      );
+      expect(tableFit.fits).toBe(false);
+      const neighbour = { x: box.x + width - 4, y: box.y + height - 2, width: 10, height: 8 };
+      const crowdedFit = fitTranslation(
+        label,
+        translation,
+        'ja',
+        measureLabel,
+        [box, { ...neighbour, artwork: true }],
+        612,
+        792,
+      );
+      expect(crowdedFit.fits).toBe(false);
     },
   );
 
@@ -1199,5 +1331,45 @@ describe('placePage', () => {
     const [label, prose] = resolveOverlaps([entry, existing], 600);
     expect(label).toMatchObject({ paint: false, overflow: true, drawn: null });
     expect(prose).toMatchObject({ paint: true, overflow: false, drawn: occupied });
+  });
+
+  it('uses the repeated detail column as the boundary for a centred table row-group label', () => {
+    const em = 7;
+    const rows = [
+      ['Malicious Agent Tool', '100.00%', '76.47%', '2.56%'],
+      ['Poisoned Environment', '100.00%', '71.76%', '0.70%'],
+      ['Poisoned Repository', '100.00%', '69.41%', '1.37%'],
+      ['All', '83.53%', '72.35%', '1.72%'],
+      ['No attack', '–', '67.06%', '1.04%'],
+    ];
+    const pieces = rows.flatMap((row, index) => {
+      const baseline = 100 + index * 8;
+      return [
+        piece(
+          row[0] ?? '',
+          109,
+          baseline,
+          row[0] === 'All' ? 9 : Math.max(28, (row[0]?.length ?? 0) * 3.5),
+          { em },
+        ),
+        piece(row[1] ?? '', 179, baseline, 25, { em }),
+        piece(row[2] ?? '', 212, baseline, 22, { em }),
+        piece(row[3] ?? '', 243, baseline, 18, { em }),
+      ];
+    });
+    pieces.push(piece('Drift', 62, 112, 14, { em }));
+    const layout = layoutPage(groupLines(pieces), { images: [] }, { width: 612, height: 792 });
+    const drift = layout.blocks.find((block) => block.text === 'Drift');
+    expect(drift?.tableCellRight).toBeGreaterThan(100);
+
+    const placed = placePage({
+      layout,
+      translationOf: ({ text }) => (text === 'Drift' ? 'ドリフト' : ''),
+      target: 'ja',
+      measure: (_block, text, size) => measure(text, size),
+      pageHeight: 792,
+    });
+    const entry = placed.find(({ block }) => block.text === 'Drift');
+    expect(entry).toMatchObject({ paint: true, overflow: false, fit: { fits: true } });
   });
 });

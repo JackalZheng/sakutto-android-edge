@@ -175,7 +175,7 @@ function createRuntimeEngine(
   return cache
     ? new CachingEngine(
         engine,
-        new TranslationCache(cache.store, { refreshOnHit: false }),
+        new TranslationCache(cache.store, { refreshOnHit: false, l1MaxEntries: 0 }),
         cache.modelId,
         runtime.backend,
       )

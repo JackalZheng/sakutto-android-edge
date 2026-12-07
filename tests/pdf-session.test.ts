@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { LayoutBlock, PageLayout } from '@/pdf/layout';
+import { layoutPage, type LayoutBlock, type PageLayout } from '@/pdf/layout';
 import {
   isPdfBlockSettled,
   PDF_PRIORITY_ROLES,
@@ -21,7 +21,7 @@ import type {
   TranslateSegment,
   TranslationChunk,
 } from '@sakutto/core/engine/types';
-import { lineFrom } from '@/pdf/lines';
+import { groupLines, lineFrom } from '@/pdf/lines';
 import { piece } from './support/pdf-pieces';
 
 function block(text: string, overrides: Partial<LayoutBlock> = {}): LayoutBlock {
@@ -96,6 +96,182 @@ function engineOf(
 
 describe('PdfSession stream handling', () => {
   it.each([
+    {
+      shape: 'a tick straddles two runs',
+      right: 221,
+      x: 215,
+      width: 10,
+      labelBaseline: 190,
+      artwork: true,
+    },
+    {
+      shape: 'a tick sits in the gap between runs',
+      right: 224,
+      x: 218,
+      width: 5,
+      labelBaseline: 190,
+      artwork: true,
+    },
+    {
+      shape: 'an inline number has no aligned axis labels',
+      right: 224,
+      x: 218,
+      width: 5,
+      labelBaseline: 187.5,
+      artwork: false,
+    },
+  ])(
+    'keeps the caption translation intact when $shape',
+    async ({ right, x, width, labelBaseline, artwork }) => {
+      const plot = (text: string, x: number, width: number, baseline = 190) => ({
+        ...piece(text, x, baseline, width),
+        fontName: 'plot',
+      });
+      const layout = layoutPage(
+        groupLines([
+          piece('Figure 4: Observations using', 49, 190, 168),
+          piece('the spectrum show the emission profile.', right, 190, 448 - right),
+          plot('6.5', x, width),
+          plot('Energy (keV)', 90, 54, labelBaseline),
+          plot('Energy (keV)', 366, 54, labelBaseline),
+        ]),
+        { images: [] },
+        { width: 620, height: 792, index: 1 },
+      );
+      expect(layout.skipped.map((block) => block.text).toSorted()).toEqual([
+        ...(artwork ? ['6.5'] : []),
+        'Energy (keV)',
+        'Energy (keV)',
+      ]);
+      const requests: string[] = [];
+      const session = sessionOf(
+        engineOf(async function* (segments) {
+          for (const segment of segments) {
+            requests.push(segment.text);
+            yield { id: segment.id, final: '図4：観測スペクトルから放射の分布がわかります。' };
+          }
+        }),
+      );
+      session.addPage(1, layout);
+      await waitFor(() => session.pageBlocks(1).some(isPdfBlockSettled));
+
+      expect(requests).toEqual([
+        artwork
+          ? 'Figure 4: Observations using the spectrum show the emission profile.'
+          : 'Figure 4: Observations using6.5the spectrum show the emission profile.',
+      ]);
+      expect(session.pageBlocks(1)[0]).toMatchObject({
+        block: { role: 'caption' },
+        state: 'done',
+        paint: true,
+      });
+    },
+  );
+
+  it.each([
+    { source: '2', shift: 2.5, painted: '²' },
+    { source: '−2', shift: 4.5, painted: '⁻²' },
+  ])(
+    'translates a caption word in a legend font and keeps exponent $source',
+    async ({ source, shift, painted }) => {
+      const plotFont = 'plot';
+      const exponent = piece(source, 346, 190 - shift, source.length * 4, { em: 7 });
+      const layout = layoutPage(
+        [
+          lineFrom([
+            piece('Figure 4: Observations using the', 49, 190, 165),
+            { ...piece('ACIS', 217, 190, 22), fontName: plotFont },
+            piece('camera cover 20 cm', 243, 190, 103),
+            exponent,
+            piece('of the spectrum.', 354, 190, 94),
+            { ...piece('Energy (keV)', 90, 188, 54), fontName: plotFont },
+            { ...piece('Energy (keV)', 366, 188, 54), fontName: plotFont },
+            { ...piece('6.5', 295, 188, 14), fontName: plotFont },
+          ]),
+        ],
+        { images: [] },
+        { width: 620, height: 792, index: 1 },
+      );
+      expect(layout.blocks[0]?.lines[0]?.pieces).toContain(exponent);
+      expect(layout.skipped.map((block) => block.text).toSorted()).toEqual([
+        '6.5',
+        'Energy (keV)',
+        'Energy (keV)',
+      ]);
+      const requests: string[] = [];
+      const session = sessionOf(
+        engineOf(async function* (segments) {
+          for (const segment of segments) {
+            requests.push(segment.text);
+            yield { id: segment.id, final: '図4：ACISカメラの観測面積は<i0>です。' };
+          }
+        }),
+      );
+      session.addPage(1, layout);
+      await waitFor(() => session.pageBlocks(1).some(isPdfBlockSettled));
+
+      expect(requests).toHaveLength(1);
+      expect(requests[0]).toContain('ACIS');
+      expect(requests[0]).not.toMatch(/Energy|6\.5/u);
+      expect(requests[0]).toContain('<i0>');
+      expect(session.pageBlocks(1)[0]).toMatchObject({
+        state: 'done',
+        paint: true,
+        translation: expect.stringContaining(painted),
+      });
+    },
+  );
+
+  it('translates and paints both rows when an aligned caption continuation is ambiguous', async () => {
+    const first = 'Figure 7: The measured spectrum fills the first measure.';
+    const second = 'The best-fit model is shown with residuals below.';
+    const inputs = [first, second];
+    const outputs = [
+      '図7：測定スペクトルは最初の範囲を埋めています。',
+      '下に最適適合モデルと残差を示します。',
+    ];
+    const requests: string[] = [];
+    const session = sessionOf(
+      engineOf(async function* (segments) {
+        for (const segment of segments) {
+          requests.push(segment.text);
+          const output = outputs[inputs.indexOf(segment.text)];
+          if (output === undefined)
+            throw new Error(`Unexpected translation input: ${segment.text}`);
+          yield { id: segment.id, final: output };
+        }
+      }),
+    );
+    const lines = [
+      lineFrom([
+        piece(first, 49, 190, 500),
+        { ...piece('Energy (keV)', 98, 188, 54), fontName: 'plot' },
+        { ...piece('Energy (keV)', 360, 188, 54), fontName: 'plot' },
+      ]),
+      lineFrom([piece(second, 49, 202, 280)]),
+    ];
+    const layout = layoutPage(lines, { images: [] }, { width: 620, height: 792, index: 1 });
+    session.addPage(1, layout);
+    await waitFor(() => requests.length === 2 && session.pageBlocks(1).every(isPdfBlockSettled));
+
+    expect(requests.toSorted()).toEqual(inputs.toSorted());
+    expect(session.pageBlocks(1)).toMatchObject([
+      {
+        block: { role: 'caption', text: first },
+        state: 'done',
+        paint: true,
+        translation: outputs[0],
+      },
+      {
+        block: { role: 'prose', text: second },
+        state: 'done',
+        paint: true,
+        translation: outputs[1],
+      },
+    ]);
+  });
+
+  it.each([
     ['AIシステムの設計手法', 'AIシステムの設計手法'],
     ['「AIシステムの設計手法」', 'AIシステムの設計手法'],
     ['"AIシステムの設計手法"', 'AIシステムの設計手法'],
@@ -133,6 +309,90 @@ describe('PdfSession stream handling', () => {
       expect(session.sweepIncompleteBlocks()).toBe(0);
     },
   );
+
+  it.each([
+    {
+      authors: '[7] IEEE Computer Society,',
+      first: 'IEEE Standard Glossary of Software Engineer-',
+      last: 'ing Terminology',
+      title: 'IEEE Standard Glossary of Software Engineering Terminology',
+      imprint: '. IEEE, 1983, vol. 729, no. 1983.',
+      translation: 'IEEE標準ソフトウェア工学用語辞典',
+    },
+    {
+      authors: '[8] Norman L. Johnson, Adrienne W. Kemp, and Samuel Kotz.',
+      first: 'Univariate Discrete',
+      last: 'Distributions',
+      title: 'Univariate Discrete Distributions',
+      imprint: '. Third edition, Wiley, 2005. doi:10.1002/0471715816.',
+      translation: '一変量離散分布',
+    },
+    {
+      authors: '[8] Norman L. Johnson ,  Adrienne W. Kemp, et al.',
+      first: 'Univariate Discrete',
+      last: 'Distributions',
+      title: 'Univariate Discrete Distributions',
+      imprint: '.  Third edition,\n Wiley, 2005.',
+      translation: '一変量離散分布',
+    },
+  ])('translates only the unquoted book title $title', async (example) => {
+    const source = `${example.authors} ${example.title}${example.imprint}`;
+    const requests: string[] = [];
+    const session = sessionOf(
+      engineOf(async function* (segments) {
+        for (const segment of segments) {
+          requests.push(segment.text);
+          yield { id: segment.id, final: example.translation };
+        }
+      }),
+    );
+    const layout = layoutOf(source);
+    layout.blocks[0]!.lines = [
+      lineFrom([
+        piece(example.authors, 40, 100, 185),
+        { ...piece(example.first, 230, 100, 70), fontName: 'book' },
+      ]),
+      lineFrom([
+        { ...piece(example.last, 40, 112, 65), fontName: 'book' },
+        piece(example.imprint, 105, 112, 125),
+      ]),
+    ];
+    session.addPage(0, layout);
+    await waitFor(() => session.pageBlocks(0).some(isPdfBlockSettled));
+    expect(requests).toEqual([example.title]);
+    expect(session.pageBlocks(0)[0]).toMatchObject({
+      state: 'done',
+      translation: `${example.authors} ${example.translation}${example.imprint}`,
+    });
+    expect(session.sweepIncompleteBlocks()).toBe(0);
+  });
+
+  it('sends a chapter as a whole when only its collection uses a different font', async () => {
+    const authorsAndTitle = '[9] A. Example. Early Systems.';
+    const collection = 'Collected Studies of Software';
+    const tail = '. Springer, 2026.';
+    const source = `${authorsAndTitle} ${collection}${tail}`;
+    const layout = layoutOf(source);
+    layout.blocks[0]!.lines = [
+      lineFrom([
+        piece(authorsAndTitle, 40, 100, 160),
+        { ...piece(collection, 205, 100, 65), fontName: 'collection' },
+        piece(tail, 270, 100, 90),
+      ]),
+    ];
+    const requests: string[] = [];
+    const session = sessionOf(
+      engineOf(async function* (segments) {
+        for (const segment of segments) {
+          requests.push(segment.text);
+          yield { id: segment.id, final: 'ソフトウェア工学に関する研究。' };
+        }
+      }),
+    );
+    session.addPage(0, layout);
+    await waitFor(() => session.pageBlocks(0).some(isPdfBlockSettled));
+    expect(requests).toEqual([source]);
+  });
 
   it.each([
     {

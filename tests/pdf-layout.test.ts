@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { extractPage, type PdfPage } from '@/pdf/extract';
 import type { FigureAreas } from '@/pdf/figures';
 import { hasSourceProse } from '@/pdf/language';
-import { groupLines, type TextPiece } from '@/pdf/lines';
+import { groupLines, lineFrom, type TextPiece } from '@/pdf/lines';
 import {
   isCodeToken,
   isMisclassifiedFigureProse,
@@ -60,6 +60,205 @@ function piece(
     displayed: 0,
   };
 }
+
+describe('figure captions overlapped by plot text', () => {
+  it('rejoins caption fragments across rows and keeps axis text and ticks in the artwork', () => {
+    const plot = (text: string, x: number, baseline: number, width: number) => ({
+      ...piece(text, x, baseline, width),
+      fontName: 'plot',
+    });
+    const lines = [
+      lineFrom([
+        piece('Fig. 2.', 48, 220, 28, { bold: true }),
+        piece('The instrument spectrum for the central galaxy.', 80, 220, 196),
+        plot('2', 104, 218.5, 5),
+      ]),
+      lineFrom([piece('(Left) Observed data and', 280, 220, 110), plot('6.6', 300, 218.5, 10)]),
+      lineFrom([
+        piece('the best-fit', 48, 232, 50),
+        { ...piece('bapec', 102, 232, 25, { italic: true }), fontName: 'italic' },
+        piece('model are shown. (Right) The same spectrum,', 131, 232, 258),
+        plot('Energy (keV)', 160, 228, 53),
+        plot('Energy (keV)', 310, 228, 53),
+      ]),
+      lineFrom([piece('zoomed into the iron line.', 48, 244, 116)]),
+      lineFrom([piece('Alt text: The panels show spectra and residuals.', 48, 256, 310)]),
+    ];
+    const layout = layoutPage(lines);
+
+    expect(
+      layout.blocks.filter((block) => block.role === 'caption').map((block) => block.text),
+    ).toEqual([
+      'Fig. 2. The instrument spectrum for the central galaxy. (Left) Observed data and the best-fit bapec model are shown. (Right) The same spectrum, zoomed into the iron line.',
+    ]);
+    expect(layout.blocks.some((block) => block.text.startsWith('Alt text:'))).toBe(true);
+    expect(
+      layout.skipped.filter((block) => block.role === 'figure-label').map((block) => block.text),
+    ).toEqual(['2', '6.6', 'Energy (keV)', 'Energy (keV)']);
+    expect(orphanLineCount(lines, layout)).toBe(0);
+  });
+
+  it('splits off a small repeated legend but retains a short uppercase caption ending', () => {
+    const lines = [
+      lineFrom([
+        piece('Figure 5: Candidate-neighbor selection strategies used by', 54, 186, 241),
+        { ...piece('Candidate neighbors', 90, 186, 41, { em: 5 }), fontName: 'legend-left' },
+        { ...piece('Candidate neighbors', 96, 186, 41, { em: 5 }), fontName: 'legend-right' },
+      ]),
+      lineFrom([
+        piece('NAP and FNAP.', 54, 198, 64),
+        { ...piece('Non-Isolated Nodes', 90, 196, 38, { em: 5 }), fontName: 'legend-left' },
+      ]),
+    ];
+    const layout = layoutPage(lines);
+
+    expect(layout.blocks.map((block) => [block.role, block.text])).toEqual([
+      ['caption', 'Figure 5: Candidate-neighbor selection strategies used by NAP and FNAP.'],
+    ]);
+    expect(orphanLineCount(lines, layout)).toBe(0);
+  });
+
+  it.each([
+    { position: 'above', baseline: 190, order: ['caption', 'prose', 'prose'] },
+    { position: 'below', baseline: 330, order: ['prose', 'prose', 'caption'] },
+  ])(
+    'recovers a full-width caption with mixed fonts $position two columns of prose',
+    ({ baseline, order }) => {
+      const lines = [
+        lineFrom([
+          piece('Figure 4: Comparison of the measured spectrum and the', 49, baseline, 228),
+          { ...piece('bapec', 281, baseline, 26, { italic: true }), fontName: 'italic' },
+          piece('model across both panels.', 311, baseline, 260),
+          { ...piece('Energy (keV)', 98, baseline - 2, 54), fontName: 'plot' },
+          { ...piece('Energy (keV)', 360, baseline - 2, 54), fontName: 'plot' },
+        ]),
+        lineFrom([
+          piece('(Right)', 49, baseline + 12, 34, { bold: true }),
+          piece('Detail of the iron line.', 87, baseline + 12, 106),
+        ]),
+        ...groupLines([
+          piece('Language modeling is a long-standing research topic', 49, 260, 252),
+          piece('that dates back to the 1950s, and the field has', 49, 272, 252),
+          piece('and the systems people build with them, in one place.', 319, 260, 252),
+          piece('These models are large-scale and pre-trained on text.', 319, 272, 252),
+        ]),
+      ];
+      const layout = layoutPage(lines, { images: [] }, { width: 620, height: 792, index: 3 });
+      const caption = layout.blocks.find((block) => block.role === 'caption');
+
+      expect(caption?.text).toBe(
+        'Figure 4: Comparison of the measured spectrum and the bapec model across both panels. (Right) Detail of the iron line.',
+      );
+      expect(caption?.column).toBe(-1);
+      expect(layout.blocks.map((block) => block.role)).toEqual(order);
+      expect(
+        layout.blocks.filter((block) => block.role === 'prose').map((block) => block.box.x),
+      ).toEqual([49, 319]);
+      expect(layout.skipped.filter((block) => block.role === 'figure-label')).toHaveLength(2);
+      expect(orphanLineCount(lines, layout)).toBe(0);
+    },
+  );
+
+  it.each([
+    { spacing: 'without an established interval', baseline: 202, opening: false },
+    { spacing: 'at the same established interval', baseline: 214, opening: true },
+    { spacing: 'after the interval increases', baseline: 216, opening: true },
+  ])('keeps an aligned body paragraph separate $spacing', ({ baseline, opening }) => {
+    const caption = 'Figure 6: The measured spectra fill the measure.';
+    const body = 'This body paragraph must not join the caption.';
+    const lines = [
+      lineFrom([
+        piece(opening ? 'Figure 6: The measured spectra' : caption, 49, 190, 500),
+        { ...piece('Energy (keV)', 98, 188, 54), fontName: 'plot' },
+        { ...piece('Energy (keV)', 360, 188, 54), fontName: 'plot' },
+      ]),
+      ...(opening ? [lineFrom([piece('fill the measure.', 49, 202, 500)])] : []),
+      lineFrom([piece(body, 49, baseline, 280)]),
+    ];
+    const layout = layoutPage(lines);
+
+    expect(layout.blocks.map((block) => [block.role, block.text])).toEqual([
+      ['caption', caption],
+      ['prose', body],
+    ]);
+    expect(layout.skipped.filter((block) => block.role === 'figure-label')).toHaveLength(2);
+    expect(orphanLineCount(lines, layout)).toBe(0);
+  });
+
+  it.each(['overlapping plot text', 'a hanging indent', 'larger body text below'])(
+    'keeps a second caption sentence at ordinary leading with %s',
+    (evidence) => {
+      const first = 'Figure 7: The measured spectrum fills the first measure.';
+      const last = 'The best-fit model is shown with residuals below.';
+      const left = 49;
+      const hanging = evidence === 'a hanging indent';
+      const largerBody = evidence === 'larger body text below';
+      const plot = (text: string, x: number, baseline: number) => ({
+        ...piece(text, x, baseline, 54),
+        fontName: 'plot',
+      });
+      const lines = [
+        lineFrom([
+          ...(hanging
+            ? [
+                piece('Figure 7:', left, 190, 35, { bold: true }),
+                piece('The measured spectrum fills the first measure.', 88, 190, 461),
+              ]
+            : [piece(first, left, 190, 500)]),
+          plot('Energy (keV)', 98, 188),
+          plot('Energy (keV)', 360, 188),
+        ]),
+        lineFrom([
+          piece(last, hanging ? 88 : left, 202, 280),
+          ...(evidence === 'overlapping plot text' ? [plot('Residuals', 100, 201)] : []),
+        ]),
+        lineFrom([
+          piece('The discussion continues in the main text.', left, 216, 300, {
+            em: largerBody ? 12 : 10,
+          }),
+        ]),
+        ...(largerBody
+          ? [
+              lineFrom([
+                piece('The body explains how the measurements were obtained.', left, 230, 320, {
+                  em: 12,
+                }),
+              ]),
+            ]
+          : []),
+      ];
+      const layout = layoutPage(lines);
+
+      expect(
+        layout.blocks.filter((block) => block.role === 'caption').map((block) => block.text),
+      ).toEqual([`${first} ${last}`]);
+      expect(
+        layout.blocks.some(
+          (block) =>
+            block.role !== 'caption' &&
+            block.text.startsWith('The discussion continues in the main text.'),
+        ),
+      ).toBe(true);
+      expect(orphanLineCount(lines, layout)).toBe(0);
+    },
+  );
+
+  it('does not remove an inline alternate font without repeated overlapping labels', () => {
+    const lines = [
+      lineFrom([
+        piece('Figure 5: The estimates for the main', 54, 186, 160),
+        { ...piece('energy band', 218, 186, 59, { italic: true }), fontName: 'italic' },
+        piece('are shown.', 281, 186, 47),
+      ]),
+    ];
+    const layout = layoutPage(lines);
+
+    expect(layout.blocks.map((block) => block.text)).toEqual([
+      'Figure 5: The estimates for the main energy band are shown.',
+    ]);
+    expect(layout.skipped).toHaveLength(0);
+  });
+});
 
 describe('groupLines', () => {
   it('puts pieces on one baseline into one line', () => {
@@ -553,6 +752,75 @@ describe('layoutPage', () => {
     expect(layout.blocks[0]?.role).toBe('heading');
     expect(layout.blocks[0]?.text).toBe('1. Introduction');
     expect(layout.blocks[1]?.text).toBe('A reader who wants an article and reads on for a while.');
+  });
+
+  it.each([
+    ['6 Theoretical Analysis', '6.1 Communication Cost', true],
+    ['6 理論解析', '6.1 通信コスト', true],
+    ['6 Reconstruction', '6.1 3D Reconstruction', true],
+    ['6 Clustering', '6.1 k-Means', true],
+    ['3 SEMREUSE: SYSTEM DESIGN', '3.1 Framework Overview', true],
+    ['8 DISCUSSION & FUTURE WORK', '8.1 Generalization & Limitations', true],
+    ['1 A Section Title', '12 Models in Practice', false],
+  ])('tests the numbered heading boundary between %s and %s', (parent, next, separate) => {
+    const lines = groupLines([
+      piece('The first paragraph sets out the purpose of this experiment.', 40, 82, 240, { em: 9 }),
+      piece(parent, 40, 100, 119, { em: 10.9 }),
+      piece(next, 40, 115.7, 133, { em: 10.9 }),
+      piece('The analysis describes the cost of a single query.', 40, 135, 240, { em: 9 }),
+      piece('It compares its cost with that of the original technique.', 40, 146, 235, { em: 9 }),
+    ]);
+    const { blocks } = layoutPage(lines);
+    expect(blocks.filter(({ role }) => role === 'heading').map(({ text }) => text)).toEqual(
+      separate ? [parent, next] : [`${parent} ${next}`],
+    );
+  });
+
+  it('translates a numbered parent heading when spacing already separates its subsection', () => {
+    const parent = '3 SEMREUSE: SYSTEM DESIGN';
+    const child = '3.1 Framework Overview';
+    const lines = groupLines([
+      piece('The first paragraph sets out the purpose of this experiment.', 40, 87, 240, { em: 9 }),
+      piece(parent, 40, 100, 119, { em: 10.9 }),
+      piece(child, 40, 117, 133, { em: 10.9 }),
+      piece('The analysis describes the cost of a single query.', 40, 130, 240, { em: 9 }),
+      piece('It compares its cost with that of the original technique.', 40, 141, 235, { em: 9 }),
+      piece('It compares the systems across several measured examples.', 40, 152, 235, { em: 9 }),
+      piece('Finally it reports the measured accuracy of each method.', 40, 163, 232, { em: 9 }),
+    ]);
+    const { blocks } = layoutPage(lines);
+    expect(blocks.filter(({ role }) => role === 'heading').map(({ text }) => text)).toEqual([
+      parent,
+      child,
+    ]);
+  });
+
+  it('still keeps an unpaired numbered row of values out of translation', () => {
+    const text = '3 TS 0.87 0.62 0.58';
+    const lines = groupLines([
+      piece('The first paragraph sets out the purpose of this experiment.', 40, 82, 240, { em: 9 }),
+      piece(text, 40, 100, 119, { em: 10.9 }),
+      piece('The analysis describes the cost of a single query.', 40, 124, 240, { em: 9 }),
+      piece('It compares its cost with that of the original technique.', 40, 135, 235, { em: 9 }),
+    ]);
+    const { blocks, skipped } = layoutPage(lines);
+    expect(blocks.some((block) => block.text.includes(text))).toBe(false);
+    expect(skipped.some((block) => block.text === text)).toBe(true);
+  });
+
+  it('keeps a wrapped parent heading together and separates the following subsection', () => {
+    const lines = groupLines([
+      piece('3.2 A Longer Section Title', 40, 100, 155, { em: 11 }),
+      piece('That Wraps Onto Another Line', 40, 114, 155, { em: 11 }),
+      piece('3.2.1 Results of the Experiment', 40, 128, 158, { em: 11 }),
+      piece('The discussion starts with a description of the test.', 40, 152, 250),
+      piece('It continues with the results below.', 40, 164, 180),
+    ]);
+    const { blocks } = layoutPage(lines);
+    expect(blocks.filter(({ role }) => role === 'heading').map(({ text }) => text)).toEqual([
+      '3.2 A Longer Section Title That Wraps Onto Another Line',
+      '3.2.1 Results of the Experiment',
+    ]);
   });
 
   it('reports the body size as the size most letters are set in', () => {

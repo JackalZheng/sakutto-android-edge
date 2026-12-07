@@ -1,0 +1,19 @@
+{
+  "skipLink.label": "本文へ移動",
+  "search.label": "検索",
+  "search.cancelLabel": "キャンセル",
+  "themeSelect.accessibleLabel": "テーマを選択",
+  "themeSelect.dark": "ダーク",
+  "themeSelect.light": "ライト",
+  "themeSelect.auto": "自動",
+  "languageSelect.accessibleLabel": "言語を選択",
+  "menuButton.accessibleLabel": "メニュー",
+  "sidebarNav.accessibleLabel": "ドキュメント",
+  "tableOfContents.onThisPage": "このページの内容",
+  "tableOfContents.overview": "概要",
+  "i18n.untranslatedContent": "このページはまだこの言語に翻訳されていません。",
+  "page.editLink": "このページを編集",
+  "page.lastUpdated": "最終更新:",
+  "page.previousLink": "前へ",
+  "page.nextLink": "次へ"
+}

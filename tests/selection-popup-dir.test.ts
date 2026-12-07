@@ -15,6 +15,8 @@ const labels: OverlayLabels = {
   selectionCopied: 'コピーしました',
   selectionCopyFailed: 'コピーできませんでした。',
   close: '閉じる',
+  barHide: 'ページ翻訳バーを隠す',
+  barHidden: 'ページ翻訳バーを隠しました。設定で再表示できます。',
   bilingualOn: '対訳オン',
   replaceOn: '置換オン',
   barLabel: '翻訳の進み具合',

@@ -336,6 +336,8 @@ function overlayLabels(): OverlayLabels {
     selectionCopied: t('selectionCopied'),
     selectionCopyFailed: t('selectionCopyFailed'),
     close: t('close'),
+    barHide: t('pageBarHide'),
+    barHidden: t('pageBarHidden'),
     bilingualOn: t('displayNowBilingual'),
     replaceOn: t('displayNowReplace'),
     barLabel: t('pageProgressLabel'),
@@ -560,6 +562,7 @@ export function contentMain(): void {
     }
     let liveSettings = settings;
     let popupWidthWrite = 0;
+    let pageBarWrite = 0;
     engineSource = settings.engineSource;
     const readModelStatus = async (): Promise<boolean> => {
       if (checkInvalidated()) return false;
@@ -590,6 +593,11 @@ export function contentMain(): void {
         popupWidthWrite += 1;
         liveSettings = { ...liveSettings, translationPopupWidth: width };
         void saveSettings({ translationPopupWidth: width });
+      },
+      onBarDismiss: () => {
+        pageBarWrite += 1;
+        liveSettings = { ...liveSettings, showPageBar: false };
+        void saveSettings({ showPageBar: false });
       },
       pageKey: (event) =>
         allSitesAccess &&
@@ -767,6 +775,7 @@ export function contentMain(): void {
       const writeId = captionDisplayWrite;
       const positionWriteId = captionPositionWrite;
       const popupWidthId = popupWidthWrite;
+      const pageBarId = pageBarWrite;
       const mailLanguagesId = mailLanguagesWrite;
       let nextSettings: Settings;
       let nextRule: SiteRule;
@@ -789,6 +798,8 @@ export function contentMain(): void {
         popupWidthId === popupWidthWrite
           ? nextSettings.translationPopupWidth
           : liveSettings.translationPopupWidth;
+      const showPageBar =
+        pageBarId === pageBarWrite ? nextSettings.showPageBar : liveSettings.showPageBar;
       const gmailAutoTranslateLangs =
         mailLanguagesId === mailLanguagesWrite
           ? nextSettings.gmailAutoTranslateLangs
@@ -800,6 +811,7 @@ export function contentMain(): void {
       liveSettings = {
         ...nextSettings,
         translationPopupWidth: popupWidth,
+        showPageBar,
         videoCaptionDisplay: display,
         videoCaptionPositions: positions,
         gmailAutoTranslateLangs,

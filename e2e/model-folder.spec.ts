@@ -25,8 +25,8 @@ const PICKER_HINT =
   'After you press start, a folder dialog opens in Documents. Create or choose Documents/Sakutto, or choose the existing folder if another browser already has the models. Any folder you can write to also works.';
 const FOLDER_RADIO = 'Use a shared model folder (Chromium browsers)';
 const BROWSER_RADIO = 'Save in this browser';
-const SETTINGS_FOLDER_RADIO = 'Shared folder';
-const SETTINGS_BROWSER_RADIO = 'In this browser';
+const SETTINGS_FOLDER_OPTION = 'Shared folder';
+const SETTINGS_BROWSER_OPTION = 'In this browser';
 const STORAGE_LEGEND = 'Where to save the model';
 const MOVE_DONE = 'The models are now stored in the shared folder.';
 const COPY_DONE = 'The models are now stored in this browser.';
@@ -39,18 +39,18 @@ test.describe('shared model folder', () => {
     const extension = await loadExtension('en-US');
     try {
       const page = await extension.context.newPage();
-      await page.goto(`chrome-extension://${extension.extensionId}/options.html`);
-      await expect(page.getByRole('group', { name: STORAGE_LEGEND })).toBeVisible();
+      await page.goto(`chrome-extension://${extension.extensionId}/options.html#s-model`);
+      await expect(storageSelect(page)).toBeVisible();
+      await page.locator('#model-folder summary').click();
       await expect(
-        page.getByText('Choose where the model is stored. Existing models move with the choice.'),
+        page.getByText('When asked, choose "Allow on every visit" in Chrome'),
       ).toBeVisible();
       await expect(page.getByText('A shared folder means:')).toBeVisible();
       await expect(
         page.getByText('One copy on disk, so you save space (573 MB / 1.81 GB).'),
       ).toBeVisible();
-      const folderRadio = page.getByRole('radio', { name: SETTINGS_FOLDER_RADIO });
-      const browserRadio = page.getByRole('radio', { name: SETTINGS_BROWSER_RADIO });
-      await expect(browserRadio).toBeChecked();
+      const storage = storageSelect(page);
+      await expect(storage).toHaveValue('browser');
       await plantLicenseConsent(page);
 
       const official = getModel(DEFAULT_MODEL_ID).file;
@@ -73,7 +73,7 @@ test.describe('shared model folder', () => {
         };
       }, official);
 
-      await folderRadio.check();
+      await storage.selectOption({ label: SETTINGS_FOLDER_OPTION });
       expect(
         await page.evaluate(() => (globalThis as { __sakuttoPicker?: unknown }).__sakuttoPicker),
       ).toEqual({
@@ -86,7 +86,7 @@ test.describe('shared model folder', () => {
       await expect(alert).toHaveText(
         `The file ${official} is not the official PLaMo model, so Sakutto will not use it.`,
       );
-      await expect(folderRadio).toBeChecked();
+      await expect(storage).toHaveValue('folder');
       await expect(
         page.getByText(
           'The model could not be moved to the shared folder. The browser copy was kept.',
@@ -102,7 +102,7 @@ test.describe('shared model folder', () => {
     const extension = await loadExtension('en-US');
     try {
       const page = await extension.context.newPage();
-      await page.goto(`chrome-extension://${extension.extensionId}/options.html`);
+      await page.goto(`chrome-extension://${extension.extensionId}/options.html#s-model`);
       await plantLicenseConsent(page);
       await page.evaluate(async () => {
         const root = await navigator.storage.getDirectory();
@@ -113,9 +113,9 @@ test.describe('shared model folder', () => {
           }
         ).showDirectoryPicker = async () => documents;
       });
-      await page.getByRole('radio', { name: SETTINGS_FOLDER_RADIO }).check();
+      await storageSelect(page).selectOption({ label: SETTINGS_FOLDER_OPTION });
       await expect(page.getByText(MOVE_DONE)).toBeVisible({ timeout: 30_000 });
-      await expect(page.getByRole('radio', { name: SETTINGS_FOLDER_RADIO })).toBeChecked();
+      await expect(storageSelect(page)).toHaveValue('folder');
       await expect
         .poll(async () => directoryExists(page, ['Documents', 'Sakutto', 'sakutto-models']), {
           timeout: 15_000,
@@ -139,11 +139,11 @@ test.describe('shared model folder', () => {
       await planter.close();
 
       const page = await extension.context.newPage();
-      await page.goto(`chrome-extension://${extension.extensionId}/options.html`);
+      await page.goto(`chrome-extension://${extension.extensionId}/options.html#s-model`);
       await plantLicenseConsent(page);
       await mockEmptySharedFolder(page);
-      await expect(page.getByRole('radio', { name: SETTINGS_BROWSER_RADIO })).toBeChecked();
-      await page.getByRole('radio', { name: SETTINGS_FOLDER_RADIO }).check();
+      await expect(storageSelect(page)).toHaveValue('browser');
+      await storageSelect(page).selectOption({ label: SETTINGS_FOLDER_OPTION });
       await expect(page.getByText(MOVE_DONE)).toBeVisible({ timeout: 180_000 });
       await expect
         .poll(async () => readSharedFolder(page), { timeout: 30_000 })
@@ -182,11 +182,11 @@ test.describe('shared model folder', () => {
       await planter.close();
 
       const page = await extension.context.newPage();
-      await page.goto(`chrome-extension://${extension.extensionId}/options.html`);
+      await page.goto(`chrome-extension://${extension.extensionId}/options.html#s-model`);
       await plantLicenseConsent(page);
-      const folderRadio = page.getByRole('radio', { name: SETTINGS_FOLDER_RADIO });
-      await expect(folderRadio).toBeChecked({ timeout: 30_000 });
-      await page.getByRole('radio', { name: SETTINGS_BROWSER_RADIO }).check();
+      const storage = storageSelect(page);
+      await expect(storage).toHaveValue('folder', { timeout: 30_000 });
+      await storage.selectOption({ label: SETTINGS_BROWSER_OPTION });
       await expect(page.getByText(COPY_DONE)).toBeVisible({ timeout: 180_000 });
       await expect
         .poll(async () => readSharedFolder(page), { timeout: 30_000 })
@@ -217,13 +217,11 @@ test.describe('shared model folder', () => {
       await planter.close();
 
       const page = await extension.context.newPage();
-      await page.goto(`chrome-extension://${extension.extensionId}/options.html`);
+      await page.goto(`chrome-extension://${extension.extensionId}/options.html#s-model`);
       await plantLicenseConsent(page);
-      const browserRadio = page.getByRole('radio', { name: SETTINGS_BROWSER_RADIO });
-      await expect(page.getByRole('radio', { name: SETTINGS_FOLDER_RADIO })).toBeChecked({
-        timeout: 30_000,
-      });
-      await browserRadio.check();
+      const storage = storageSelect(page);
+      await expect(storage).toHaveValue('folder', { timeout: 30_000 });
+      await storage.selectOption({ label: SETTINGS_BROWSER_OPTION });
       await expect(page.getByText(NO_MODELS)).toBeVisible({ timeout: 30_000 });
       await expect(page.getByText(COPY_DONE)).toHaveCount(0);
       await expect
@@ -463,7 +461,7 @@ test.describe('shared model folder', () => {
     const extension = await loadExtension('en-US');
     try {
       const page = await extension.context.newPage();
-      await page.goto(`chrome-extension://${extension.extensionId}/options.html`);
+      await page.goto(`chrome-extension://${extension.extensionId}/options.html#s-model`);
       await plantLicenseConsent(page);
       await page.evaluate(() => {
         (
@@ -474,9 +472,9 @@ test.describe('shared model folder', () => {
           throw new DOMException('The user aborted a request.', 'AbortError');
         };
       });
-      await page.getByRole('radio', { name: SETTINGS_FOLDER_RADIO }).click();
-      await expect(page.getByRole('radio', { name: SETTINGS_BROWSER_RADIO })).toBeChecked();
-      await expect(page.getByRole('radio', { name: SETTINGS_FOLDER_RADIO })).not.toBeChecked();
+      await storageSelect(page).selectOption({ label: SETTINGS_FOLDER_OPTION });
+      await expect(storageSelect(page)).toHaveValue('browser');
+      await expect(storageSelect(page)).not.toHaveValue('folder');
       await expect(
         page.getByText(
           'The model could not be moved to the shared folder. The browser copy was kept.',
@@ -622,8 +620,8 @@ test.describe('shared model folder', () => {
         await popup.close();
 
         const options = await extension.context.newPage();
-        await options.goto(`chrome-extension://${extension.extensionId}/options.html`);
-        await expect(options.getByRole('group', { name: STORAGE_LEGEND })).toBeVisible();
+        await options.goto(`chrome-extension://${extension.extensionId}/options.html#s-model`);
+        await expect(storageSelect(options)).toBeVisible();
         await pickFolderInSettings(options);
         await expect
           .poll(async () => readSharedFolder(options), { timeout: 180_000 })
@@ -675,9 +673,11 @@ test.describe('shared model folder', () => {
       await popup.close();
 
       const options = await extension.context.newPage();
-      await options.goto(`chrome-extension://${extension.extensionId}/options.html`);
-      await expect(options.getByRole('group', { name: STORAGE_LEGEND })).toBeVisible();
-      await expect(options.getByRole('radio', { name: SETTINGS_FOLDER_RADIO })).toBeVisible();
+      await options.goto(`chrome-extension://${extension.extensionId}/options.html#s-model`);
+      await expect(storageSelect(options)).toBeVisible();
+      await expect(storageSelect(options).locator('option[value="folder"]')).toHaveText(
+        SETTINGS_FOLDER_OPTION,
+      );
       await expectNoPopupMovePrompt(options);
       await options.close();
     } finally {
@@ -707,9 +707,11 @@ test.describe('shared model folder', () => {
       await planter.close();
 
       const page = await extension.context.newPage();
-      await page.goto(`chrome-extension://${extension.extensionId}/options.html`);
-      await expect(page.getByRole('group', { name: STORAGE_LEGEND })).toBeVisible();
-      await expect(page.getByRole('radio', { name: SETTINGS_FOLDER_RADIO })).toBeVisible();
+      await page.goto(`chrome-extension://${extension.extensionId}/options.html#s-model`);
+      await expect(storageSelect(page)).toBeVisible();
+      await expect(storageSelect(page).locator('option[value="folder"]')).toHaveText(
+        SETTINGS_FOLDER_OPTION,
+      );
       await expectNoPopupMovePrompt(page);
       await page.close();
     } finally {
@@ -727,7 +729,7 @@ test.describe('shared model folder', () => {
       await planter.close();
 
       const options = await extension.context.newPage();
-      await options.goto(`chrome-extension://${extension.extensionId}/options.html`);
+      await options.goto(`chrome-extension://${extension.extensionId}/options.html#s-model`);
       await pickFolderInSettings(options);
       expect(
         await options.evaluate(() => (globalThis as { __sakuttoPicker?: unknown }).__sakuttoPicker),
@@ -772,10 +774,10 @@ test.describe('shared model folder', () => {
     const hits = await interceptGguf(extension, 'hang');
     try {
       const options = await extension.context.newPage();
-      await options.goto(`chrome-extension://${extension.extensionId}/options.html`);
+      await options.goto(`chrome-extension://${extension.extensionId}/options.html#s-model`);
       await plantLicenseConsent(options);
       await plantVerifiedSharedModel(options);
-      await options.getByRole('radio', { name: SETTINGS_FOLDER_RADIO }).check();
+      await storageSelect(options).selectOption({ label: SETTINGS_FOLDER_OPTION });
       await expect
         .poll(async () => readSharedFolder(options), { timeout: 30_000 })
         .toMatchObject({ configured: true, permission: 'granted' });
@@ -783,7 +785,7 @@ test.describe('shared model folder', () => {
       await setPermissionOverride(options, 'prompt');
       await reloadFolder(options);
       await options.reload();
-      await expect(options.getByRole('group', { name: STORAGE_LEGEND })).toBeVisible();
+      await expect(storageSelect(options)).toBeVisible();
       // A tab reload only queries. It must not turn the mocked prompt into a silent grant.
       await expect
         .poll(async () => readSharedFolder(options), { timeout: 15_000 })
@@ -828,10 +830,10 @@ test.describe('shared model folder', () => {
     const extension = await loadExtension('en-US');
     try {
       const options = await extension.context.newPage();
-      await options.goto(`chrome-extension://${extension.extensionId}/options.html`);
+      await options.goto(`chrome-extension://${extension.extensionId}/options.html#s-model`);
       await plantLicenseConsent(options);
       await mockEmptySharedFolder(options);
-      await options.getByRole('radio', { name: SETTINGS_FOLDER_RADIO }).check();
+      await storageSelect(options).selectOption({ label: SETTINGS_FOLDER_OPTION });
       await expect
         .poll(async () => readSharedFolder(options), { timeout: 30_000 })
         .toMatchObject({ configured: true });
@@ -839,7 +841,7 @@ test.describe('shared model folder', () => {
       await setPermissionOverride(options, 'denied');
       await reloadFolder(options);
       await options.reload();
-      await expect(options.getByRole('group', { name: STORAGE_LEGEND })).toBeVisible();
+      await expect(storageSelect(options)).toBeVisible();
       const allow = options.getByRole('button', { name: ALLOW_FOLDER_ACCESS });
       await expect(allow).toBeVisible();
 
@@ -925,10 +927,14 @@ async function expectNoPopupMovePrompt(page: Page): Promise<void> {
   await expect(page.getByRole('button', { name: 'Move to a shared folder' })).toHaveCount(0);
 }
 
+function storageSelect(page: Page) {
+  return page.getByRole('combobox', { name: STORAGE_LEGEND });
+}
+
 async function pickFolderInSettings(page: Page): Promise<void> {
   await plantLicenseConsent(page);
   await mockEmptySharedFolder(page);
-  await page.getByRole('radio', { name: SETTINGS_FOLDER_RADIO }).check();
+  await storageSelect(page).selectOption({ label: SETTINGS_FOLDER_OPTION });
 }
 
 async function plantLicenseConsent(page: Page): Promise<void> {

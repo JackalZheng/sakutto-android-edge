@@ -29,6 +29,7 @@ PLaMo が対応する 53 言語では、訳文はすべて PLaMo が生成しま
 - [プライバシー](#プライバシー)
 - [権限](#権限)
 - [開発](#開発)
+- [ライブラリ](#ライブラリ)
 - [貢献](#貢献)
 - [支援](#支援)
 - [コントリビューター](#コントリビューター)
@@ -120,11 +121,11 @@ PLaMo が対応する 53 言語では、訳文はすべて PLaMo が生成しま
   <tr>
     <td width="54%" valign="top">
       <h3>ローカル OpenAI 互換サーバー（実験的）</h3>
-      <p>設定から、PLaMo のリクエストをこの端末上の OpenAI 互換サーバーへ向けられます。<code>mlx_lm.server</code>、LM Studio、<code>llama-server</code> 系のツールなどが使えます。対応するのは PLaMo のモデルだけです。</p>
-      <p>Sakutto の PFML3 プロンプトを raw の <code>/v1/completions</code> に送ります。chat completions は使いません。精度は保証されず、内蔵エンジンと訳が異なることや、誤訳が出ることがあります。既定は組み込みエンジンのままです。</p>
+      <p>設定から、PLaMo のリクエストをこの端末上の OpenAI 互換サーバーへ向けられます。<code>mlx_lm.server</code>、LM Studio、Ollama、<code>llama-server</code> 系のツールなどが使えます。対応するのは PLaMo のモデルだけです。</p>
+      <p>Sakutto の PFML3 プロンプトを raw の <code>/v1/completions</code> に送り、Ollama では raw の <code>/api/generate</code> を使います。chat completions は使いません。Ollama では <code>OLLAMA_ORIGINS</code> でブラウザ拡張の Origin 許可も必要です。精度は保証されず、内蔵エンジンと訳が異なることや、誤訳が出ることがあります。既定は組み込みエンジンのままです。</p>
     </td>
     <td width="46%" valign="top">
-      <img src="docs/images/readme/ja/local-server.jpg" width="100%" alt="mlx_lm.server と LM Studio のプリセットがある、実験的なローカルサーバー設定">
+      <img src="docs/images/readme/ja/local-server.jpg" width="100%" alt="mlx_lm.server、LM Studio、Ollama のプリセットがある、実験的なローカルサーバー設定">
     </td>
   </tr>
 </table>
@@ -185,7 +186,17 @@ PLaMo が対応する言語では PLaMo だけを使うため、モデルの準�
 
 **ローカルの OpenAI 互換サーバーは使えますか？**
 
-実験的なオプションとして使えます。`mlx_lm.server`、LM Studio、`llama-server` 系のプロセスで、PLaMo のモデルを動かす構成が対象です。Sakutto は PFML3 プロンプトを raw の `/v1/completions` に送ります。精度は保証されず、内蔵エンジンと訳が異なることがあります。設計とモデルの固定は [docs/design/mlx-backend.md](docs/design/mlx-backend.md)、Mac での計測は [bench/README.md](bench/README.md) にあります。
+実験的なオプションとして使えます。`mlx_lm.server`、LM Studio、Ollama、`llama-server` 系のプロセスで、PLaMo のモデルを動かす構成が対象です。Sakutto は PFML3 プロンプトを raw の `/v1/completions` に送り、Ollama を検出した場合は raw の `/api/generate` を使います。Ollama 側では `OLLAMA_ORIGINS` でブラウザ拡張の Origin を許可する必要があります。未設定では `/api/generate` が 403 になります。Linux では `sudo systemctl edit ollama` を開き、`[Service]` と `Environment="OLLAMA_ORIGINS=chrome-extension://mhlbjjijfkoghmcjndgdimhdlfkhadfl"`（Chrome Web Store 版。Firefox や開発版では Sakutto のエラーに出る正確な Origin を使用）を書いてから、`sudo systemctl daemon-reload && sudo systemctl restart ollama` を実行します。macOS と Windows でも同じ変数を使いますが、サービス/アプリの再起動方法は [Ollama FAQ](https://docs.ollama.com/faq) を見てください。
+
+固定した GGUF を Ollama に読み込むには、GGUF と同じフォルダに `Modelfile` を作り、次のように書きます。
+
+```dockerfile
+FROM ./plamo-3-translate-0.8b-Q4_K_M.gguf
+```
+
+`ollama create plamo-translate -f Modelfile` を実行し、設定のモデル名に `plamo-translate` を入力します。コンテキスト長を変えるには、Modelfile に `PARAMETER num_ctx <サイズ>` を追加するか、Ollama を起動する前に `OLLAMA_CONTEXT_LENGTH` を設定します。Sakutto は `num_ctx` を送りません。Sakutto が使う 2048 トークンの範囲には、既定の 4096 で足ります。
+
+精度は保証されず、内蔵エンジンと訳が異なることがあります。設計とモデルの固定は [docs/design/mlx-backend.md](docs/design/mlx-backend.md)、Mac での計測は [bench/README.md](bench/README.md) にあります。
 
 **PDF はどうなりますか？**
 
@@ -218,7 +229,7 @@ PDF を開いて、ポップアップか右クリックメニューから **こ�
 | `scripting`        | 翻訳を依頼したタブに content script を注入します。                         |
 | `contextMenus`     | 右クリックメニューにページ・選択範囲・画像・PDF の翻訳を追加します。       |
 
-リリース版ではインストール時のホスト権限を要求しません。`https://*/*` と `http://*/*` の任意ホスト権限は、あるサイトの自動翻訳をオンにしたとき、動画の字幕翻訳を有効にしたとき、独自の字幕サイトを追加したとき、または Gmail / Outlook のメールバナーを有効にしたときだけ要求します。すべてのサイトへの権限は要求しません。PDF リーダーは権限を追加しません。`activeTab` で認められた取得元からファイルを読むだけです。ローカルサーバーへのアクセスも任意です。
+リリース版ではインストール時のホスト権限を要求しません。`https://*/*` と `http://*/*` の任意ホスト権限は、あるサイトの自動翻訳をオンにしたとき、動画の字幕翻訳を有効にしたとき、独自の字幕サイトを追加したとき、または Gmail / Outlook のメールバナーを有効にしたときだけ要求します。すべてのサイトへの権限は要求しません。PDF リーダーは権限を追加しません。`activeTab` で認められた取得元からファイルを読むだけです。GitHub のプレビューページの PDF は、GitHub がファイルをダウンロードホストへリダイレクトするため、すべてのサイトへの任意の許可が必要になることがあります。ローカルサーバーへのアクセスも任意です。
 
 ## 開発
 
@@ -261,7 +272,7 @@ pnpm zip:firefox    # Firefox 用 zip。AMO のソース zip は pnpm source:fir
 
 `pnpm bench` は、ビルドした拡張機能をヘッドレスの Chromium（`--load-extension` を拒否する通常の Chrome の代わりに、Playwright の Chrome for Testing を使います）で読み込み、4 つの固定ローカルページを実際の 0.8B モデルで翻訳します。長い記事、ニュース記事、ドキュメント、クライアント側で描画するページです。最初のトークンまでの時間と出力速度を測る短いエンジン確認も行います。`--pages-only`、`--engine-only`、`--sweep`（スレッド、コンテキスト、バッチサイズ）を渡せます。モデルは SHA-256 の確認後に `bench/.cache/` へキャッシュします。先に `SAKUTTO_E2E_REAL=1 pnpm build` でビルドしてください。結果は `bench/results/` に書き出します。
 
-`pnpm bench:mock` と `pnpm bench:live` は、読者が実際に待つ時間をページ単位で測ります。[bench/pages](bench/pages) の 8 つのページは、それぞれ別のコストを切り出しています（長い記事、先頭の 1 段落と長い残り、短いカードの多数、非常に長い 1 段落、サイドバー、混在する UI、記事ヘッダー内の見出し、後から差し込まれる内容）。実行するたびに `bench/history/pages.jsonl` に追記されるので、後のコミットを同じページで前のコミットと比べられます。`pnpm bench:serve` を使うと、そのページを自分のブラウザで開けます。指標、モックと実モデルの違い、ページの追加方法は [bench/README.md](bench/README.md) にあります。
+`pnpm bench:mock` と `pnpm bench:live` は、読者が実際に待つ時間をページ単位で測ります。[bench/pages](bench/pages) の 10 個のページは、それぞれ別のコストを切り出しています（長い記事、先頭の 1 段落と長い残り、短いカードの多数、非常に長い 1 段落、サイドバー、混在する UI、記事ヘッダー内の見出し、後から差し込まれる内容、表と短いリンクが並ぶ一覧、1,200 ブロック超の長文）。実行するたびに `bench/history/pages.jsonl` に追記されるので、後のコミットを同じページで前のコミットと比べられます。`pnpm bench:serve` を使うと、そのページを自分のブラウザで開けます。指標、モックと実モデルの違い、ページの追加方法は [bench/README.md](bench/README.md) にあります。
 
 </details>
 
@@ -290,6 +301,29 @@ pnpm bench:pdf --keep-cache  # プロファイルに残った訳を再利用
 **モデルは一度だけ。** `bench/.cache/pdf-profile` が拡張機能の保存内容を保持するので、546 MB のモデルは初回だけ取得し、以降はディスクから読みます。2 回目以降は `loaded from the profile` と表示し、何も要求しません。拡張機能は毎回 `bench/.cache/ext-live` に置きます。unpacked の ID はパスから決まり、その ID で私有ファイルシステムが分かれるため、別パスから読むとプロファイルにモデルのコピーが増えます。実行結果はコピー数を出し、2 つ以上なら警告します。何もないところからやり直すときはプロファイルのディレクトリを消します。
 
 </details>
+
+## ライブラリ
+
+Sakutto の再利用できる部分は `@sakutto/*` パッケージとして npm で公開しており、ほかのアプリケーションでも必要な部分だけを使えます。主役はブラウザ拡張機能のままです。
+
+| パッケージ                                                                         | 用途                                                                                                                              |
+| ---------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| [`@sakutto/core`](https://www.npmjs.com/package/@sakutto/core)                     | ランタイムに依存しない PLaMo 翻訳パイプライン。プロンプト、バッチ処理、スケジューリング、キャッシュ、ローカルサーバーランタイム。 |
+| [`@sakutto/models`](https://www.npmjs.com/package/@sakutto/models)                 | PLaMo と PP-OCRv6 のモデルを検証してダウンロード。再開可能なストレージアダプター。                                                |
+| [`@sakutto/runtime-wllama`](https://www.npmjs.com/package/@sakutto/runtime-wllama) | Sakutto の patched wllama ビルドで PLaMo GGUF モデルを動かすブラウザランタイム。                                                  |
+| [`@sakutto/ocr`](https://www.npmjs.com/package/@sakutto/ocr)                       | 純粋な PP-OCRv6 パイプラインと ONNX Runtime Web アダプター。                                                                      |
+| [`@sakutto/pdf`](https://www.npmjs.com/package/@sakutto/pdf)                       | Sakutto の PDF リーダーから切り出した、純粋な PDF レイアウトとテキストフィットのヘルパー。                                        |
+
+| 用途                                      | インストール                                                             |
+| ----------------------------------------- | ------------------------------------------------------------------------ |
+| ブラウザで PLaMo 翻訳                     | `npm install @sakutto/core @sakutto/models @sakutto/runtime-wllama`      |
+| ブラウザで PP-OCRv6 OCR                   | `npm install @sakutto/core @sakutto/models @sakutto/ocr onnxruntime-web` |
+| OpenAI 互換ローカルサーバーのクライアント | `npm install @sakutto/core`                                              |
+| PDF レイアウトとテキストフィット          | `npm install @sakutto/pdf`                                               |
+
+[npm SDK ドキュメント](https://sakutto.jammaru.com/docs/sdk/) と、ブラウザと Node.js 向けの動く例 [examples](examples/) を参照してください。パッケージのコードは MIT ライセンスですが、モデルの重みは含まれていません。PLaMo は PLaMo Community License で配布され、モデルをダウンロードする前に利用者がライセンスを確認して同意する必要があります。
+
+各パッケージの README は [`packages/`](packages/) 配下（`packages/<name>/README.md`）にあり、設計の背景は [`docs/design/core-library.md`](docs/design/core-library.md) にあります。5 つのパッケージは同じ semver で、拡張機能とは別に Changesets で管理し、`libs-v*` タグからリリースします。手順は [`docs/RELEASING.md`](docs/RELEASING.md) にあります。
 
 ## 貢献
 

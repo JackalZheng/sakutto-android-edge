@@ -83,3 +83,4 @@ No new third-party or copyrighted material was introduced.
 
 The strength-card visuals are live, localized HTML/CSS staged in the three
 cards; no strength-card images are generated or shipped.
+

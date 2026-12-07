@@ -1,0 +1,79 @@
+---
+title: Node / ローカルサーバーで使う
+description: "@sakutto/core の OpenAI 互換ローカルサーバークライアントを使い、PFML3 プロンプトで翻訳する手順。"
+sidebar:
+  order: 4
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+
+`@sakutto/core` だけを使うと、ブラウザ推論なしで、自分のローカル推論プロセスへ翻訳リクエストを送れます。対象は OpenAI 互換の raw `/v1/completions` を提供する PLaMo サーバーです。chat completions は使いません。
+
+## 1. インストールする
+
+```sh
+npm install @sakutto/core
+```
+
+## 2. PLaMo サーバーを用意する
+
+llama.cpp 系の `llama-server`、`mlx_lm.server`、LM Studio など、PLaMo 3 Translate / PFML3 を raw completions で実行できるサーバーを起動してください。例では次の loopback アドレスを使います。
+
+```txt
+http://127.0.0.1:8080/v1
+```
+
+モデル本体は `@sakutto/core` に含まれません。モデルの取得とライセンス確認は、使うサーバー側の責任です。
+
+## 3. 翻訳クライアントを作る
+
+```ts
+import { createLocalServerTranslator } from '@sakutto/core/server';
+
+const translator = createLocalServerTranslator(
+  {
+    baseUrl: 'http://127.0.0.1:8080/v1',
+    model: 'pfnet/plamo-3-translate-0.8b',
+    apiKey: '',
+    timeoutMs: 120_000,
+    allowRemote: false,
+    parallel: 8,
+  },
+  { src: 'ja', tgt: 'en' },
+);
+
+const text = await translator.translateText('こんにちは');
+console.log(text);
+```
+
+`tgt` は必須です。`form` の既定値は `polite`、優先度は `0` です。ストリーミングの差分が必要な場合は `translator.translate()`、最終テキストだけでよい場合は `translateText()` を使います。エラーチャンクは原文を訳文のように返さず reject されます。
+
+## 4. 小さな HTTP API にする
+
+リポジトリの [`examples/node-server/server.mjs`](https://github.com/jammaru/sakutto/blob/main/examples/node-server/server.mjs) は、loopback で JSON を受け取る最小サーバーです。重要な点は次のとおりです。
+
+- `127.0.0.1` だけで待ち受ける
+- `Content-Type: application/json` を必須にする
+- ブラウザからの `Origin` ヘッダー付きリクエストを拒否する
+- クライアント側でも `allowRemote: false` にする
+
+起動例です。
+
+```sh
+npm install @sakutto/core
+PFML3_URL=http://127.0.0.1:8080/v1 npm start
+curl --json '{"text":"猫が窓のそばで眠っています。"}' http://127.0.0.1:4174/translate
+```
+
+<Aside type="caution" title="リモートURLには注意">
+  `allowRemote: false` のままにすると、loopback 以外へ文章を送る構成を防げます。リモートアドレスを許可すると、入力した文章がそのサーバーへ送信されます。開発用でも、信頼できないサーバーや共有ネットワーク上のアドレスは使わないでください。
+</Aside>
+
+## いつブラウザ SDK を選ぶか
+
+| 構成 | 向いている用途 |
+| --- | --- |
+| `@sakutto/core` + ローカルサーバー | 既存の推論サーバーがある、Node.js 側でバッチ処理したい、GPU をサーバー側で管理したい |
+| `@sakutto/runtime-wllama` + ブラウザ | アプリ内で完結させたい、ユーザーの端末でオフライン推論したい、サーバー運用を避けたい |
+
+ブラウザ側で完結させたい場合は [ブラウザで翻訳・OCRする](/docs/sdk/browser/) に進んでください。

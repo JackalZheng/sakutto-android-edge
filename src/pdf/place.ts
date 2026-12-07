@@ -15,6 +15,12 @@ export const PAGE_FOOT_MARGIN = 28;
 export const OVERLAP_AREA = 1;
 /** White space kept at a box's right edge so two columns never touch, in points. */
 const GUTTER_CLEARANCE = 4;
+const GUTTER_PAGE_FRACTION = 0.49;
+const COVER_LINE_PAD_X = 2;
+
+function leftColumnPaintCap(gutter: number): number {
+  return gutter + COVER_LINE_PAD_X;
+}
 
 /**
  * A central gap at most this wide can be ordinary justified word spacing. Using the OCR
@@ -159,7 +165,7 @@ export function fitTranslation(
   translation: string,
   target: PlaceRequest['target'],
   measure: (text: string, size: number) => number,
-  obstacles: readonly Box[],
+  obstacles: readonly PlacementObstacle[],
   pageWidth: number,
   pageHeight: number,
 ): FitResult {
@@ -175,7 +181,11 @@ export function fitTranslation(
   const room = block.room.width > 0 ? block.room.width : block.box.width;
   const expandedWidth =
     pageWidth > 0 && columnCap === null && width > Math.min(room, block.box.width);
-  const fitAt = (width: number, singleLine = block.singleLine): FitResult => ({
+  const fitAt = (
+    width: number,
+    singleLine = block.singleLine,
+    compactLabel = false,
+  ): FitResult => ({
     ...fitText(
       {
         box: fitBox(block, width),
@@ -186,6 +196,7 @@ export function fitTranslation(
         measure,
         role: block.role,
         singleLine,
+        ...(compactLabel ? { compactLabel } : {}),
         ...(block.floatInset ? { floatInset: block.floatInset } : {}),
       },
       translation,
@@ -203,6 +214,54 @@ export function fitTranslation(
     lineOverflows(fit, limit, (text) => measure(text, fit.fontSize))
   ) {
     fit = fitAt(Math.max(1, limit));
+  }
+
+  // Small diagram labels already span two source rows. A more compact retry can use those
+  // rows without borrowing space from the drawing or shrinking a neighbouring table cell.
+  if (
+    !fit.fits &&
+    target === 'ja' &&
+    block.role === 'label' &&
+    block.tableCell !== true &&
+    block.writing === 0 &&
+    block.singleLine !== true &&
+    block.lines.length === 2 &&
+    block.fontSize <= 9
+  ) {
+    // The source ink already occupies this width. A gutter estimate may shave off the
+    // last part of the label even when the actual neighbouring boxes leave it clear.
+    const compactWidth = block.box.width;
+    const compactLimit = columnRefitEligible(block, pageWidth)
+      ? paintLineLimit(block, compactWidth, drawnX, pageWidth, false)
+      : compactWidth;
+    const compact = {
+      ...fitAt(Math.max(1, Math.min(compactWidth, compactLimit)), false, true),
+      expandedWidth: false,
+    };
+    if (
+      compact.fits &&
+      !lineOverflows(compact, compact.width, (text) => measure(text, compact.fontSize))
+    ) {
+      const drawn = drawnBox(block, compact, compact.width, pageWidth);
+      const core = { ...drawn, height: Math.max(block.box.height, compact.height) };
+      if (
+        !obstacles.some((obstacle) => {
+          if (obstacle === block.box || intersectionArea(core, obstacle) < OVERLAP_AREA) {
+            return false;
+          }
+          // The artwork behind an existing label is safe to cover inside the same frame.
+          return !(
+            obstacle.artwork === true &&
+            obstacle.x <= Math.min(block.box.x, core.x) &&
+            obstacle.y <= core.y &&
+            boxRight(obstacle) >= Math.max(boxRight(block.box), boxRight(core)) &&
+            boxBottom(obstacle) >= boxBottom(core)
+          );
+        })
+      ) {
+        return compact;
+      }
+    }
   }
 
   if (
@@ -247,6 +306,8 @@ export function fitTranslation(
 /** A page obstacle skipped by translation. It occupies space, but unlike a translated block it cannot grow downward. */
 export interface PlacementObstacle extends Box {
   fixed?: boolean | undefined;
+  /** A figure or image area, as opposed to text that must stay visible. */
+  artwork?: true;
 }
 
 /** Every box that occupies space on the page: translatable blocks, skipped blocks, figures. */
@@ -254,7 +315,7 @@ export function pageObstacles(layout: PageLayout): PlacementObstacle[] {
   return [
     ...layout.blocks.map((block) => block.box),
     ...layout.skipped.map((block) => ({ ...block.box, fixed: true })),
-    ...(layout.obstacles ?? []),
+    ...(layout.obstacles ?? []).map((box) => ({ ...box, artwork: true as const })),
   ];
 }
 
@@ -289,7 +350,7 @@ function columnSideFromBox(
 ): 0 | 1 | null {
   if (pageWidth <= 0 || verticalWriting(block)) return null;
   if (block.column !== 0 && block.column !== 1) return null;
-  const gutter = pageWidth * 0.49;
+  const gutter = pageWidth * GUTTER_PAGE_FRACTION;
   // A wide column measure can end a point or two past the page midpoint. Only a box that
   // reaches well into the other half is a genuine spanning title.
   const tolerance = Math.max(6, pageWidth * 0.08);
@@ -310,7 +371,7 @@ function columnInteriorSide(
 ): 0 | 1 | null {
   const side = columnSideFromBox(block, pageWidth);
   if (side === null || pageWidth <= 0) return null;
-  const gutter = pageWidth * 0.49;
+  const gutter = pageWidth * GUTTER_PAGE_FRACTION;
   if (
     block.box.x + GUTTER_CLEARANCE < gutter &&
     block.box.x + block.box.width > gutter + GUTTER_CLEARANCE
@@ -774,7 +835,7 @@ export function blockSpansGutter(
   pageWidth: number,
 ): boolean {
   if (pageWidth <= 0) return false;
-  const gutter = pageWidth * 0.49;
+  const gutter = pageWidth * GUTTER_PAGE_FRACTION;
   const left =
     block.lines.length > 0 ? Math.min(...block.lines.map((line) => line.box.x)) : block.box.x;
   const right =
@@ -852,7 +913,7 @@ function blockMergesColumns(block: LayoutBlock, pageWidth: number): boolean {
     block.column <= 0 &&
     (block.role === 'heading' || block.role === 'caption' || markedTitleRow(block));
   const minimumGutter = spanningTitle ? MERGED_HEADING_GUTTER : MERGED_COLUMN_GUTTER;
-  const gutter = pageWidth * 0.49;
+  const gutter = pageWidth * GUTTER_PAGE_FRACTION;
   const gapAtPrintedGutter = (leftEnd: number, rightStart: number): boolean => {
     const centre = (leftEnd + rightStart) / 2;
     return Math.abs(centre - pageWidth / 2) <= pageWidth * 0.12;
@@ -945,9 +1006,10 @@ function capToColumn(
     block.lines && block.lines.length > 0
       ? Math.max(...block.lines.map((line) => line.box.x + line.box.width))
       : block.box.x + block.box.width;
+  const gutter = pageWidth * GUTTER_PAGE_FRACTION;
   const leftLimit = Math.min(
-    pageWidth * 0.49 + COVER_LINE_PAD_X,
-    Math.max(pageWidth * 0.49 - GUTTER_CLEARANCE, sourceRight + COVER_LINE_PAD_X),
+    leftColumnPaintCap(gutter),
+    Math.max(gutter - GUTTER_CLEARANCE, sourceRight + COVER_LINE_PAD_X),
   );
   const wall = side === 0 ? leftLimit - x : pageWidth - GUTTER_CLEARANCE - x;
   if (allowExpandedInterior) return capped;
@@ -974,7 +1036,62 @@ export function paintLineLimit(
 }
 
 const PAINT_MISMATCH_PT = 3;
-const COVER_LINE_PAD_X = 2;
+
+/** Recover source ink just past the left-column cap without giving the translation more width. */
+export function sourceEdgePatches(
+  block: LayoutBlock,
+  paint: { x: number; width: number },
+  drawn: Box,
+  layout: PageLayout,
+): Box[] {
+  if (
+    block.role !== 'prose' ||
+    block.tableCell ||
+    block.floatInset ||
+    columnInteriorSide(block, layout.pageWidth) !== 0
+  ) {
+    return [];
+  }
+  const right = paint.x + paint.width;
+  const columnCap = leftColumnPaintCap(layout.pageWidth * GUTTER_PAGE_FRACTION);
+  if (Math.abs(right - columnCap) > 0.05) return [];
+
+  const clippedLines = block.lines.filter((line) => boxRight(line.box) > right);
+  if (
+    clippedLines.length === 0 ||
+    clippedLines.some((line) => boxRight(line.box) - right > COVER_LINE_PAD_X)
+  ) {
+    return [];
+  }
+
+  const clearance = 0.5;
+  const neighbours = [
+    ...[...layout.blocks, ...layout.skipped]
+      .filter((other) => other !== block)
+      .map((other) => other.box),
+    ...layout.obstacles,
+  ].filter((box) => boxRight(box) > right && box.x < right + COVER_LINE_PAD_X + 2 * clearance);
+  const patches: Box[] = [];
+  for (const { box: line } of clippedLines) {
+    const lineBottom = boxBottom(line);
+    let top = Math.max(drawn.y - block.fontSize * COVER_PAD_TOP_EM, line.y - clearance);
+    let bottom = Math.min(boxBottom(drawn), lineBottom + descenderPad(block.fontSize));
+    let limit = Math.min(layout.pageWidth, boxRight(line) + clearance);
+    for (const box of neighbours) {
+      const edge = boxBottom(box);
+      if (box.x >= limit + clearance || box.y >= bottom || edge <= top) continue;
+      if (box.y >= lineBottom) bottom = Math.min(bottom, box.y - clearance);
+      else if (edge <= line.y) top = Math.max(top, edge + clearance);
+      else limit = Math.min(limit, box.x - clearance);
+    }
+    if (limit > right && bottom > top) {
+      // Overlap the base fill slightly so fractional canvas coordinates leave no seam.
+      const left = right - clearance;
+      patches.push({ x: left, y: top, width: limit - left, height: bottom - top });
+    }
+  }
+  return patches;
+}
 
 export interface PaintIntegrityMetrics {
   uncoveredSourceLines: number;
@@ -1024,10 +1141,10 @@ function paintCrossesColumn(
   if (drawn.tableCellRight !== undefined) {
     return paint.x + paint.width > drawn.tableCellRight + 0.5;
   }
-  const gutter = pageWidth * 0.49;
+  const gutter = pageWidth * GUTTER_PAGE_FRACTION;
   const mergesColumns = blockMergesColumns(block, pageWidth);
   const side = integrityColumnSide(block, pageWidth);
-  if (side === 0 && paint.x + paint.width > gutter + 2) return true;
+  if (side === 0 && paint.x + paint.width > leftColumnPaintCap(gutter)) return true;
   if (side !== null && side > 0 && paint.x < gutter - 2) return true;
   if (
     side === null &&
@@ -1116,7 +1233,7 @@ export function gutterSliverOverlap(
   pageWidth: number,
 ): boolean {
   if (pageWidth <= 0 || firstColumn === secondColumn) return false;
-  const gutter = pageWidth * 0.49;
+  const gutter = pageWidth * GUTTER_PAGE_FRACTION;
   const x1 = Math.max(firstCore.x, secondCore.x);
   const x2 = Math.min(boxRight(firstCore), boxRight(secondCore));
   const y1 = Math.max(firstCore.y, secondCore.y);
