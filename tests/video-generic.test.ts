@@ -27,6 +27,28 @@ describe('generic caption DOM', () => {
     expect(readGenericCaptionDom(document, { targetLanguage: 'ja' })).not.toMatch(/北側|切符|予約/);
   });
 
+  it('reads and masks a caption container that also holds a settings button', () => {
+    document.body.innerHTML = `
+      <div id="player">
+        <video></video>
+        <div class="captions">
+          <span>The station opens at dawn.</span>
+          <button aria-label="Settings" aria-haspopup="menu">…</button>
+        </div>
+      </div>
+    `;
+    expect(readGenericCaptionDom(document)).toBe('The station opens at dawn.');
+    const video = document.querySelector('video') as HTMLVideoElement;
+    maskGenericCaptionDom(document, video);
+    const container = document.querySelector('.captions') as HTMLElement;
+    const captionText = container.querySelector('span') as HTMLElement;
+    const settings = container.querySelector('button') as HTMLElement;
+    expect(captionText.hasAttribute('data-sakutto-native-caption')).toBe(true);
+    expect(settings.hasAttribute('data-sakutto-native-caption')).toBe(false);
+    // The container itself stays unmasked so the settings control is not hidden with it.
+    expect(container.hasAttribute('data-sakutto-native-caption')).toBe(false);
+  });
+
   it('leaves subtitle settings chrome inside the player unmasked', () => {
     document.body.innerHTML = `
       <div id="player">

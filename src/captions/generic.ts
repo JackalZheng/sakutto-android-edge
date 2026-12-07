@@ -38,9 +38,8 @@ export function readGenericCaptionDom(
   options: { targetLanguage?: string } = {},
 ): string {
   const target = options.targetLanguage ?? '';
-  const nodes = queryCaptionNodes(root);
-  const candidates = nodes
-    .map((node) => stripTargetLanguageFromCaption(node.textContent ?? '', target))
+  const candidates = queryReadableCaptionNodes(root)
+    .map((node) => stripTargetLanguageFromCaption(captionTextWithoutChrome(node), target))
     .map((text) => text.trim())
     .filter((text) => text.length > 0 && !captionTextIsTargetLanguage(text, target));
   return candidates[0] ?? '';
@@ -54,10 +53,8 @@ export function readGenericCaptionDom(
 export function maskGenericCaptionDom(doc: Document, video: HTMLVideoElement | null): void {
   const root = genericCaptionMaskRoot(doc, video);
   if (!root) return;
-  for (const node of queryCaptionNodes(root)) {
-    if (!node.hasAttribute('data-sakutto-native-caption')) {
-      node.setAttribute('data-sakutto-native-caption', '');
-    }
+  for (const node of queryMaskableCaptionNodes(root)) {
+    markCaptionNode(node);
   }
 }
 
@@ -89,17 +86,88 @@ function genericCaptionMaskRoot(doc: Document, video: HTMLVideoElement | null): 
   return root;
 }
 
-function queryCaptionNodes(root: ParentNode): Element[] {
+const TEXT_NODE = 3;
+const ELEMENT_NODE = 1;
+
+/** Caption-like nodes that are neither the overlay nor inside interactive/menu chrome. */
+function captionCandidateNodes(root: ParentNode): Element[] {
   if (!('querySelectorAll' in root)) return [];
-  return [...root.querySelectorAll(CAPTION_NODE_SELECTOR)].filter((node) => {
-    if (node.closest(CAPTION_OVERLAY_HOST)) return false;
-    // A caption-like settings wrapper can contain the menu/popup rather than sit inside
-    // it, so skip candidates that contain chrome as well as those inside chrome.
-    if (node.closest(CAPTION_CHROME_SELECTOR) || node.querySelector(CAPTION_MENU_SELECTOR)) {
-      return false;
+  return [...root.querySelectorAll(CAPTION_NODE_SELECTOR)].filter(
+    (node) => !node.closest(CAPTION_OVERLAY_HOST) && !node.closest(CAPTION_CHROME_SELECTOR),
+  );
+}
+
+/**
+ * Read candidates keep a caption container that also holds the settings control. The
+ * menu labels are removed below so the container's own text stays the source line.
+ */
+function queryReadableCaptionNodes(root: ParentNode): Element[] {
+  return captionCandidateNodes(root).filter((node) => hasCaptionText(node));
+}
+
+/**
+ * Mask candidates follow the same boundary. A settings-only wrapper has no text outside
+ * chrome and drops out here, while a container with a real caption line stays maskable.
+ */
+function queryMaskableCaptionNodes(root: ParentNode): Element[] {
+  return captionCandidateNodes(root).filter((node) => hasCaptionText(node));
+}
+
+function hasCaptionText(node: Element): boolean {
+  const length = captionTextWithoutChrome(node).length;
+  return length >= 2 && length <= 240;
+}
+
+/**
+ * Text inside a caption node, ignoring buttons, links, and menu/role chrome. Never use
+ * the whole `textContent` here: a settings label must not become the source caption.
+ */
+function captionTextWithoutChrome(node: Element): string {
+  const parts: string[] = [];
+  const collect = (parent: Node): void => {
+    for (const child of parent.childNodes) {
+      if (child.nodeType === TEXT_NODE) {
+        parts.push(child.nodeValue ?? '');
+      } else if (
+        child.nodeType === ELEMENT_NODE &&
+        !(child as Element).matches(CAPTION_CHROME_SELECTOR)
+      ) {
+        collect(child);
+      }
     }
-    const text = (node.textContent ?? '').replace(/\s+/g, ' ').trim();
-    if (text.length < 2 || text.length > 240) return false;
-    return true;
-  });
+  };
+  collect(node);
+  return parts.join('').replace(/\s+/g, ' ').trim();
+}
+
+/** Elements holding caption text directly, excluding any chrome subtree. */
+function captionTextElements(node: Element): Element[] {
+  return [...node.querySelectorAll('*')].filter(
+    (element) =>
+      !element.closest(CAPTION_CHROME_SELECTOR) &&
+      [...element.childNodes].some(
+        (child) => child.nodeType === TEXT_NODE && (child.nodeValue ?? '').trim().length > 0,
+      ),
+  );
+}
+
+/**
+ * Mark the native line. When the same container also holds a settings control, mark only
+ * the text elements so hiding the source line leaves the control usable.
+ */
+function markCaptionNode(node: Element): void {
+  if (node.querySelector(CAPTION_CHROME_SELECTOR)) {
+    const textElements = captionTextElements(node);
+    if (textElements.length > 0) {
+      for (const element of textElements) markNativeCaption(element);
+      return;
+    }
+  }
+  markNativeCaption(node);
+}
+
+function markNativeCaption(node: Element): void {
+  if (!node.hasAttribute('data-sakutto-native-caption')) {
+    node.setAttribute('data-sakutto-native-caption', '');
+  }
 }
