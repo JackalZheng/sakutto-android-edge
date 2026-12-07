@@ -211,7 +211,13 @@ function captionNodeHasSettingsUiEvidence(node: Element): boolean {
   if (captionNodeHasMenuPanel(node)) return true;
   if (node.closest(CAPTION_SETTINGS_WRAPPER_SELECTOR)) return true;
   if (node.querySelector(CAPTION_SETTINGS_TRIGGER_SELECTOR)) return true;
-  return node.parentElement?.querySelector(CAPTION_SETTINGS_TRIGGER_SELECTOR) !== null;
+  if (node.parentElement?.querySelector(CAPTION_SETTINGS_TRIGGER_SELECTOR)) return true;
+  return captionNodeLooksLikeSettingsLabel(node) && captionNodeHasPlayerSettingsTrigger(node);
+}
+
+function captionNodeHasPlayerSettingsTrigger(node: Element): boolean {
+  const player = node.closest(GENERIC_PLAYER_ROOT_SELECTOR);
+  return player?.querySelector(CAPTION_SETTINGS_TRIGGER_SELECTOR) != null;
 }
 
 /**
@@ -240,6 +246,9 @@ function captionNodeHasMenuPanel(node: Element): boolean {
  */
 function captionNodeIsSettingsOnly(node: Element): boolean {
   if (!captionTextIsMenuLabel(captionTextWithoutChrome(node))) return false;
+  if (captionNodeLooksLikeSettingsLabel(node) && captionNodeHasPlayerSettingsTrigger(node)) {
+    return true;
+  }
   if (captionNodeHasMenuPanel(node)) return true;
   // Lazy panels are mounted only on click. A heading inside a known settings wrapper is
   // chrome even while the menu panel does not exist yet.
@@ -268,7 +277,7 @@ function captionNodeIsSettingsOnly(node: Element): boolean {
   return false;
 }
 
-const CAPTION_SETTINGS_LABEL_MARKER_RE = /(?:^|[\s_-])(?:heading|label|title)(?:$|[\s_-])/iu;
+const CAPTION_SETTINGS_LABEL_MARKER_RE = /(?:^|[\s_-])(?:heading|title)(?:$|[\s_-])/iu;
 
 function captionNodeLooksLikeSettingsLabel(node: Element): boolean {
   const tag = node.tagName.toLowerCase();

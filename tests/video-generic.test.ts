@@ -167,6 +167,29 @@ describe('generic caption DOM', () => {
     expect(readGenericCaptionDom(document)).toBe('The station opens at dawn.');
   });
 
+  it('drops a settings heading when the trigger sits in another branch of the player', () => {
+    document.body.innerHTML = `
+      <div id="player">
+        <video></video>
+        <div><h3 class="subtitles-heading">Subtitles</h3></div>
+        <div><button aria-haspopup="menu">Settings</button></div>
+        <div class="captions">The station opens at dawn.</div>
+      </div>
+    `;
+    expect(readGenericCaptionDom(document)).toBe('The station opens at dawn.');
+  });
+
+  it('reads Off from a caption-label child beside a settings trigger', () => {
+    document.body.innerHTML = `
+      <div id="player">
+        <video></video>
+        <div class="captions"><span class="caption-label">Off</span></div>
+        <button aria-haspopup="menu">Settings</button>
+      </div>
+    `;
+    expect(readGenericCaptionDom(document)).toBe('Off');
+  });
+
   it('drops a heading-only subtitle wrapper beside its settings trigger when speech is empty', () => {
     document.body.innerHTML = `
       <div id="player">
