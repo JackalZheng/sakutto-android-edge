@@ -1890,6 +1890,9 @@
   "developerHeading": {
     "message": "Sviluppatore"
   },
+  "developerFeedbackHeading": {
+    "message": "Commenti"
+  },
   "developerFeedbackIssue": {
     "message": "GitHub Issue"
   },

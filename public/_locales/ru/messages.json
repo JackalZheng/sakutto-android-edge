@@ -1890,6 +1890,9 @@
   "developerHeading": {
     "message": "Разработчик"
   },
+  "developerFeedbackHeading": {
+    "message": "Обратная связь"
+  },
   "developerFeedbackIssue": {
     "message": "GitHub Issue"
   },

@@ -11,6 +11,7 @@ test.describe('options developer contact', () => {
 
       const section = options.locator('[data-developer-contact]');
       await expect(section.getByText('Developer', { exact: true })).toBeVisible();
+      await expect(section.getByText('Feedback', { exact: true })).toBeVisible();
 
       const account = section.getByRole('link', { name: '@jammaru_lab' });
       await expect(account).toBeVisible();
@@ -41,6 +42,7 @@ test.describe('options developer contact', () => {
 
       const section = options.locator('[data-developer-contact]');
       await expect(section.getByText('開発者', { exact: true })).toBeVisible();
+      await expect(section.getByText('フィードバック', { exact: true })).toBeVisible();
       await expect(section.getByRole('link', { name: '@jammaru_lab' })).toBeVisible();
       await expect(section).toContainText(
         'バグ報告やご要望は、GitHub Issue、X の DM、または Sakutto についてのポストでお気軽にお寄せください。',

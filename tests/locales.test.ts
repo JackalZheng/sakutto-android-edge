@@ -587,6 +587,8 @@ describe('locale messages', () => {
     expect(source).toContain('{DEVELOPER_X_HANDLE}');
     expect(en.developerHeading?.message).toBe('Developer');
     expect(ja.developerHeading?.message).toBe('開発者');
+    expect(en.developerFeedbackHeading?.message).toBe('Feedback');
+    expect(ja.developerFeedbackHeading?.message).toBe('フィードバック');
     expect(en.developerFeedbackIssue?.message).toBe('GitHub Issue');
     expect(ja.developerFeedbackIssue?.message).toBe('GitHub Issue');
     expect(en.developerFeedbackNote?.message).toBe(

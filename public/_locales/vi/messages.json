@@ -1890,6 +1890,9 @@
   "developerHeading": {
     "message": "Nhà phát triển"
   },
+  "developerFeedbackHeading": {
+    "message": "Phản hồi"
+  },
   "developerFeedbackIssue": {
     "message": "GitHub Issue"
   },

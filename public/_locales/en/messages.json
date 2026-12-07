@@ -1900,6 +1900,9 @@
   "developerHeading": {
     "message": "Developer"
   },
+  "developerFeedbackHeading": {
+    "message": "Feedback"
+  },
   "developerFeedbackIssue": {
     "message": "GitHub Issue"
   },

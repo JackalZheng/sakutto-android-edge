@@ -846,19 +846,25 @@
               <span>{t('optionsOnboardingLabel')}</span>
               <ExternalLinkIcon class="link-row-icon" size={18} strokeWidth={1.75} />
             </button>
-            <div class="setting stack" data-developer-contact>
-              <div class="setting-text">
-                <span class="setting-label">{t('developerHeading')}</span>
-                <a
-                  class="inline-link developer-handle"
-                  href={projectLinks.developerX}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
+            <div class="developer-contact" data-developer-contact>
+              <a
+                class="link-row"
+                href={projectLinks.developerX}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <span>{t('developerHeading')}</span>
+                <span class="link-row-trailing">
                   {DEVELOPER_X_HANDLE}
-                </a>
-                <!-- prettier-ignore -->
-                <span class="setting-desc privacy-desc">{feedbackNoteParts[0]}<a class="inline-link" href={projectLinks.issues} target="_blank" rel="noopener noreferrer">{t('developerFeedbackIssue')}</a>{feedbackNoteParts[1] ?? ''}</span>
+                  <ExternalLinkIcon class="link-row-icon" size={18} strokeWidth={1.75} />
+                </span>
+              </a>
+              <div class="setting stack">
+                <div class="setting-text">
+                  <span class="setting-label">{t('developerFeedbackHeading')}</span>
+                  <!-- prettier-ignore -->
+                  <span class="setting-desc privacy-desc">{feedbackNoteParts[0]}<a class="inline-link" href={projectLinks.issues} target="_blank" rel="noopener noreferrer">{t('developerFeedbackIssue')}</a>{feedbackNoteParts[1] ?? ''}</span>
+                </div>
               </div>
             </div>
           </div>
@@ -1239,10 +1245,8 @@
     white-space: normal;
   }
 
-  .developer-handle {
-    display: inline-flex;
-    width: fit-content;
-    margin: 2px 0 6px;
+  .developer-contact > * + * {
+    border-top: 1px solid var(--opt-separator);
   }
 
   h4 {
