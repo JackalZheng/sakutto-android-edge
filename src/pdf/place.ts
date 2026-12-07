@@ -15,6 +15,12 @@ export const PAGE_FOOT_MARGIN = 28;
 export const OVERLAP_AREA = 1;
 /** White space kept at a box's right edge so two columns never touch, in points. */
 const GUTTER_CLEARANCE = 4;
+const GUTTER_PAGE_FRACTION = 0.49;
+const COVER_LINE_PAD_X = 2;
+
+function leftColumnPaintCap(gutter: number): number {
+  return gutter + COVER_LINE_PAD_X;
+}
 
 /**
  * A central gap at most this wide can be ordinary justified word spacing. Using the OCR
@@ -344,7 +350,7 @@ function columnSideFromBox(
 ): 0 | 1 | null {
   if (pageWidth <= 0 || verticalWriting(block)) return null;
   if (block.column !== 0 && block.column !== 1) return null;
-  const gutter = pageWidth * 0.49;
+  const gutter = pageWidth * GUTTER_PAGE_FRACTION;
   // A wide column measure can end a point or two past the page midpoint. Only a box that
   // reaches well into the other half is a genuine spanning title.
   const tolerance = Math.max(6, pageWidth * 0.08);
@@ -365,7 +371,7 @@ function columnInteriorSide(
 ): 0 | 1 | null {
   const side = columnSideFromBox(block, pageWidth);
   if (side === null || pageWidth <= 0) return null;
-  const gutter = pageWidth * 0.49;
+  const gutter = pageWidth * GUTTER_PAGE_FRACTION;
   if (
     block.box.x + GUTTER_CLEARANCE < gutter &&
     block.box.x + block.box.width > gutter + GUTTER_CLEARANCE
@@ -829,7 +835,7 @@ export function blockSpansGutter(
   pageWidth: number,
 ): boolean {
   if (pageWidth <= 0) return false;
-  const gutter = pageWidth * 0.49;
+  const gutter = pageWidth * GUTTER_PAGE_FRACTION;
   const left =
     block.lines.length > 0 ? Math.min(...block.lines.map((line) => line.box.x)) : block.box.x;
   const right =
@@ -907,7 +913,7 @@ function blockMergesColumns(block: LayoutBlock, pageWidth: number): boolean {
     block.column <= 0 &&
     (block.role === 'heading' || block.role === 'caption' || markedTitleRow(block));
   const minimumGutter = spanningTitle ? MERGED_HEADING_GUTTER : MERGED_COLUMN_GUTTER;
-  const gutter = pageWidth * 0.49;
+  const gutter = pageWidth * GUTTER_PAGE_FRACTION;
   const gapAtPrintedGutter = (leftEnd: number, rightStart: number): boolean => {
     const centre = (leftEnd + rightStart) / 2;
     return Math.abs(centre - pageWidth / 2) <= pageWidth * 0.12;
@@ -1000,9 +1006,10 @@ function capToColumn(
     block.lines && block.lines.length > 0
       ? Math.max(...block.lines.map((line) => line.box.x + line.box.width))
       : block.box.x + block.box.width;
+  const gutter = pageWidth * GUTTER_PAGE_FRACTION;
   const leftLimit = Math.min(
-    pageWidth * 0.49 + COVER_LINE_PAD_X,
-    Math.max(pageWidth * 0.49 - GUTTER_CLEARANCE, sourceRight + COVER_LINE_PAD_X),
+    leftColumnPaintCap(gutter),
+    Math.max(gutter - GUTTER_CLEARANCE, sourceRight + COVER_LINE_PAD_X),
   );
   const wall = side === 0 ? leftLimit - x : pageWidth - GUTTER_CLEARANCE - x;
   if (allowExpandedInterior) return capped;
@@ -1029,7 +1036,6 @@ export function paintLineLimit(
 }
 
 const PAINT_MISMATCH_PT = 3;
-const COVER_LINE_PAD_X = 2;
 
 /** Recover source ink just past the left-column cap without giving the translation more width. */
 export function sourceEdgePatches(
@@ -1047,7 +1053,7 @@ export function sourceEdgePatches(
     return [];
   }
   const right = paint.x + paint.width;
-  const columnCap = layout.pageWidth * 0.49 + COVER_LINE_PAD_X;
+  const columnCap = leftColumnPaintCap(layout.pageWidth * GUTTER_PAGE_FRACTION);
   if (Math.abs(right - columnCap) > 0.05) return [];
 
   const clippedLines = block.lines.filter((line) => boxRight(line.box) > right);
@@ -1135,10 +1141,10 @@ function paintCrossesColumn(
   if (drawn.tableCellRight !== undefined) {
     return paint.x + paint.width > drawn.tableCellRight + 0.5;
   }
-  const gutter = pageWidth * 0.49;
+  const gutter = pageWidth * GUTTER_PAGE_FRACTION;
   const mergesColumns = blockMergesColumns(block, pageWidth);
   const side = integrityColumnSide(block, pageWidth);
-  if (side === 0 && paint.x + paint.width > gutter + 2) return true;
+  if (side === 0 && paint.x + paint.width > leftColumnPaintCap(gutter)) return true;
   if (side !== null && side > 0 && paint.x < gutter - 2) return true;
   if (
     side === null &&
@@ -1227,7 +1233,7 @@ export function gutterSliverOverlap(
   pageWidth: number,
 ): boolean {
   if (pageWidth <= 0 || firstColumn === secondColumn) return false;
-  const gutter = pageWidth * 0.49;
+  const gutter = pageWidth * GUTTER_PAGE_FRACTION;
   const x1 = Math.max(firstCore.x, secondCore.x);
   const x2 = Math.min(boxRight(firstCore), boxRight(secondCore));
   const y1 = Math.max(firstCore.y, secondCore.y);
