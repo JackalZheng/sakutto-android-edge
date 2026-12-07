@@ -27,7 +27,12 @@ import {
   isInvisibleRunawayOutput,
   sanitizeTranslationInput,
 } from '../text/sanitize';
-import { completionTokenBudget, estimateTokens, expectedCompletionTokens } from '../text/tokens';
+import {
+  budgetTokens,
+  completionTokenBudget,
+  estimateTokens,
+  expectedCompletionTokens,
+} from '../text/tokens';
 import type {
   IdentifiedEngine,
   TranslateOptions,
@@ -84,6 +89,11 @@ interface PromptTokenBudget {
 function estimatedPromptOverheadTokens(prompt: string, source: string): number {
   const overheadCharacters = Math.max(0, prompt.length - source.length);
   return Math.max(1, Math.ceil(overheadCharacters / 4));
+}
+
+/** Conservative for both sparse scripts and digit, punctuation, or byte-fallback runs. */
+function conservativeTokenEstimate(text: string): number {
+  return Math.max(estimateTokens(text), budgetTokens(text));
 }
 
 /** Where a job writes its chunks. */
@@ -819,13 +829,10 @@ export class SakuttoTranslationEngine implements IdentifiedEngine {
    * context and gives the source count once the template share is subtracted.
    */
   private async promptTokenBudget(prompt: string, source: string): Promise<PromptTokenBudget> {
-    const estimatedPrompt = estimateTokens(prompt);
+    const estimatedPrompt = conservativeTokenEstimate(prompt);
     const hasTokenizer = this.runtime.tokenize !== undefined;
     if (estimatedPrompt < Math.floor(this.contextTokens * SAFE_ESTIMATE_RATIO) || !hasTokenizer) {
-      return {
-        available: this.contextTokens - estimatedPrompt - 8,
-        ...(hasTokenizer ? { sourceTokens: estimateTokens(source) } : {}),
-      };
+      return { available: this.contextTokens - estimatedPrompt - 8 };
     }
 
     const exactPromptTokens = await this.tokenCount(prompt);
