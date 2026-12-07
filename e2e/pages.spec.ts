@@ -101,6 +101,25 @@ test.describe('in-page translation', () => {
     }
   });
 
+  test('coalesces ten identical blocks into one engine request', async () => {
+    const page = await openFixture('/duplicates.html');
+    try {
+      const duplicates = page.locator('.dup');
+      await expect(duplicates).toHaveCount(10);
+      for (const block of await duplicates.all()) {
+        await expect(block).toContainText(`${MARKER}同じ案内文です。`);
+      }
+      const raw = await page.evaluate(
+        () => document.querySelector('sakutto-perf')?.textContent ?? '{}',
+      );
+      const perf = JSON.parse(raw) as { batches?: number; pieces?: number };
+      expect(perf.batches).toBe(1);
+      expect(perf.pieces).toBe(1);
+    } finally {
+      await page.close();
+    }
+  });
+
   test('leaves code blocks untouched', async () => {
     const page = await openFixture('/docs.html');
     try {
