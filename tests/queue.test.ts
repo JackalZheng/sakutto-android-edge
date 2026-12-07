@@ -509,17 +509,17 @@ describe('JobScheduler in staged mode', () => {
     await jobs.endAll();
   });
 
-  it('lets the rest of the page join a large first screen after the staged start', async () => {
+  it('lets the rest of the page join a first screen larger than eight bodies after the staged start', async () => {
     const scheduler = new JobScheduler(16, 'staged');
     const jobs = heldJobs(scheduler);
-    for (let index = 0; index < 8; index += 1) jobs.add(`screen-${index}`, SCREEN_PROSE);
+    for (let index = 0; index < 9; index += 1) jobs.add(`screen-${index}`, SCREEN_PROSE);
     for (let index = 0; index < 10; index += 1) jobs.add(`near-${index}`, NEAR_PROSE);
 
     jobs.produceRunning();
     expect(jobs.started).toEqual(['screen-0', 'screen-1', 'screen-2', 'screen-3']);
     jobs.produceRunning();
     expect(scheduler.runningCount).toBe(16);
-    expect(jobs.started).toContain('near-7');
+    expect(jobs.started).toContain('near-6');
 
     await jobs.endAll();
   });
