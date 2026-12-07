@@ -27,19 +27,19 @@ describe('generic caption DOM', () => {
     expect(readGenericCaptionDom(document, { targetLanguage: 'ja' })).not.toMatch(/北側|切符|予約/);
   });
 
-  it('leaves a subtitle settings menu inside the player unmasked', () => {
+  it('leaves subtitle settings chrome inside the player unmasked', () => {
     document.body.innerHTML = `
       <div id="player">
         <video></video>
         <div class="captions">The station opens at dawn.</div>
-        <ul class="subtitle-settings-menu" role="menu">
-          <li class="subtitle-option" role="menuitem">Subtitles</li>
-        </ul>
-        <div class="caption-listbox" role="listbox">
-          <div class="caption-option">English</div>
-        </div>
-        <div class="caption-popup" aria-haspopup="listbox">
-          <span class="subtitle-language">Japanese</span>
+        <div class="subtitle-settings-wrapper">
+          <button class="subtitle-trigger" aria-haspopup="listbox">Subtitles</button>
+          <ul class="subtitle-settings-menu" role="menu">
+            <li class="subtitle-option" role="menuitem">Subtitles</li>
+          </ul>
+          <div class="caption-popup" role="listbox">
+            <span class="subtitle-language">Japanese</span>
+          </div>
         </div>
       </div>
     `;
@@ -49,13 +49,42 @@ describe('generic caption DOM', () => {
       true,
     );
     const menuNodes = document.querySelectorAll(
-      '[role="menu"], [role="menuitem"], [role="listbox"], [aria-haspopup], .subtitle-language',
+      '.subtitle-settings-wrapper, .subtitle-trigger, [role~="menu"], [role~="menuitem"], [role~="listbox"], .subtitle-language',
     );
-    expect(menuNodes).toHaveLength(5);
+    expect(menuNodes).toHaveLength(6);
     for (const node of menuNodes) {
       expect(node.hasAttribute('data-sakutto-native-caption')).toBe(false);
     }
     expect(document.querySelectorAll('[data-sakutto-native-caption]')).toHaveLength(1);
+  });
+
+  it('masks a caption under aria-haspopup="false"', () => {
+    document.body.innerHTML = `
+      <div id="player">
+        <video></video>
+        <div aria-haspopup="false">
+          <div class="captions">The station opens at dawn.</div>
+        </div>
+      </div>
+    `;
+    const video = document.querySelector('video') as HTMLVideoElement;
+    maskGenericCaptionDom(document, video);
+    expect(document.querySelector('.captions')?.hasAttribute('data-sakutto-native-caption')).toBe(
+      true,
+    );
+    expect(document.querySelectorAll('[data-sakutto-native-caption]')).toHaveLength(1);
+  });
+
+  it('reads the real caption when menu-like chrome comes first', () => {
+    document.body.innerHTML = `
+      <div class="subtitle-settings-wrapper">
+        <ul class="subtitle-settings-menu" role="menu">
+          <li class="subtitle-option" role="menuitem">Subtitles</li>
+        </ul>
+      </div>
+      <div class="captions">The north window sells tickets.</div>
+    `;
+    expect(readGenericCaptionDom(document)).toBe('The north window sells tickets.');
   });
 
   it('ignores the overlay host and player controls', () => {

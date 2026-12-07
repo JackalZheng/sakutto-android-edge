@@ -9,6 +9,26 @@ const CAPTION_NODE_SELECTOR = [
   '[data-testid*="subtitle" i]',
 ].join(',');
 
+const CAPTION_MENU_SELECTOR = [
+  '[role~="menu"]',
+  '[role~="menubar"]',
+  '[role~="menuitem"]',
+  '[role~="menuitemcheckbox"]',
+  '[role~="menuitemradio"]',
+  '[role~="listbox"]',
+  '[aria-haspopup]:not([aria-haspopup="false" i])',
+].join(',');
+
+const CAPTION_CHROME_SELECTOR = [
+  'button',
+  'a',
+  'input',
+  'textarea',
+  'select',
+  'nav',
+  CAPTION_MENU_SELECTOR,
+].join(',');
+
 /**
  * One visible caption line from a generic player. Never joins multiple nodes (that
  * mixed YouTube auto-translate into the source). Drops target-language text.
@@ -73,11 +93,9 @@ function queryCaptionNodes(root: ParentNode): Element[] {
   if (!('querySelectorAll' in root)) return [];
   return [...root.querySelectorAll(CAPTION_NODE_SELECTOR)].filter((node) => {
     if (node.closest(CAPTION_OVERLAY_HOST)) return false;
-    if (
-      node.closest(
-        'button, a, input, textarea, select, nav, [role^="menu"], [role="listbox"], [aria-haspopup]',
-      )
-    ) {
+    // A caption-like settings wrapper can contain the menu/popup rather than sit inside
+    // it, so skip candidates that contain chrome as well as those inside chrome.
+    if (node.closest(CAPTION_CHROME_SELECTOR) || node.querySelector(CAPTION_MENU_SELECTOR)) {
       return false;
     }
     const text = (node.textContent ?? '').replace(/\s+/g, ' ').trim();
