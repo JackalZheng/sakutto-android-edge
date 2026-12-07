@@ -119,6 +119,70 @@ describe('generic caption DOM', () => {
     expect(readGenericCaptionDom(document)).toBe('The north window sells tickets.');
   });
 
+  it('prefers the spoken line over a lazy settings heading without a menu panel', () => {
+    document.body.innerHTML = `
+      <div id="player">
+        <video></video>
+        <div class="subtitle-settings-wrapper">
+          <h3 class="subtitles-heading">Subtitles</h3>
+          <button class="subtitle-trigger" aria-haspopup="menu">Settings</button>
+        </div>
+        <div class="captions">The station opens at dawn.</div>
+      </div>
+    `;
+    expect(readGenericCaptionDom(document)).toBe('The station opens at dawn.');
+    const video = document.querySelector('video') as HTMLVideoElement;
+    maskGenericCaptionDom(document, video);
+    expect(document.querySelector('.captions')?.hasAttribute('data-sakutto-native-caption')).toBe(
+      true,
+    );
+    expect(
+      document
+        .querySelector('.subtitle-settings-wrapper')
+        ?.hasAttribute('data-sakutto-native-caption'),
+    ).toBe(false);
+    expect(
+      document.querySelector('.subtitles-heading')?.hasAttribute('data-sakutto-native-caption'),
+    ).toBe(false);
+  });
+
+  it('drops a settings heading that is only a sibling of its trigger', () => {
+    document.body.innerHTML = `
+      <div id="player">
+        <video></video>
+        <h3 class="subtitles-heading">Subtitles</h3>
+        <button aria-haspopup="menu">Settings</button>
+        <div class="captions">The station opens at dawn.</div>
+      </div>
+    `;
+    expect(readGenericCaptionDom(document)).toBe('The station opens at dawn.');
+  });
+
+  it('keeps a short spoken caption next to a lazy settings heading', () => {
+    document.body.innerHTML = `
+      <div id="player">
+        <video></video>
+        <div class="subtitle-settings-wrapper">
+          <h3 class="subtitles-heading">Subtitles</h3>
+          <button aria-haspopup="menu">Settings</button>
+        </div>
+        <div class="captions">Off<button aria-label="Settings" aria-haspopup="menu">…</button></div>
+      </div>
+    `;
+    expect(readGenericCaptionDom(document)).toBe('Off');
+  });
+
+  it('keeps a short spoken caption beside a separate settings trigger', () => {
+    document.body.innerHTML = `
+      <div id="player">
+        <video></video>
+        <div class="captions">Off</div>
+        <button aria-haspopup="menu">Settings</button>
+      </div>
+    `;
+    expect(readGenericCaptionDom(document)).toBe('Off');
+  });
+
   it('prefers the spoken line over a settings wrapper heading and menu', () => {
     document.body.innerHTML = `
       <div id="player">

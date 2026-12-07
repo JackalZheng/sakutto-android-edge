@@ -45,6 +45,7 @@ import {
 import { hostMatchesCaptionCustom } from './custom-hosts';
 import {
   CAPTION_CHROME_RESTORE_SELECTOR,
+  CAPTION_MENU_PANEL_CLOSED_SELECTOR,
   CAPTION_MENU_PANEL_RESTORE_SELECTOR,
   maskGenericCaptionDom,
   readGenericCaptionDom,
@@ -204,9 +205,14 @@ video::-webkit-media-text-track-background,
 [data-sakutto-native-caption] :is(${CAPTION_CHROME_RESTORE_SELECTOR}) {
   visibility: visible !important;
 }
-[data-sakutto-native-caption] :is(${CAPTION_MENU_PANEL_RESTORE_SELECTOR}),
-[data-sakutto-native-caption] :is(${CAPTION_MENU_PANEL_RESTORE_SELECTOR}) * {
+/* A lazy menu panel is part of a masked line, but it must still open. Hide only the
+   explicitly closed state; an opened panel can set its own visibility. */
+[data-sakutto-native-caption] :is(${CAPTION_MENU_PANEL_RESTORE_SELECTOR}):is(${CAPTION_MENU_PANEL_CLOSED_SELECTOR}),
+[data-sakutto-native-caption] :is(${CAPTION_MENU_PANEL_RESTORE_SELECTOR}):is(${CAPTION_MENU_PANEL_CLOSED_SELECTOR}) * {
   visibility: hidden !important;
+}
+[data-sakutto-native-caption] :is(${CAPTION_MENU_PANEL_RESTORE_SELECTOR}):not(:is(${CAPTION_MENU_PANEL_CLOSED_SELECTOR})) {
+  visibility: visible !important;
 }
 `;
 

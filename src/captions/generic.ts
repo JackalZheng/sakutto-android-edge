@@ -45,6 +45,34 @@ export const CAPTION_CHROME_RESTORE_SELECTOR = [
 /** Closed menu/listbox panels that must not be revealed by the restore rule. */
 export const CAPTION_MENU_PANEL_RESTORE_SELECTOR = CAPTION_MENU_PANEL_SELECTOR;
 
+/** Explicit "closed" markers used by players that unmount their menu panel after use. */
+export const CAPTION_MENU_PANEL_CLOSED_SELECTOR = [
+  '[hidden]',
+  '[aria-hidden="true" i]',
+  '[style*="visibility: hidden" i]',
+  '[style*="visibility:hidden" i]',
+  '[style*="display: none" i]',
+  '[style*="display:none" i]',
+].join(',');
+
+/** Settings wrappers often hold a heading even before the menu panel is mounted. */
+const CAPTION_SETTINGS_WRAPPER_SELECTOR = [
+  '[class*="settings" i]',
+  '[id*="settings" i]',
+  '[data-testid*="settings" i]',
+].join(',');
+
+/** A control that opens the settings menu, with or without a mounted panel. */
+const CAPTION_SETTINGS_TRIGGER_SELECTOR = [
+  '[aria-haspopup]:not([aria-haspopup="false" i])',
+  '[aria-label*="setting" i]',
+  '[aria-label*="subtitle" i]',
+  '[aria-label*="caption" i]',
+  '[title*="setting" i]',
+  '[data-testid*="setting" i]',
+  '[class*="setting" i]',
+].join(',');
+
 /** Words that appear on subtitle menus rather than in a spoken caption line. */
 const CAPTION_MENU_LABEL_TOKENS = new Set([
   'auto',
@@ -171,7 +199,10 @@ function captionRootDocument(root: ParentNode): Document | null {
 
 function captionCandidateRank(node: Element, boundary: ParentNode | null): number {
   const outsidePlayer = boundary && !(boundary as Node).contains(node) ? 1 : 0;
-  return outsidePlayer * 2 + Number(captionNodeHasMenuPanel(node));
+  const menuLabel = captionTextIsMenuLabel(captionTextWithoutChrome(node));
+  // A menu label can tie with the spoken line in document order before the settings
+  // panel is mounted, so let a real caption line win that tie.
+  return outsidePlayer * 2 + Number(captionNodeHasMenuPanel(node)) + Number(menuLabel);
 }
 
 /**
@@ -200,18 +231,42 @@ function captionNodeHasMenuPanel(node: Element): boolean {
  */
 function captionNodeIsSettingsOnly(node: Element): boolean {
   if (!captionTextIsMenuLabel(captionTextWithoutChrome(node))) return false;
-  if (captionNodeHasMenuPanel(node) || captionNodeHasSettingsHeading(node)) return true;
+  if (captionNodeHasMenuPanel(node)) return true;
+  // Lazy panels are mounted only on click. A heading inside a known settings wrapper is
+  // chrome even while the menu panel does not exist yet.
+  if (node.closest(CAPTION_SETTINGS_WRAPPER_SELECTOR)) return true;
+  if (node.querySelector(CAPTION_SETTINGS_TRIGGER_SELECTOR)) {
+    // A direct caption line can still be a short spoken word ("Off" + Settings), while a
+    // wrapper that only holds a heading or label is settings chrome.
+    if (captionTextElements(node).includes(node)) return false;
+    if (captionNodeHasSettingsLabel(node)) return true;
+  }
+  const nearbyTrigger =
+    node.parentElement?.querySelector(CAPTION_SETTINGS_TRIGGER_SELECTOR) ?? null;
+  if (nearbyTrigger && captionNodeLooksLikeSettingsLabel(node)) return true;
+  // A heading inside the settings wrapper is still a menu label, not a spoken caption.
   let wrapper = node.parentElement?.closest(CAPTION_NODE_SELECTOR) ?? null;
   while (wrapper) {
-    if (captionNodeHasMenuPanel(wrapper) || captionNodeHasSettingsHeading(wrapper)) return true;
+    if (captionNodeHasMenuPanel(wrapper) || captionNodeHasSettingsLabel(wrapper)) return true;
     wrapper = wrapper.parentElement?.closest(CAPTION_NODE_SELECTOR) ?? null;
   }
   return false;
 }
 
-function captionNodeHasSettingsHeading(node: Element): boolean {
-  return (
-    node.matches('h1, h2, h3, h4, h5, h6') || node.querySelector('h1, h2, h3, h4, h5, h6') !== null
+const CAPTION_SETTINGS_LABEL_MARKER_RE = /(?:^|[\s_-])(?:heading|label|title)(?:$|[\s_-])/iu;
+
+function captionNodeLooksLikeSettingsLabel(node: Element): boolean {
+  const tag = node.tagName.toLowerCase();
+  if (/^h[1-6]$/u.test(tag) || tag === 'label') return true;
+  if (node.getAttribute('role') === 'heading') return true;
+  return CAPTION_SETTINGS_LABEL_MARKER_RE.test(`${node.getAttribute('class') ?? ''} ${node.id}`);
+}
+
+function captionNodeHasSettingsLabel(node: Element): boolean {
+  if (captionNodeLooksLikeSettingsLabel(node)) return true;
+  return [...node.querySelectorAll('*')].some(
+    (element) =>
+      !element.closest(CAPTION_CHROME_SELECTOR) && captionNodeLooksLikeSettingsLabel(element),
   );
 }
 

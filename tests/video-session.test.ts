@@ -1028,6 +1028,20 @@ The station opens at dawn.
     );
     expect(settingsMenu?.hasAttribute('data-sakutto-native-caption')).toBe(false);
     expect(view.getComputedStyle(settingsMenu!).visibility).toBe('hidden');
+    // Opening the lazily mounted panel must win over the mask, while the caption stays hidden.
+    if (!settingsMenu) throw new Error('expected a settings menu');
+    settingsMenu.setAttribute('style', 'visibility: visible');
+    expect(view.getComputedStyle(settingsMenu!).visibility).toBe('visible');
+    expect(view.getComputedStyle(nativeWithSettings).visibility).toBe('hidden');
+    const hiddenMenu = doc.createElement('ul');
+    hiddenMenu.setAttribute('role', 'menu');
+    hiddenMenu.setAttribute('hidden', '');
+    hiddenMenu.innerHTML = '<li role="menuitem">Subtitles</li>';
+    nativeWithSettings.append(hiddenMenu);
+    expect(view.getComputedStyle(hiddenMenu).visibility).toBe('hidden');
+    hiddenMenu.removeAttribute('hidden');
+    expect(view.getComputedStyle(hiddenMenu).visibility).toBe('visible');
+    expect(view.getComputedStyle(nativeWithSettings).visibility).toBe('hidden');
     nativeWithSettings.remove();
     session.stop();
     view.close();
