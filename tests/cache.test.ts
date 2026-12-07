@@ -187,6 +187,45 @@ describe('TranslationCache', () => {
     ]);
   });
 
+  it('serves in-flight write-behind entries when L1 is disabled', async () => {
+    const entries = new Map<string, CachedTranslation>();
+    let releaseWrite!: () => void;
+    let markWriteStarted!: () => void;
+    const writeGate = new Promise<void>((resolve) => {
+      releaseWrite = resolve;
+    });
+    const writeStarted = new Promise<void>((resolve) => {
+      markWriteStarted = resolve;
+    });
+    const store: TranslationCacheStore = {
+      async get() {
+        return undefined;
+      },
+      put(key, value) {
+        markWriteStarted();
+        return writeGate.then(() => {
+          entries.set(key, value);
+        });
+      },
+      async prune() {
+        return 0;
+      },
+      async clear() {
+        entries.clear();
+      },
+    };
+    const cache = new TranslationCache(store, { l1MaxEntries: 0, refreshOnHit: false });
+
+    await cache.put('a', 'A', 'plamo');
+    const flushing = cache.flush();
+    await writeStarted;
+
+    expect(await cache.get('a')).toEqual({ text: 'A', engine: 'plamo' });
+    releaseWrite();
+    await flushing;
+    expect(entries.get('a')?.text).toBe('A');
+  });
+
   it('evicts the least recently used L1 entry beyond 2,000 entries', async () => {
     const store = new MemoryTranslationCacheStore();
     const cache = new TranslationCache(store, { refreshOnHit: false });

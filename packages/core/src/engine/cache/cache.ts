@@ -3,6 +3,8 @@ import type { CachedTranslation, CachedTranslationEntry, TranslationCacheStore }
 
 export interface TranslationCacheOptions {
   maxEntries?: number;
+  /** Maximum synchronous in-memory entries, capped at 2,000. Set to 0 to disable the L1 cache. */
+  l1MaxEntries?: number;
   now?: () => number;
   refreshOnHit?: boolean;
 }
@@ -15,6 +17,7 @@ const PRUNE_EVERY_PUTS = 100;
 
 interface WriteBehindState {
   pendingWrites: Map<string, CachedTranslation>;
+  inFlightWrites: Map<string, CachedTranslation>;
   timer: ReturnType<typeof setTimeout> | null;
   flushScheduled: boolean;
   chain: Promise<void>;
@@ -23,11 +26,13 @@ interface WriteBehindState {
 
 export class TranslationCache {
   private readonly maxEntries: number;
+  private readonly l1MaxEntries: number;
   private readonly now: () => number;
   private readonly refreshOnHit: boolean;
   private readonly l1 = new Map<string, CachedTranslation>();
   private readonly writeBehind: WriteBehindState = {
     pendingWrites: new Map(),
+    inFlightWrites: new Map(),
     timer: null,
     flushScheduled: false,
     chain: Promise.resolve(),
@@ -40,6 +45,10 @@ export class TranslationCache {
     options: TranslationCacheOptions = {},
   ) {
     this.maxEntries = options.maxEntries ?? DEFAULT_MAX_ENTRIES;
+    this.l1MaxEntries = Math.min(
+      L1_MAX_ENTRIES,
+      Math.max(0, options.l1MaxEntries ?? L1_MAX_ENTRIES),
+    );
     this.now = options.now ?? Date.now;
     this.refreshOnHit = options.refreshOnHit ?? true;
   }
@@ -61,6 +70,11 @@ export class TranslationCache {
       const hit = this.readL1(key);
       if (hit) {
         hits.set(key, hit);
+        continue;
+      }
+      const pending = this.readWriteBehind(key);
+      if (pending) {
+        hits.set(key, pending);
       } else {
         misses.push(key);
       }
@@ -70,7 +84,7 @@ export class TranslationCache {
       const readGeneration = this.writeBehind.generation;
       const stored = await this.readStore(misses);
       for (const [key, hit] of stored) {
-        const current = this.readL1(key);
+        const current = this.readL1(key) ?? this.readWriteBehind(key);
         if (current) {
           hits.set(key, current);
         } else if (readGeneration === this.writeBehind.generation) {
@@ -106,7 +120,7 @@ export class TranslationCache {
     try {
       await this.flush();
       await this.store.prune(this.maxEntries);
-      this.trimL1(Math.min(this.maxEntries, L1_MAX_ENTRIES));
+      this.trimL1(Math.min(this.maxEntries, this.l1MaxEntries));
     } catch {
       // The cache is an optimization; failures must not affect translation.
     }
@@ -117,6 +131,7 @@ export class TranslationCache {
     this.cancelWriteTimer();
     this.l1.clear();
     this.writeBehind.pendingWrites.clear();
+    this.writeBehind.inFlightWrites.clear();
     this.putsSincePrune = 0;
 
     const operation = this.writeBehind.chain.then(() => this.store.clear());
@@ -180,6 +195,13 @@ export class TranslationCache {
     return { ...hit };
   }
 
+  private readWriteBehind(key: string): CachedTranslation | undefined {
+    const hit = this.writeBehind.pendingWrites.get(key) ?? this.writeBehind.inFlightWrites.get(key);
+    if (!hit) return undefined;
+    if (this.refreshOnHit) hit.lastUsedAt = this.now();
+    return { ...hit };
+  }
+
   private promoteL1(key: string, stored: CachedTranslation): CachedTranslation {
     const value = { ...stored, lastUsedAt: this.now() };
     this.writeL1(key, value);
@@ -188,9 +210,10 @@ export class TranslationCache {
   }
 
   private writeL1(key: string, value: CachedTranslation): void {
+    if (this.l1MaxEntries === 0) return;
     this.l1.delete(key);
     this.l1.set(key, { ...value });
-    this.trimL1(L1_MAX_ENTRIES);
+    this.trimL1(this.l1MaxEntries);
   }
 
   private trimL1(maxEntries: number): void {
@@ -237,30 +260,39 @@ export class TranslationCache {
     this.cancelWriteTimer();
 
     const generation = this.writeBehind.generation;
-    const entries: CachedTranslationEntry[] = [...this.writeBehind.pendingWrites].map(
-      ([key, value]) => ({
-        key,
-        ...value,
-      }),
-    );
+    const writes = [...this.writeBehind.pendingWrites];
+    const entries: CachedTranslationEntry[] = writes.map(([key, value]) => ({
+      key,
+      ...value,
+    }));
     this.writeBehind.pendingWrites.clear();
     if (entries.length === 0) return this.writeBehind.chain;
 
+    for (const [key, value] of writes) this.writeBehind.inFlightWrites.set(key, value);
+
     const operation = this.writeBehind.chain.then(async () => {
-      if (generation !== this.writeBehind.generation) return;
       try {
-        if (this.store.putMany) {
-          await this.store.putMany(entries);
-        } else {
-          await Promise.all(
-            entries.map((entry) => {
-              const { key, ...value } = entry;
-              return this.store.put(key, value);
-            }),
-          );
+        if (generation !== this.writeBehind.generation) return;
+        try {
+          if (this.store.putMany) {
+            await this.store.putMany(entries);
+          } else {
+            await Promise.all(
+              entries.map((entry) => {
+                const { key, ...value } = entry;
+                return this.store.put(key, value);
+              }),
+            );
+          }
+        } catch {
+          // The cache is an optimization; persistence failures must not affect translation.
         }
-      } catch {
-        // The cache is an optimization; persistence failures must not affect translation.
+      } finally {
+        for (const [key, value] of writes) {
+          if (this.writeBehind.inFlightWrites.get(key) === value) {
+            this.writeBehind.inFlightWrites.delete(key);
+          }
+        }
       }
     });
     this.writeBehind.chain = operation;

@@ -17,12 +17,15 @@ import type { EngineKind } from '../types.js';
 import type { TranslationCacheStore } from './store.js';
 export interface TranslationCacheOptions {
     maxEntries?: number;
+    /** Maximum synchronous in-memory entries, capped at 2,000. Set to 0 to disable the L1 cache. */
+    l1MaxEntries?: number;
     now?: () => number;
     refreshOnHit?: boolean;
 }
 export declare class TranslationCache {
     private readonly store;
     private readonly maxEntries;
+    private readonly l1MaxEntries;
     private readonly now;
     private readonly refreshOnHit;
     private readonly l1;
@@ -50,6 +53,7 @@ export declare class TranslationCache {
     private writeEntries;
     private readStore;
     private readL1;
+    private readWriteBehind;
     private promoteL1;
     private writeL1;
     private trimL1;
