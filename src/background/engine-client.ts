@@ -301,10 +301,9 @@ export class EngineClient {
   /**
    * Chrome's offscreen document cannot read chrome.storage. The initial connect pushes
    * the stored settings; after that, storage-change events mark the source dirty and this
-   * method resynchronizes only that dirty state instead of reading storage every call.
+   * method resynchronizes it. The translation hot path no longer calls this method.
    */
   private async ensureSource(): Promise<void> {
-    if (!this.sourceDirty) return;
     const settings = await loadSettings().catch(() => null);
     if (!settings) return;
     await this.setSource(settings);
