@@ -4526,7 +4526,10 @@ function openPlaceholderCount(source: string): number {
 function wireOf(item: Live): PlaceholderWire | null {
   if (item.flatten || item.role !== 'page' || !item.model?.placeholder) return null;
   if (item.wire?.source !== item.source) {
-    item.wire = { source: item.source, codec: compactPlaceholders(item.source, item.model) };
+    item.wire = {
+      source: item.source,
+      codec: compactPlaceholders(item.source, item.model, { aliasInlineTags: true }),
+    };
   }
   return item.wire.codec;
 }
@@ -4569,8 +4572,10 @@ function expandSource(item: Live): { id: string; text: string }[] {
   const wire = item.flatten ? null : wireOf(item);
   let pieces = chunkForTranslation(whole);
   if (pieces.length > 1) {
-    if (wire) pieces = pieces.map((piece) => wire.strip(piece));
-  } else if (wire && wire.head.length > 0) {
+    if (wire) {
+      pieces = pieces.map((piece) => wire.strip(piece)).filter((piece) => piece.length > 0);
+    }
+  } else if (wire && (wire.head.length > 0 || wire.tail.length > 0)) {
     // The tag around the whole text kept it in one request. Without that tag it is cut like
     // any other long text, so a piece that fails takes only itself back to the source.
     pieces = chunkForTranslation(source);

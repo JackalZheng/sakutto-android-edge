@@ -5,7 +5,7 @@ import type {
   TranslationChunk,
 } from '@sakutto/core/engine/types';
 
-const PLACEHOLDER = /(<\/?i\d+>)/;
+const PLACEHOLDER = /(<\/?(?:i\d+|b|i|u|s|span|strong|small|sub|sup)>)/;
 /**
  * E2E-only knobs. The page can ask the fake engine to echo marker-like tokens that were
  * left in the source (a defect the ASR harness must catch) and can count pure sound-tag

@@ -2462,7 +2462,7 @@ describe('page session', () => {
       engineOf(async function* (segments) {
         for (const segment of segments) {
           requests.push(segment.text);
-          if (segment.text.includes('<i1>world</i1>')) {
+          if (segment.text.includes('<b>world</b>')) {
             yield { id: segment.id, textDelta: '途中', engine: 'plamo' as const };
             await gate;
             yield { id: segment.id, final: '古い訳', engine: 'plamo' as const };
@@ -2486,7 +2486,7 @@ describe('page session', () => {
     release();
     await session.whenIdle();
 
-    expect(requests).toEqual(['Hello <i1>world</i1> today.', 'Hello <i1>there</i1> today.']);
+    expect(requests).toEqual(['Hello <b>world</b> today.', 'Hello <b>there</b> today.']);
     expect(lead.textContent).toContain('there');
     expect(lead.textContent).not.toBe('古い訳');
   });
@@ -3616,7 +3616,7 @@ describe('page session', () => {
       document,
       immediate((text) => {
         requests.push(text);
-        return `訳:${text.replace(/<\/?i\d+>/gu, '')}`;
+        return `訳:${text.replace(/<\/?(?:i\d+|b|i)>/gu, '')}`;
       }),
     );
 
@@ -3626,7 +3626,7 @@ describe('page session', () => {
     // The answer that lost its tags is asked for again without them, and that plain answer
     // goes into the first span instead of the space between the two.
     expect(requests).toEqual([
-      '<i1>Hello there.</i1> <i2>Good world.</i2>',
+      '<b>Hello there.</b> <i>Good world.</i>',
       'Hello there. Good world.',
     ]);
     expect(lead.textContent).toBe('訳:Hello there. Good world. ');
@@ -3843,7 +3843,7 @@ describe('page session', () => {
       expect(navIndex).toBeGreaterThan(leadIndex);
       expect(order[leadIndex]).toContain('(');
       expect(order[leadIndex]).not.toContain('oːsaka');
-      expect(order[leadIndex]).toContain('[1]');
+      expect(order[leadIndex]).not.toContain('[1]');
       expect(order.some((text) => text.includes('大坂'))).toBe(false);
       expect(order.some((text) => text.includes(', '))).toBe(true);
       expect(leadAt).toBeGreaterThanOrEqual(0);
@@ -3888,7 +3888,7 @@ describe('page session', () => {
       engineOf(async function* (segments) {
         const text = segments.map((segment) => segment.text).join('');
         seen.push(text);
-        const final = text.includes('<i') ? 'Osaka <i1 today' : `訳:${text}`;
+        const final = text.includes('<b>') ? 'Osaka <b today' : `訳:${text}`;
         for (const segment of segments) {
           yield { id: segment.id, final, engine: 'plamo' as const };
         }
@@ -3898,8 +3898,8 @@ describe('page session', () => {
     await session.translate();
     await session.whenIdle();
 
-    expect(seen[0]).toContain('<i1>');
-    expect(seen[1]).not.toContain('<i');
+    expect(seen[0]).toContain('<b>');
+    expect(seen[1]).not.toContain('<b>');
     expect(document.body.innerHTML).not.toMatch(/<i\d/);
     expect(document.body.textContent).toContain('訳:');
     expect(document.querySelector('a')?.getAttribute('href')).toBe('/osaka');
@@ -5611,22 +5611,15 @@ describe('requests without the tags that carry nothing', () => {
     const session = start(
       document,
       // The model moves the second link to the front.
-      answering(seen, () => '<i3>コメント1件</i3> | <i1>1時間前</i1>'),
+      answering(seen, () => '<i>コメント1件</i> | <b>1時間前</b>'),
     );
 
     await session.translate();
     await session.whenIdle();
 
-    expect(seen.map((request) => request.text)).toEqual([
-      '<i1>1 hour ago</i1> | <i3>1 comment</i3>',
-    ]);
-    // Only the tags that were sent are locked in the glossary.
-    expect(seen[0]?.glossary?.map((entry) => entry.source)).toEqual([
-      '<i1>',
-      '</i1>',
-      '<i3>',
-      '</i3>',
-    ]);
+    expect(seen.map((request) => request.text)).toEqual(['<b>1 hour ago</b> | <i>1 comment</i>']);
+    // Single-token HTML alias tags do not need `<iN>` glossary locks.
+    expect(seen[0]?.glossary).toBeUndefined();
     const meta = document.querySelector('#meta');
     expect(meta?.textContent).toBe('コメント1件 | 1時間前');
     expect(meta?.querySelector('span.age > a[href="/item"]')?.textContent).toBe('1時間前');
@@ -5641,7 +5634,7 @@ describe('requests without the tags that carry nothing', () => {
     const session = start(
       document,
       answering(seen, (text) =>
-        text.includes('<i1>') ? '1時間前 | コメント1件' : '1時間前、コメント1件',
+        text.includes('<b>') ? '1時間前 | コメント1件' : '1時間前、コメント1件',
       ),
     );
 
@@ -5649,7 +5642,7 @@ describe('requests without the tags that carry nothing', () => {
     await session.whenIdle();
 
     expect(seen.map((request) => request.text)).toEqual([
-      '<i1>1 hour ago</i1> | <i3>1 comment</i3>',
+      '<b>1 hour ago</b> | <i>1 comment</i>',
       '1 hour ago | 1 comment',
     ]);
     expect(document.querySelector('#meta')?.textContent).toBe('1時間前、コメント1件');
@@ -7665,7 +7658,9 @@ describe('X logged-in pre-wrap bodies', () => {
         seen.push(segment.text);
         // First round drops the placeholder tags, so the session retries flat.
         const text =
-          seen.length <= segments.length ? segment.text.replace(/<\/?i\d+>/gu, '') : segment.text;
+          seen.length <= segments.length
+            ? segment.text.replace(/<\/?(?:i\d+|b|i|u|s|span|strong|small|sub|sup)>/gu, '')
+            : segment.text;
         yield { id: segment.id, final: `§en§${text}`, engine: 'plamo' as const };
       }
     });

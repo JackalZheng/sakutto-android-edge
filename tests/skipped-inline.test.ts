@@ -83,10 +83,15 @@ function pieces(block: Element): Element[] {
   ];
 }
 
+const WIRE_TAG = 'i\\d+|b|i|u|s|span|strong|small|sub|sup';
+const WIRE_TAG_SPLIT = new RegExp(`(<\\/?(?:${WIRE_TAG})>)`, 'u');
+const WIRE_TAG_PAIR = new RegExp(`(<(${WIRE_TAG})>[^<]*<\\/\\2>)`, 'u');
+const WIRE_TAG_ALL = new RegExp(`<(\\/?)(${WIRE_TAG})>`, 'gu');
+
 /** Latin words come back marked, so a word left in the DOM is told from a translated one. */
 function faithful(text: string): string {
   return text
-    .split(/(<\/?i\d+>)/u)
+    .split(WIRE_TAG_SPLIT)
     .map((part, index) => (index % 2 === 1 ? part : part.replace(/[A-Za-z]+/gu, (w) => `Z${w}`)))
     .join('');
 }
@@ -97,12 +102,13 @@ function answer(style: Style, text: string): string {
   const base = faithful(text);
   // The empty tags only: the model kept every tag that holds text.
   if (style === 'dropEmpty') return base.replace(/<(i\d+)><\/\1>/gu, '');
-  if (style === 'dropAll') return base.replace(/<\/?i\d+>/gu, '');
+  if (style === 'dropAll') return base.replace(WIRE_TAG_ALL, '');
   // The tagged runs, empty ones included, in reverse order: a language that puts the names
   // before the sentence.
   if (style === 'swapped') {
     const swapped = base
-      .split(/(<i\d+>[^<]*<\/i\d+>)/u)
+      .split(WIRE_TAG_PAIR)
+      .filter((_, index) => index % 3 !== 2)
       .reverse()
       .join('');
     // Reversing can break the nesting of a tag that holds others; the model keeps it.
@@ -113,7 +119,7 @@ function answer(style: Style, text: string): string {
 
 function nests(text: string): boolean {
   const stack: string[] = [];
-  for (const [, slash, id] of text.matchAll(/<(\/?)(i\d+)>/gu)) {
+  for (const [, slash, id] of text.matchAll(WIRE_TAG_ALL)) {
     if (!slash) stack.push(id ?? '');
     else if (stack.pop() !== id) return false;
   }
@@ -205,7 +211,7 @@ function readAs(answerText: string, texts: ReadonlyMap<string, string>): string 
     /<(i\d+)>[^<]*<\/\1>/gu,
     (tag, id: string) => texts.get(id) ?? tag,
   );
-  return squash(shown.replace(/<\/?i\d+>/gu, ''));
+  return squash(shown.replace(WIRE_TAG_ALL, ''));
 }
 
 function withoutUntagged(block: Element, model: SegmentModel): string {
