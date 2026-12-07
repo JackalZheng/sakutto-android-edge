@@ -21,7 +21,8 @@ export interface ImageDataLike {
 
 export interface OcrTensor {
   readonly data: Float32Array;
-  readonly dims: readonly [1, 3, number, number];
+  /** NCHW input. Detection is always single-batch; recognition may use a small dynamic batch. */
+  readonly dims: readonly [number, 3, number, number];
 }
 
 /** Maps original image coordinates to model input coordinates. */
@@ -47,7 +48,7 @@ export interface DetectedRegion {
 
 export interface CtcOutput {
   readonly data: ArrayLike<number>;
-  /** [time, classes], or [1, time, classes] for a single-batch model output. */
+  /** [time, classes], or [batch, time, classes] for model output. */
   readonly dims: readonly number[];
 }
 

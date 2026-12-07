@@ -148,10 +148,11 @@ export interface OcrPipelineConfig {
     readonly recognitionPreprocess?: RecognitionPreprocessOptions;
     readonly readingOrder?: ReadingOrderOptions;
     /**
-     * Awaited between ONNX runs. ORT runs WASM on the offscreen document's main thread
-     * (`proxy: false`), so a macrotask boundary — not just a microtask await — is what
-     * lets that thread answer status/ping port messages while a page is being read.
-     * Injectable so tests can observe it without depending on timer scheduling.
+     * Awaited when the recognition loop has run for a full yield interval. ORT runs WASM on
+     * the offscreen document's main thread (`proxy: false`), so a macrotask boundary — not
+     * just a microtask await — is what lets that thread answer status/ping port messages
+     * while a page is being read. Injectable so tests can observe it without depending on
+     * timer scheduling.
      */
     readonly yieldBetweenRuns?: () => Promise<void>;
     /** Optional telemetry: phase durations in milliseconds. Default is a no-op. */
@@ -225,7 +226,8 @@ export interface ImageDataLike {
 }
 export interface OcrTensor {
     readonly data: Float32Array;
-    readonly dims: readonly [1, 3, number, number];
+    /** NCHW input. Detection is always single-batch; recognition may use a small dynamic batch. */
+    readonly dims: readonly [number, 3, number, number];
 }
 /** Maps original image coordinates to model input coordinates. */
 export interface ImageCoordinateTransform {
@@ -247,7 +249,7 @@ export interface DetectedRegion {
 }
 export interface CtcOutput {
     readonly data: ArrayLike<number>;
-    /** [time, classes], or [1, time, classes] for a single-batch model output. */
+    /** [time, classes], or [batch, time, classes] for model output. */
     readonly dims: readonly number[];
 }
 export interface CtcDecodeResult {
