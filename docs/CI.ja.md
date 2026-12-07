@@ -64,12 +64,13 @@ PR に CI が無く、label と community だけが動いているときは、�
 - キーを捨てるときはプレフィックスを変えます。
 - Playwright は `playwright-chromium-${RUNNER_OS}-${ImageOS}-<pnpm-lock sha256>` を 4 つの e2e shard で共有し、キャッシュヒット時は `PLAYWRIGHT_SKIP_INSTALL=1` で install を省きます。apt のフォントは入れません（`--with-deps` なし）。
 
-`main` では in-progress をキャンセルしません。PR ブランチだけキャンセルします。`changes` は 1 コミットだけ checkout し、diff の基準コミットだけを depth 1 で fetch します。
+`main` では in-progress をキャンセルしません。PR ブランチだけキャンセルします。`changes` は 1 コミットだけ checkout し、diff の基準コミットだけを depth 1 で fetch します。`packages/*` を変更した PR に新しい `.changeset/*.md` がなければ `changes` は失敗します（`README.md` と `config.json` は対象外）。
 
 ## 遅い・赤いとき
 
 - ジョブ要約（`$GITHUB_STEP_SUMMARY`）の `changes` と `wllama` を見る。
 - `checks` が赤なら、失敗した `checks-static` / `checks-unit` / e2e shard を開く。テストのリトライはない。
+- `changes` が package 変更で赤なら、正しい semver の新しい `.changeset/*.md` を追加する（`README.md` と `config.json` は対象外）。
 - `bench-fixtures` がコミットを見つけられない → `fetch-depth: 0`。
 - コンパイルが 2 本並列 → `wllama` ジョブが消えている。回帰。
 - モデルピンの 429/5xx → 一時的。チェッカーは 2 回リトライする。403 やサイズ不一致は本物。
