@@ -83,6 +83,7 @@ export class TranslationBroker {
       if (!isTranslationStartRequest(message)) return;
 
       const requestId = message.requestId;
+      controllers.get(requestId)?.abort();
       const controller = new AbortController();
       controllers.set(requestId, controller);
 
@@ -98,13 +99,17 @@ export class TranslationBroker {
             post({ type: 'error', requestId, error: errorPayload(error) });
           }
         } finally {
-          controllers.delete(requestId);
+          if (controllers.get(requestId) === controller) controllers.delete(requestId);
         }
       })();
     });
 
     bindPortDisconnectCleanup(port, () => {
-      if (tabId !== undefined) this.tabs.get(tabId)?.delete(port);
+      if (tabId !== undefined) {
+        const group = this.tabs.get(tabId);
+        group?.delete(port);
+        if (group?.size === 0) this.tabs.delete(tabId);
+      }
       for (const controller of controllers.values()) controller.abort();
       controllers.clear();
     });

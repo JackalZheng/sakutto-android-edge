@@ -11,6 +11,7 @@ import type { TranslateOptions, TranslationChunk } from '@sakutto/core/engine/ty
 import {
   TRANSLATION_PORT_PONG_TIMEOUT_MS,
   TRANSLATION_PORT_SILENCE_MS,
+  resetTranslationPortForTests,
   translateViaBackground,
 } from '@/shared/translation-client';
 import { FakePort } from './support/ports';
@@ -72,6 +73,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  resetTranslationPortForTests();
   vi.useRealTimers();
   document.head.innerHTML = '';
   document.body.innerHTML = '';

@@ -92,7 +92,7 @@ import { CpuRetryRuntimeSlot } from './retry-runtime';
 import { translationStaysInSourceLanguage } from '@/pdf/language';
 import { RoutingEngine, type PairSupport } from '../router';
 import type { OcrHost } from '../ocr/host';
-import type { GlossaryEntry } from '@sakutto/core/engine/types';
+import type { GlossaryEntry, TranslationChunk } from '@sakutto/core/engine/types';
 import {
   ENGINE_HOST_PORT,
   MODEL_STATUS_PROGRESS_ID,
@@ -135,6 +135,83 @@ const WEBGPU_LOAD_WATCHDOG_MS = WEBGPU_LOAD_MAX_MS + 30_000;
  * the copy entirely.
  */
 export const RETRY_RUNTIME_IDLE_MS = 60_000;
+/** Maximum time an intermediate text delta waits so nearby tokens share one IPC message. */
+export const TRANSLATION_CHUNK_COALESCE_MS = 16;
+
+interface PendingTextDelta {
+  text: string;
+  engine?: TranslationChunk['engine'];
+  timer: ReturnType<typeof setTimeout> | undefined;
+}
+
+/**
+ * Coalesces only stream continuation deltas. The first visible delta and every control-like
+ * chunk (final/error/restart) goes out immediately, preserving TTFT and chunk ordering.
+ */
+class TextDeltaCoalescer {
+  private readonly pending = new Map<string, PendingTextDelta>();
+  private readonly firstSent = new Set<string>();
+
+  constructor(
+    private readonly emit: (chunk: TranslationChunk) => void,
+    private readonly windowMs: number,
+  ) {}
+
+  send(chunk: TranslationChunk): void {
+    if (chunk.textDelta === undefined || chunk.restart === true) {
+      this.flush(chunk.id);
+      this.emit(chunk);
+      if (chunk.textDelta !== undefined) this.firstSent.add(chunk.id);
+      return;
+    }
+
+    if (!this.firstSent.has(chunk.id)) {
+      this.firstSent.add(chunk.id);
+      this.emit(chunk);
+      return;
+    }
+
+    const current = this.pending.get(chunk.id);
+    if (current && current.engine === chunk.engine) {
+      current.text += chunk.textDelta;
+      return;
+    }
+
+    this.flush(chunk.id);
+    const next: PendingTextDelta = {
+      text: chunk.textDelta,
+      engine: chunk.engine,
+      timer: undefined,
+    };
+    next.timer = setTimeout(() => {
+      if (this.pending.get(chunk.id) === next) this.flush(chunk.id);
+    }, this.windowMs);
+    this.pending.set(chunk.id, next);
+  }
+
+  flush(id: string): void {
+    const pending = this.pending.get(id);
+    if (!pending) return;
+    if (pending.timer !== undefined) clearTimeout(pending.timer);
+    this.pending.delete(id);
+    this.emit({
+      id,
+      textDelta: pending.text,
+      ...(pending.engine !== undefined ? { engine: pending.engine } : {}),
+    });
+  }
+
+  flushAll(): void {
+    for (const id of [...this.pending.keys()]) this.flush(id);
+  }
+
+  clear(): void {
+    for (const pending of this.pending.values()) {
+      if (pending.timer !== undefined) clearTimeout(pending.timer);
+    }
+    this.pending.clear();
+  }
+}
 
 interface RuntimePrefs {
   idleMinutes: IdleMinutes;
@@ -951,14 +1028,32 @@ export class EngineHost {
       if (controller.signal.aborted) return;
 
       const options = deserializeTranslateOptions(request.options, controller.signal);
+      const coalescer = new TextDeltaCoalescer((chunk) => {
+        if (!controller.signal.aborted) {
+          this.post(port, { type: 'chunk', requestId: request.requestId, chunk });
+        }
+      }, TRANSLATION_CHUNK_COALESCE_MS);
 
-      for await (const chunk of services.router.translate(request.segments, options)) {
+      try {
+        for await (const chunk of services.router.translate(request.segments, options)) {
+          if (controller.signal.aborted) return;
+          coalescer.send(chunk);
+        }
+
         if (controller.signal.aborted) return;
-        this.post(port, { type: 'chunk', requestId: request.requestId, chunk });
+        coalescer.flushAll();
+        this.post(port, { type: 'done', requestId: request.requestId });
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        coalescer.flushAll();
+        this.post(port, {
+          type: 'error',
+          requestId: request.requestId,
+          error: errorPayload(error),
+        });
+      } finally {
+        coalescer.clear();
       }
-
-      if (controller.signal.aborted) return;
-      this.post(port, { type: 'done', requestId: request.requestId });
     } catch (error) {
       if (controller.signal.aborted) return;
       this.post(port, {
