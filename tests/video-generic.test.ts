@@ -109,6 +109,70 @@ describe('generic caption DOM', () => {
     expect(readGenericCaptionDom(document)).toBe('The north window sells tickets.');
   });
 
+  it('prefers the spoken line over a settings wrapper heading and menu', () => {
+    document.body.innerHTML = `
+      <div id="player">
+        <video></video>
+        <div class="subtitle-settings-wrapper">
+          <h3 class="subtitles-heading">Subtitles</h3>
+          <button class="subtitle-trigger" aria-haspopup="menu">Settings</button>
+          <ul class="subtitle-settings-menu" role="menu">
+            <li role="menuitem">Subtitles</li>
+          </ul>
+        </div>
+        <div class="captions">The station opens at dawn.</div>
+      </div>
+    `;
+    expect(readGenericCaptionDom(document)).toBe('The station opens at dawn.');
+    const video = document.querySelector('video') as HTMLVideoElement;
+    maskGenericCaptionDom(document, video);
+    expect(document.querySelector('.captions')?.hasAttribute('data-sakutto-native-caption')).toBe(
+      true,
+    );
+    expect(
+      document
+        .querySelector('.subtitle-settings-wrapper')
+        ?.hasAttribute('data-sakutto-native-caption'),
+    ).toBe(false);
+    expect(
+      document.querySelector('.subtitles-heading')?.hasAttribute('data-sakutto-native-caption'),
+    ).toBe(false);
+  });
+
+  it('hides a direct text caption without masking the settings button', () => {
+    document.body.innerHTML = `
+      <div id="player">
+        <video></video>
+        <div class="captions">The station opens at dawn.<button aria-haspopup="menu">Settings</button></div>
+      </div>
+    `;
+    expect(readGenericCaptionDom(document)).toBe('The station opens at dawn.');
+    const video = document.querySelector('video') as HTMLVideoElement;
+    maskGenericCaptionDom(document, video);
+    const container = document.querySelector('.captions') as HTMLElement;
+    const settings = container.querySelector('button') as HTMLElement;
+    expect(container.hasAttribute('data-sakutto-native-caption')).toBe(true);
+    expect(settings.hasAttribute('data-sakutto-native-caption')).toBe(false);
+  });
+
+  it('hides direct text and child elements around a settings button', () => {
+    document.body.innerHTML = `
+      <div id="player">
+        <video></video>
+        <div class="captions">The station opens at <em>dawn.</em><button aria-haspopup="menu">Settings</button></div>
+      </div>
+    `;
+    expect(readGenericCaptionDom(document)).toBe('The station opens at dawn.');
+    const video = document.querySelector('video') as HTMLVideoElement;
+    maskGenericCaptionDom(document, video);
+    const container = document.querySelector('.captions') as HTMLElement;
+    const emphasis = container.querySelector('em') as HTMLElement;
+    const settings = container.querySelector('button') as HTMLElement;
+    expect(container.hasAttribute('data-sakutto-native-caption')).toBe(true);
+    expect(emphasis.hasAttribute('data-sakutto-native-caption')).toBe(true);
+    expect(settings.hasAttribute('data-sakutto-native-caption')).toBe(false);
+  });
+
   it('ignores the overlay host and player controls', () => {
     document.body.innerHTML = `
       <sakutto-captions class="caption">駅は夜明けに開きます。</sakutto-captions>

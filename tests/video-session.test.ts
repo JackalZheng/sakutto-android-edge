@@ -1013,6 +1013,15 @@ The station opens at dawn.
     const hide = doc.querySelector('style[data-sakutto="captions"]')?.textContent ?? '';
     expect(hide).toContain('::cue');
     expect(hide).toContain('[data-sakutto-native-caption]');
+    const nativeWithSettings = doc.createElement('div');
+    nativeWithSettings.setAttribute('data-sakutto-native-caption', '');
+    nativeWithSettings.innerHTML = 'The station opens at dawn.<button>Settings</button>';
+    doc.body.append(nativeWithSettings);
+    expect(view.getComputedStyle(nativeWithSettings).visibility).toBe('hidden');
+    expect(view.getComputedStyle(nativeWithSettings.querySelector('button')!).visibility).toBe(
+      'visible',
+    );
+    nativeWithSettings.remove();
     session.stop();
     view.close();
   });

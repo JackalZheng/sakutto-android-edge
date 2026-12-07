@@ -19,7 +19,7 @@ const CAPTION_MENU_SELECTOR = [
   '[aria-haspopup]:not([aria-haspopup="false" i])',
 ].join(',');
 
-const CAPTION_CHROME_SELECTOR = [
+export const CAPTION_CHROME_SELECTOR = [
   'button',
   'a',
   'input',
@@ -28,6 +28,34 @@ const CAPTION_CHROME_SELECTOR = [
   'nav',
   CAPTION_MENU_SELECTOR,
 ].join(',');
+
+/** Words that appear on subtitle menus rather than in a spoken caption line. */
+const CAPTION_MENU_LABEL_TOKENS = new Set([
+  'auto',
+  'automatic',
+  'caption',
+  'captions',
+  'cc',
+  'closed',
+  'english',
+  'japanese',
+  'language',
+  'none',
+  'off',
+  'on',
+  'option',
+  'options',
+  'settings',
+  'subtitle',
+  'subtitles',
+  'オン',
+  'オフ',
+  '日本語',
+  '英語',
+  '字幕',
+  '設定',
+  '言語',
+]);
 
 /**
  * One visible caption line from a generic player. Never joins multiple nodes (that
@@ -100,9 +128,13 @@ function captionCandidateNodes(root: ParentNode): Element[] {
 /**
  * Read candidates keep a caption container that also holds the settings control. The
  * menu labels are removed below so the container's own text stays the source line.
+ * A wrapper whose remaining text is just menu labels is a settings panel, not a caption,
+ * so skip it and rank containers without menu chrome first.
  */
 function queryReadableCaptionNodes(root: ParentNode): Element[] {
-  return captionCandidateNodes(root).filter((node) => hasCaptionText(node));
+  return captionCandidateNodes(root)
+    .filter((node) => hasCaptionText(node) && !captionNodeIsSettingsOnly(node))
+    .sort((a, b) => Number(captionNodeHasMenuChrome(a)) - Number(captionNodeHasMenuChrome(b)));
 }
 
 /**
@@ -110,12 +142,39 @@ function queryReadableCaptionNodes(root: ParentNode): Element[] {
  * chrome and drops out here, while a container with a real caption line stays maskable.
  */
 function queryMaskableCaptionNodes(root: ParentNode): Element[] {
-  return captionCandidateNodes(root).filter((node) => hasCaptionText(node));
+  return captionCandidateNodes(root).filter(
+    (node) => hasCaptionText(node) && !captionNodeIsSettingsOnly(node),
+  );
 }
 
 function hasCaptionText(node: Element): boolean {
   const length = captionTextWithoutChrome(node).length;
   return length >= 2 && length <= 240;
+}
+
+function captionNodeHasMenuChrome(node: Element): boolean {
+  return node.querySelector(CAPTION_MENU_SELECTOR) !== null;
+}
+
+/** A settings wrapper whose only readable text is menu labels such as "Subtitles" or "CC". */
+function captionNodeIsSettingsOnly(node: Element): boolean {
+  if (!captionTextIsMenuLabel(captionTextWithoutChrome(node))) return false;
+  if (captionNodeHasMenuChrome(node)) return true;
+  // A heading inside the settings wrapper is still a menu label, not a spoken caption.
+  let wrapper = node.parentElement?.closest(CAPTION_NODE_SELECTOR) ?? null;
+  while (wrapper) {
+    if (captionNodeHasMenuChrome(wrapper)) return true;
+    wrapper = wrapper.parentElement?.closest(CAPTION_NODE_SELECTOR) ?? null;
+  }
+  return false;
+}
+
+function captionTextIsMenuLabel(text: string): boolean {
+  const tokens = text
+    .toLowerCase()
+    .split(/[\s:：,，·・/\\|()（）–—-]+/u)
+    .filter((token) => token.length > 0);
+  return tokens.length > 0 && tokens.every((token) => CAPTION_MENU_LABEL_TOKENS.has(token));
 }
 
 /**
@@ -151,19 +210,26 @@ function captionTextElements(node: Element): Element[] {
   );
 }
 
+/** Whether the node itself holds caption text outside any element wrapper. */
+function hasDirectCaptionText(node: Element): boolean {
+  return [...node.childNodes].some(
+    (child) => child.nodeType === TEXT_NODE && (child.nodeValue ?? '').trim().length > 0,
+  );
+}
+
 /**
- * Mark the native line. When the same container also holds a settings control, mark only
- * the text elements so hiding the source line leaves the control usable.
+ * Mark the native line. When the same container also holds a settings control, mark the
+ * text elements so hiding the source line leaves the control usable. A bare text node has
+ * no element to stamp, so mark the container too; NATIVE_HIDE_STYLE restores its chrome.
  */
 function markCaptionNode(node: Element): void {
-  if (node.querySelector(CAPTION_CHROME_SELECTOR)) {
-    const textElements = captionTextElements(node);
-    if (textElements.length > 0) {
-      for (const element of textElements) markNativeCaption(element);
-      return;
-    }
+  if (!node.querySelector(CAPTION_CHROME_SELECTOR)) {
+    markNativeCaption(node);
+    return;
   }
-  markNativeCaption(node);
+  const textElements = captionTextElements(node);
+  for (const element of textElements) markNativeCaption(element);
+  if (textElements.length === 0 || hasDirectCaptionText(node)) markNativeCaption(node);
 }
 
 function markNativeCaption(node: Element): void {

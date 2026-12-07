@@ -43,7 +43,7 @@ import {
   revealTrackCues,
 } from './html5';
 import { hostMatchesCaptionCustom } from './custom-hosts';
-import { maskGenericCaptionDom, readGenericCaptionDom } from './generic';
+import { CAPTION_CHROME_SELECTOR, maskGenericCaptionDom, readGenericCaptionDom } from './generic';
 import {
   CAPTION_ORIGINAL_TOGGLE,
   CAPTION_OVERLAY_HOST,
@@ -195,6 +195,9 @@ video::-webkit-media-text-track-background,
 }
 [data-sakutto-native-caption] {
   visibility: hidden !important;
+}
+[data-sakutto-native-caption] :is(${CAPTION_CHROME_SELECTOR}) {
+  visibility: visible !important;
 }
 `;
 
