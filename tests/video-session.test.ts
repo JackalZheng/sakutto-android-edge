@@ -1022,7 +1022,8 @@ The station opens at dawn.
       'The station opens at <em>dawn.</em><button>Settings</button>' +
       '<ul class="closed-menu" role="menu" style="visibility: hidden"><li role="menuitem"><button>Subtitles</button></li></ul>' +
       '<ul class="open-menu" role="menu" style="visibility: visible"><li role="menuitem"><button>Japanese</button></li></ul>' +
-      '<ul class="toggle-menu is-closed" role="menu"><li role="menuitem"><button>Subtitles</button></li></ul>';
+      '<ul class="toggle-menu is-closed" role="menu"><li role="menuitem"><button>Subtitles</button></li></ul>' +
+      '<ul class="collapse show settings-menu" role="menu"><li role="menuitem"><button>Japanese</button></li></ul>';
     doc.body.append(nativeWithSettings);
     const closedMenu = nativeWithSettings.querySelector('.closed-menu');
     const openMenu = nativeWithSettings.querySelector('.open-menu');
@@ -1030,6 +1031,8 @@ The station opens at dawn.
     const openItem = openMenu?.querySelector('button');
     const classClosedMenu = nativeWithSettings.querySelector('.toggle-menu');
     const classClosedItem = classClosedMenu?.querySelector('button');
+    const bootstrapOpenMenu = nativeWithSettings.querySelector('.settings-menu');
+    const bootstrapOpenItem = bootstrapOpenMenu?.querySelector('button');
     expect(view.getComputedStyle(nativeWithSettings).visibility).toBe('hidden');
     expect(view.getComputedStyle(nativeWithSettings.querySelector('em')!).visibility).toBe(
       'hidden',
@@ -1044,6 +1047,8 @@ The station opens at dawn.
     expect(view.getComputedStyle(openItem!).visibility).toBe('visible');
     expect(view.getComputedStyle(classClosedMenu!).visibility).toBe('hidden');
     expect(view.getComputedStyle(classClosedItem!).visibility).toBe('hidden');
+    expect(view.getComputedStyle(bootstrapOpenMenu!).visibility).toBe('visible');
+    expect(view.getComputedStyle(bootstrapOpenItem!).visibility).toBe('visible');
     classClosedMenu?.classList.remove('is-closed');
     expect(view.getComputedStyle(classClosedMenu!).visibility).toBe('visible');
     // Opening the lazily mounted panel must win over the mask, while the caption stays hidden.

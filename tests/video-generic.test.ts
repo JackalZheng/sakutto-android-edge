@@ -203,6 +203,28 @@ describe('generic caption DOM', () => {
     expect(readGenericCaptionDom(document)).toBe('The station opens at dawn.');
   });
 
+  it('prefers speech over an inline language label on a settings control', () => {
+    document.body.innerHTML = `
+      <div id="player">
+        <video></video>
+        <div class="subtitle-control">English<button aria-haspopup="menu">…</button></div>
+        <div class="captions">The station opens at dawn.</div>
+      </div>
+    `;
+    expect(readGenericCaptionDom(document)).toBe('The station opens at dawn.');
+  });
+
+  it('ignores a link-styled settings control when reading captions', () => {
+    document.body.innerHTML = `
+      <div id="player">
+        <video></video>
+        <div class="subtitle-controls"><a href="#" role="button" aria-label="Subtitle settings">Accessibility options</a></div>
+        <div class="captions">The station opens at dawn.</div>
+      </div>
+    `;
+    expect(readGenericCaptionDom(document)).toBe('The station opens at dawn.');
+  });
+
   it('reads Off from a caption-label child beside a settings trigger', () => {
     document.body.innerHTML = `
       <div id="player">

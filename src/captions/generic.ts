@@ -40,6 +40,8 @@ export const CAPTION_CHROME_SELECTOR = [
  */
 const CAPTION_TEXT_CHROME_SELECTOR = [
   'button',
+  'a[role~="button" i]',
+  'a[aria-haspopup]:not([aria-haspopup="false" i])',
   'input',
   'textarea',
   'select',
@@ -53,6 +55,7 @@ const CAPTION_TEXT_CHROME_SELECTOR = [
  */
 export const CAPTION_CHROME_RESTORE_SELECTOR = [
   'button',
+  'a[role~="button" i]',
   '[aria-haspopup]:not([aria-haspopup="false" i])',
 ].join(',');
 
@@ -72,7 +75,7 @@ const CAPTION_MENU_PANEL_ATTRIBUTE_CLOSED_SELECTOR = [
 /** Players that keep the panel mounted and close it with a class instead of an attribute. */
 const CAPTION_MENU_PANEL_CLASS_CLOSED_SELECTOR = [
   '[class*="closed" i]',
-  '[class*="collapse" i]',
+  '[class*="collapse" i]:not([class*="show" i])',
   '[class*="hidden" i]',
   '[class*="invisible" i]',
 ].join(',');
@@ -270,10 +273,9 @@ function captionNodeIsSettingsOnly(node: Element): boolean {
   // chrome even while the menu panel does not exist yet.
   if (node.closest(CAPTION_SETTINGS_WRAPPER_SELECTOR)) return true;
   if (node.querySelector(CAPTION_SETTINGS_TRIGGER_SELECTOR)) {
-    // A direct caption line can still be a short spoken word ("Off" + Settings), while a
-    // wrapper that only holds a heading or label is settings chrome.
-    if (captionTextElements(node).includes(node)) return false;
+    if (captionNodeIsSpokenCaptionLine(node)) return false;
     if (captionNodeHasSettingsLabel(node)) return true;
+    return true;
   }
   const nearbyTrigger =
     node.parentElement?.querySelector(CAPTION_SETTINGS_TRIGGER_SELECTOR) ?? null;
@@ -289,6 +291,21 @@ function captionNodeIsSettingsOnly(node: Element): boolean {
   while (wrapper) {
     if (captionNodeHasMenuPanel(wrapper) || captionNodeHasSettingsLabel(wrapper)) return true;
     wrapper = wrapper.parentElement?.closest(CAPTION_NODE_SELECTOR) ?? null;
+  }
+  return false;
+}
+
+/** Caption row or co-located "Off", not a language label on a settings control bar. */
+function captionNodeIsSpokenCaptionLine(node: Element): boolean {
+  const marker =
+    `${node.className} ${node.id} ${node.getAttribute('data-testid') ?? ''}`.toLowerCase();
+  if (/\bcaptions\b/u.test(marker) && !/\bcontrol/u.test(marker)) return true;
+  if (/\bcaption-line\b/u.test(marker) || /\bcaptions-display\b/u.test(marker)) return true;
+  if (
+    captionTextWithoutChrome(node).toLowerCase() === 'off' &&
+    captionTextElements(node).includes(node)
+  ) {
+    return true;
   }
   return false;
 }
