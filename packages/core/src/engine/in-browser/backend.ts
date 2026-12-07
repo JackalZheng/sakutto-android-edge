@@ -21,8 +21,13 @@ const WEBGPU_SLOTS_FAST = 16;
 const WEBGPU_SLOTS_PLAIN = 4;
 /** One sequence: smaller KV, used after a wide WebGPU load failed. */
 const WEBGPU_SLOTS_CONSERVATIVE = 1;
+/** Multi-core CPU tiers run parallel slots to exploit 4-column WASM SIMD GEMM weight reuse. */
+const CPU_SLOTS_C8 = 4;
+const CPU_SLOTS_C4 = 4;
 // llama.cpp divides n_ctx across parallel slots. A piece of text fits well inside 1024.
 export const WEBGPU_CONTEXT_PER_SLOT = 1024;
+const CPU_CONTEXT_PER_SLOT_C8 = 1024;
+const CPU_CONTEXT_PER_SLOT_C4 = 1024;
 /**
  * CPU threads beside a WebGPU load. Every layer is on the GPU, so the CPU has little to do in
  * a decode step, and llama.cpp's worker threads spend the rest of it spinning: ggml polls for
@@ -48,7 +53,10 @@ const WEBGPU_THREADS = 1;
  * and keep their waves.
  */
 export function refillsFreeSlots(backend: BackendKind, parallel: number): boolean {
-  return backend === 'webgpu' && parallel === WEBGPU_SLOTS_FAST;
+  return (
+    (backend === 'webgpu' && parallel === WEBGPU_SLOTS_FAST) ||
+    (backend === 'cpu-wasm' && parallel > 1)
+  );
 }
 
 export interface BackendProbe {
@@ -143,8 +151,8 @@ export function selectBackend(probe: BackendProbe): BackendSelection {
         backend: 'cpu-wasm',
         nGpuLayers: 0,
         nThreads: largeCpuThreads(probe.hardwareConcurrency),
-        nParallel: 1,
-        nCtx: CONTEXT_TOKENS,
+        nParallel: CPU_SLOTS_C8,
+        nCtx: CPU_CONTEXT_PER_SLOT_C8 * CPU_SLOTS_C8,
       },
       probe,
     );
@@ -156,8 +164,8 @@ export function selectBackend(probe: BackendProbe): BackendSelection {
       backend: 'cpu-wasm',
       nGpuLayers: 0,
       nThreads: clampThreads(4, probe.hardwareConcurrency),
-      nParallel: 1,
-      nCtx: CONTEXT_TOKENS,
+      nParallel: CPU_SLOTS_C4,
+      nCtx: CPU_CONTEXT_PER_SLOT_C4 * CPU_SLOTS_C4,
     },
     probe,
   );
@@ -182,8 +190,8 @@ export function selectionForTier(
         backend: 'cpu-wasm',
         nGpuLayers: 0,
         nThreads: largeCpuThreads(probe.hardwareConcurrency),
-        nParallel: 1,
-        nCtx: CONTEXT_TOKENS,
+        nParallel: CPU_SLOTS_C8,
+        nCtx: CPU_CONTEXT_PER_SLOT_C8 * CPU_SLOTS_C8,
       },
       probe,
     );
@@ -199,8 +207,8 @@ export function selectionForTier(
       backend: 'cpu-wasm',
       nGpuLayers: 0,
       nThreads: clampThreads(4, probe.hardwareConcurrency),
-      nParallel: 1,
-      nCtx: CONTEXT_TOKENS,
+      nParallel: CPU_SLOTS_C4,
+      nCtx: CPU_CONTEXT_PER_SLOT_C4 * CPU_SLOTS_C4,
     },
     probe,
   );

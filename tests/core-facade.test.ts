@@ -123,4 +123,27 @@ describe('public core facade', () => {
     ).resolves.toBe('こんにちは');
     expect(generationBudget).toBe(1024 - 980 - 8);
   });
+
+  it('uses per-slot context budget for parallel CPU runtimes', async () => {
+    let generationBudget = 0;
+    const translator = createTranslator({
+      runtime: {
+        backend: 'cpu-wasm',
+        threads: 4,
+        parallel: 4,
+        async tokenize(text) {
+          return text.includes('<|plamo:tag|>') ? 980 : 20;
+        },
+        async complete({ maxTokens, onToken }) {
+          generationBudget = maxTokens;
+          onToken('こんにちは');
+        },
+        async dispose() {},
+      },
+    });
+    await expect(
+      translator.translateText('Hello', { tgt: 'ja', context: 'C'.repeat(2500) }),
+    ).resolves.toBe('こんにちは');
+    expect(generationBudget).toBe(1024 - 980 - 8);
+  });
 });

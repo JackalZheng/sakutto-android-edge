@@ -170,7 +170,12 @@ describe('wllama runtime load', () => {
 
   it('leaves the single CPU sequence on one shared KV cache', async () => {
     native.log = ['load_tensors: offloaded 0/29 layers to GPU'];
-    await createWllamaRuntime(new Blob(), cpu);
+    const singleCpu = selectBackend({
+      webgpu: false,
+      hardwareConcurrency: 1,
+      sharedMemory: false,
+    });
+    await createWllamaRuntime(new Blob(), singleCpu);
 
     const params = native.loadModel.mock.calls[0]?.[1] as Record<string, unknown>;
     expect(params).not.toHaveProperty('kv_unified');
@@ -222,7 +227,7 @@ describe('wllama runtime load', () => {
     native.log = ['load_tensors: offloaded 0/29 layers to GPU'];
     await expect(createWllamaRuntime(new Blob(), cpu)).resolves.toMatchObject({
       backend: 'cpu-wasm',
-      parallel: 1,
+      parallel: 4,
     });
 
     native.log = [];

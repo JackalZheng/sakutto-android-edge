@@ -1706,7 +1706,7 @@ describe('model load on the GPU tier', () => {
     const result = await loadWithFallback(ensureLoaded, gpu, new AbortController().signal);
 
     expect(result.loaded).toBe(loaded);
-    expect(result.selection).toMatchObject({ backend: 'cpu-wasm', nParallel: 1, nCtx: 2048 });
+    expect(result.selection).toMatchObject({ backend: 'cpu-wasm', nParallel: 4, nCtx: 4096 });
     expect(ensureLoaded).toHaveBeenCalledTimes(2);
   });
 
@@ -1722,10 +1722,10 @@ describe('model load on the GPU tier', () => {
       webgpuTimeoutMs: 20,
     });
 
-    expect(result.selection).toMatchObject({ backend: 'cpu-wasm', nParallel: 1 });
+    expect(result.selection).toMatchObject({ backend: 'cpu-wasm', nParallel: 4 });
     expect(tried).toEqual([
       ['webgpu', 4],
-      ['cpu-wasm', 1],
+      ['cpu-wasm', 4],
     ]);
   });
 
@@ -1744,7 +1744,7 @@ describe('model load on the GPU tier', () => {
 
     expect(tried).toEqual([
       ['webgpu', 16],
-      ['cpu-wasm', 1],
+      ['cpu-wasm', 4],
     ]);
   });
 
@@ -1761,7 +1761,7 @@ describe('model load on the GPU tier', () => {
       ['webgpu', 16],
       ['webgpu', 4],
       ['webgpu', 1],
-      ['cpu-wasm', 1],
+      ['cpu-wasm', 4],
     ]);
   });
 
@@ -1804,7 +1804,7 @@ describe('model load on the GPU tier', () => {
 
     expect(tried).toEqual([
       ['webgpu', 4],
-      ['cpu-wasm', 1],
+      ['cpu-wasm', 4],
     ]);
   });
 
@@ -1825,7 +1825,7 @@ describe('model load on the GPU tier', () => {
       ['webgpu', 16],
       ['webgpu', 4],
       ['webgpu', 1],
-      ['cpu-wasm', 1],
+      ['cpu-wasm', 4],
     ]);
   });
 
@@ -1844,7 +1844,7 @@ describe('model load on the GPU tier', () => {
 
     expect(tried).toEqual([
       ['webgpu', 16],
-      ['cpu-wasm', 1],
+      ['cpu-wasm', 4],
     ]);
   });
 
@@ -1863,7 +1863,7 @@ describe('model load on the GPU tier', () => {
 
     expect(tried).toEqual([
       ['webgpu', 16],
-      ['cpu-wasm', 1],
+      ['cpu-wasm', 4],
     ]);
   });
 
