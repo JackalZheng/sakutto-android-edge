@@ -196,6 +196,8 @@ export interface SessionPreferences {
   popupSize?: number;
   /** Selection popup width in em at 100% scale; `0` or missing means automatic width. */
   popupWidth?: number;
+  /** False hides normal page progress; action and error states still use the bar. */
+  showPageBar?: boolean;
   /** How source line breaks are reflected in a selection translation. Missing means `none`. */
   plainTextLineBreaks?: PlainTextLineBreakMode;
   /** How a finished page block appears in replace mode. Missing means `stream`. */
@@ -423,6 +425,8 @@ export interface PageSessionOptions {
   onPageCommand?: (command: PageCommandName) => void;
   /** Saves a width chosen by dragging or keyboard, in em at 100% text scale. */
   onPopupWidth?: (widthEm: number) => void | Promise<void>;
+  /** Persists the reader closing the page bar. The session hides it immediately. */
+  onBarDismiss?: () => void | Promise<void>;
   /** True only while the shared folder grant actually needs the reader to act. */
   folderGrantUiActive?: boolean;
   /** Opens the toolbar popup or a top-level grant window from the in-page hint. */
@@ -444,6 +448,7 @@ export function preferencesFor(
     display: rule.display ?? settings.display,
     popupSize: settings.translationPopupSize,
     popupWidth: settings.translationPopupWidth,
+    showPageBar: settings.showPageBar,
     plainTextLineBreaks: settings.plainTextLineBreaks,
     reveal: settings.translationReveal,
     auto: rule.auto,
@@ -465,6 +470,7 @@ export class PageSession {
   private readonly onSitePatch: PageSessionOptions['onSitePatch'];
   private readonly onGrantSite: PageSessionOptions['onGrantSite'];
   private readonly onPopupWidth: PageSessionOptions['onPopupWidth'];
+  private readonly onBarDismiss: PageSessionOptions['onBarDismiss'];
   private readonly selectionKey: ((event: KeyboardEvent) => boolean) | undefined;
   private readonly pageKey: ((event: KeyboardEvent) => boolean) | undefined;
   private readonly bilingualKey: ((event: KeyboardEvent) => boolean) | undefined;
@@ -616,6 +622,7 @@ export class PageSession {
     this.onSitePatch = options.onSitePatch;
     this.onGrantSite = options.onGrantSite;
     this.onPopupWidth = options.onPopupWidth;
+    this.onBarDismiss = options.onBarDismiss;
     this.selectionKey = options.selectionKey;
     this.pageKey = options.pageKey;
     this.bilingualKey = options.bilingualKey;
@@ -653,6 +660,7 @@ export class PageSession {
     });
     this.overlay.setOnClose(() => this.dismissSelection());
     this.overlay.setOnSelectionIcon(() => this.activateSelectionIcon());
+    this.overlay.setOnBarClose(() => this.dismissBar());
     this.overlay.setBarActions({
       onOriginal: () => this.restore(),
       onAlways: () => {
@@ -834,6 +842,9 @@ export class PageSession {
       this.overlay.setPopupWidth(this.prefs.popupWidth ?? TRANSLATION_POPUP_WIDTH_AUTO);
     }
     if (next.auto !== previous.auto && this.active) this.publishState();
+    if ((next.showPageBar !== false) !== (previous.showPageBar !== false) && this.active) {
+      this.publishState();
+    }
     const languageChanged =
       next.targetLanguage !== previous.targetLanguage ||
       next.form !== previous.form ||
@@ -3621,6 +3632,25 @@ export class PageSession {
     }
   }
 
+  /** Hides normal progress and asks the caller to save the reader's choice. */
+  private dismissBar(): void {
+    this.prefs = { ...this.prefs, showPageBar: false };
+    this.overlay.hideBar();
+    this.overlay.showStatus(this.labels.barHidden);
+    void this.onBarDismiss?.();
+  }
+
+  /**
+   * Action and error states stay on the bar even when the reader hid normal progress:
+   * the bar is the only place these messages name what the reader has to do.
+   */
+  private barRequired(view: PageViewState): boolean {
+    if (this.modelMissingFault) return true;
+    if (this.folderPermissionFault) return true;
+    if (this.serverFault && this.labels.engineFailed !== undefined) return true;
+    return view.pending === 0 && view.skipped > 0;
+  }
+
   private barText(view: PageViewState): string {
     if (this.modelMissingFault) return this.labels.modelMissing ?? this.labels.barLabel;
     if (this.folderPermissionFault && view.pending === 0) {
@@ -3771,11 +3801,17 @@ export class PageSession {
     } else {
       delete root.dataset.sakuttoRate;
     }
+    const required = this.barRequired(view);
+    if (this.prefs.showPageBar === false && !required) {
+      this.overlay.hideBar();
+      return;
+    }
     this.overlay.showBar({
       text: this.barText(view),
       original: this.labels.barOriginal,
       always: view.auto === 'always' ? this.labels.barAlwaysOn : this.labels.barAlways,
       alwaysEnabled: view.auto !== 'always',
+      closable: !required,
     });
   }
 

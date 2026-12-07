@@ -229,6 +229,8 @@ describe('translateViaBackground liveness watchdog (F-028)', () => {
         selectionCopied: 'Copied',
         selectionCopyFailed: 'Copy failed',
         close: 'Close',
+        barHide: 'Hide the page translation bar',
+        barHidden: 'Page translation bar hidden. You can turn it back on in Settings.',
         bilingualOn: 'Bilingual',
         replaceOn: 'Replace',
         barLabel: 'Bar',

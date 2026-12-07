@@ -1487,6 +1487,18 @@
   "translationPopupSizeLabel": {
     "message": "Ukuran teks popup terjemahan"
   },
+  "settingsPageBar": {
+    "message": "Tampilkan bilah terjemahan halaman"
+  },
+  "settingsPageBarDescription": {
+    "message": "Saat nonaktif, pesan progres dan selesai biasa tetap disembunyikan. Kesalahan yang perlu ditindaklanjuti tetap muncul."
+  },
+  "pageBarHide": {
+    "message": "Sembunyikan bilah terjemahan halaman"
+  },
+  "pageBarHidden": {
+    "message": "Bilah terjemahan halaman disembunyikan. Anda dapat menampilkannya lagi di Setelan."
+  },
   "translationRevealLabel": {
     "message": "Cara terjemahan halaman ditampilkan"
   },

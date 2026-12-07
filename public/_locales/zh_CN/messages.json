@@ -1487,6 +1487,18 @@
   "translationPopupSizeLabel": {
     "message": "翻译弹窗文字大小"
   },
+  "settingsPageBar": {
+    "message": "显示页面翻译栏"
+  },
+  "settingsPageBarDescription": {
+    "message": "关闭后，常规进度和完成消息保持隐藏。需要注意的错误仍会显示。"
+  },
+  "pageBarHide": {
+    "message": "隐藏页面翻译栏"
+  },
+  "pageBarHidden": {
+    "message": "页面翻译栏已隐藏。您可以在设置中重新显示。"
+  },
   "translationRevealLabel": {
     "message": "页面译文的显示方式"
   },

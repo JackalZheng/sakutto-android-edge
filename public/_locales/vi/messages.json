@@ -1487,6 +1487,18 @@
   "translationPopupSizeLabel": {
     "message": "Cỡ chữ trong cửa sổ dịch"
   },
+  "settingsPageBar": {
+    "message": "Hiển thị thanh dịch trang"
+  },
+  "settingsPageBarDescription": {
+    "message": "Khi tắt, các thông báo tiến trình và hoàn tất thông thường sẽ bị ẩn. Các lỗi cần chú ý vẫn xuất hiện."
+  },
+  "pageBarHide": {
+    "message": "Ẩn thanh dịch trang"
+  },
+  "pageBarHidden": {
+    "message": "Đã ẩn thanh dịch trang. Bạn có thể bật lại trong phần Cài đặt."
+  },
   "translationRevealLabel": {
     "message": "Cách hiển thị bản dịch của trang"
   },

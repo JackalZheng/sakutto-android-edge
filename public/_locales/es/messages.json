@@ -1487,6 +1487,18 @@
   "translationPopupSizeLabel": {
     "message": "Tamaño del texto de las ventanas de traducción"
   },
+  "settingsPageBar": {
+    "message": "Mostrar la barra de traducción de la página"
+  },
+  "settingsPageBarDescription": {
+    "message": "Si está desactivado, los mensajes normales de progreso y finalización permanecen ocultos. Los errores que requieren atención siguen apareciendo."
+  },
+  "pageBarHide": {
+    "message": "Ocultar la barra de traducción de la página"
+  },
+  "pageBarHidden": {
+    "message": "Barra de traducción de la página oculta. Puedes volver a activarla en Configuración."
+  },
   "translationRevealLabel": {
     "message": "Cómo aparecen las traducciones de la página"
   },
