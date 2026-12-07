@@ -21,6 +21,7 @@ export interface ChangeScope {
 export interface ChangedFile {
   status: string;
   path: string;
+  previousPath?: string;
 }
 
 export interface ChangesetScope extends ChangeScope {
@@ -54,8 +55,12 @@ export function classifyChanges(files: readonly string[]): ChangeScope {
   return { wllama, code, bundle };
 }
 
+const CHANGESET_PREFIX = '.changeset/';
+
 function isChangesetFile(path: string): boolean {
-  return path.startsWith('.changeset/') && path.endsWith('.md') && !CHANGESET_IGNORED.has(path);
+  if (!path.startsWith(CHANGESET_PREFIX) || !path.endsWith('.md')) return false;
+  if (CHANGESET_IGNORED.has(path)) return false;
+  return !path.slice(CHANGESET_PREFIX.length).includes('/');
 }
 
 export function parseNameStatus(lines: readonly string[]): ChangedFile[] {
@@ -68,13 +73,19 @@ export function parseNameStatus(lines: readonly string[]): ChangedFile[] {
       if (status === undefined || path === '') {
         throw new Error(`invalid --name-status line: ${line}`);
       }
-      return { status, path };
+      if (paths.length === 1) return { status, path };
+      return { status, path, previousPath: paths[0] ?? '' };
     });
 }
 
+function changedPaths(file: ChangedFile): string[] {
+  return file.previousPath === undefined ? [file.path] : [file.previousPath, file.path];
+}
+
 export function classifyNameStatus(files: readonly ChangedFile[]): ChangesetScope {
-  const scope = classifyChanges(files.map((file) => file.path));
-  const changesLibrary = files.some((file) => file.path.startsWith('packages/'));
+  const paths = files.flatMap((file) => changedPaths(file));
+  const scope = classifyChanges(paths);
+  const changesLibrary = paths.some((path) => path.startsWith('packages/'));
   const addsChangeset = files.some((file) => file.status === 'A' && isChangesetFile(file.path));
   return { ...scope, needsChangeset: changesLibrary && !addsChangeset };
 }

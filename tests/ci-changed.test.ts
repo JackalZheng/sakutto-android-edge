@@ -127,10 +127,40 @@ describe('CI change scope', () => {
     ).toBe(false);
   });
 
-  it('uses the new path of a renamed package file', () => {
+  it('does not count a nested changeset file', () => {
+    expect(
+      classifyNameStatus(
+        parseNameStatus(['M\tpackages/core/src/index.ts', 'A\t.changeset/nested/foo.md']),
+      ).needsChangeset,
+    ).toBe(true);
+  });
+
+  it('keeps both paths of a rename record', () => {
     expect(parseNameStatus(['R100\tpackages/core/src/old.ts\tpackages/core/src/new.ts'])).toEqual([
-      { status: 'R100', path: 'packages/core/src/new.ts' },
+      {
+        status: 'R100',
+        path: 'packages/core/src/new.ts',
+        previousPath: 'packages/core/src/old.ts',
+      },
     ]);
+  });
+
+  it('requires a changeset when a package file is renamed out of packages', () => {
+    expect(
+      classifyNameStatus(parseNameStatus(['R100\tpackages/core/src/old.ts\tsrc/old.ts']))
+        .needsChangeset,
+    ).toBe(true);
+  });
+
+  it('accepts a new changeset for a package file renamed out of packages', () => {
+    expect(
+      classifyNameStatus(
+        parseNameStatus([
+          'R100\tpackages/core/src/old.ts\tsrc/old.ts',
+          'A\t.changeset/calm-pandas-smile.md',
+        ]),
+      ).needsChangeset,
+    ).toBe(false);
   });
 
   it('wires the changeset requirement into pull request CI', () => {
