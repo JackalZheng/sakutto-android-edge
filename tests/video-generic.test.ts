@@ -149,6 +149,33 @@ describe('generic caption DOM', () => {
     ).toBe(false);
   });
 
+  it('prefers the spoken line over a settings wrapper heading outside a menu role', () => {
+    document.body.innerHTML = `
+      <div id="player">
+        <video></video>
+        <div class="subtitle-settings-wrapper">
+          <h3 class="subtitles-heading">Subtitles</h3>
+          <button class="subtitle-trigger" aria-haspopup="false">Settings</button>
+        </div>
+        <div class="captions">The station opens at dawn.</div>
+      </div>
+    `;
+    expect(readGenericCaptionDom(document)).toBe('The station opens at dawn.');
+    const video = document.querySelector('video') as HTMLVideoElement;
+    maskGenericCaptionDom(document, video);
+    expect(document.querySelector('.captions')?.hasAttribute('data-sakutto-native-caption')).toBe(
+      true,
+    );
+    expect(
+      document
+        .querySelector('.subtitle-settings-wrapper')
+        ?.hasAttribute('data-sakutto-native-caption'),
+    ).toBe(false);
+    expect(
+      document.querySelector('.subtitles-heading')?.hasAttribute('data-sakutto-native-caption'),
+    ).toBe(false);
+  });
+
   it('hides a direct text caption without masking the settings button', () => {
     document.body.innerHTML = `
       <div id="player">

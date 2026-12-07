@@ -1016,10 +1016,13 @@ The station opens at dawn.
     const nativeWithSettings = doc.createElement('div');
     nativeWithSettings.setAttribute('data-sakutto-native-caption', '');
     nativeWithSettings.innerHTML =
-      'The station opens at dawn.<button>Settings</button><ul role="menu" style="visibility: hidden"><li role="menuitem">Subtitles</li></ul>';
+      'The station opens at <em>dawn.</em><button>Settings</button><ul role="menu" style="visibility: hidden"><li role="menuitem">Subtitles</li></ul>';
     doc.body.append(nativeWithSettings);
     const settingsMenu = nativeWithSettings.querySelector('[role="menu"]');
     expect(view.getComputedStyle(nativeWithSettings).visibility).toBe('hidden');
+    expect(view.getComputedStyle(nativeWithSettings.querySelector('em')!).visibility).toBe(
+      'hidden',
+    );
     expect(view.getComputedStyle(nativeWithSettings.querySelector('button')!).visibility).toBe(
       'visible',
     );

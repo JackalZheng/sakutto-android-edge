@@ -195,18 +195,24 @@ function captionNodeHasMenuPanel(node: Element): boolean {
 
 /**
  * A settings wrapper whose only readable text is menu labels such as "Subtitles" or "CC".
- * A settings button next to the caption is not enough to drop a short spoken line ("Off").
+ * A settings button next to the caption is not enough to drop a short spoken line ("Off"),
+ * and a heading inside the wrapper is still a menu label rather than a spoken caption.
  */
 function captionNodeIsSettingsOnly(node: Element): boolean {
   if (!captionTextIsMenuLabel(captionTextWithoutChrome(node))) return false;
-  if (captionNodeHasMenuPanel(node)) return true;
-  // A heading inside the settings wrapper is still a menu label, not a spoken caption.
+  if (captionNodeHasMenuPanel(node) || captionNodeHasSettingsHeading(node)) return true;
   let wrapper = node.parentElement?.closest(CAPTION_NODE_SELECTOR) ?? null;
   while (wrapper) {
-    if (captionNodeHasMenuPanel(wrapper)) return true;
+    if (captionNodeHasMenuPanel(wrapper) || captionNodeHasSettingsHeading(wrapper)) return true;
     wrapper = wrapper.parentElement?.closest(CAPTION_NODE_SELECTOR) ?? null;
   }
   return false;
+}
+
+function captionNodeHasSettingsHeading(node: Element): boolean {
+  return (
+    node.matches('h1, h2, h3, h4, h5, h6') || node.querySelector('h1, h2, h3, h4, h5, h6') !== null
+  );
 }
 
 function captionTextIsMenuLabel(text: string): boolean {
@@ -239,9 +245,12 @@ function captionTextWithoutChrome(node: Element): string {
   return parts.join('').replace(/\s+/g, ' ').trim();
 }
 
-/** Elements holding caption text directly, excluding any chrome subtree. */
+/**
+ * Elements holding caption text directly, excluding any chrome subtree. The node itself is
+ * included because a bare text node has no element to stamp.
+ */
 function captionTextElements(node: Element): Element[] {
-  return [...node.querySelectorAll('*')].filter(
+  return [node, ...node.querySelectorAll('*')].filter(
     (element) =>
       !element.closest(CAPTION_CHROME_SELECTOR) &&
       [...element.childNodes].some(
@@ -250,17 +259,10 @@ function captionTextElements(node: Element): Element[] {
   );
 }
 
-/** Whether the node itself holds caption text outside any element wrapper. */
-function hasDirectCaptionText(node: Element): boolean {
-  return [...node.childNodes].some(
-    (child) => child.nodeType === TEXT_NODE && (child.nodeValue ?? '').trim().length > 0,
-  );
-}
-
 /**
  * Mark the native line. When the same container also holds a settings control, mark the
- * text elements so hiding the source line leaves the control usable. A bare text node has
- * no element to stamp, so mark the container too; NATIVE_HIDE_STYLE restores its chrome.
+ * text elements so hiding the source line leaves the control usable. A direct text node
+ * has no element of its own, so the container is marked; NATIVE_HIDE_STYLE restores chrome.
  */
 function markCaptionNode(node: Element): void {
   if (!node.querySelector(CAPTION_CHROME_SELECTOR)) {
@@ -269,7 +271,7 @@ function markCaptionNode(node: Element): void {
   }
   const textElements = captionTextElements(node);
   for (const element of textElements) markNativeCaption(element);
-  if (textElements.length === 0 || hasDirectCaptionText(node)) markNativeCaption(node);
+  if (textElements.length === 0) markNativeCaption(node);
 }
 
 function markNativeCaption(node: Element): void {
