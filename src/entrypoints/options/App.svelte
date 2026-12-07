@@ -27,7 +27,7 @@
   } from '@/shared/messages';
   import { FOLDER_PERMISSION_ERROR } from '@/engine/model/folder-permission';
   import type { QualitySample } from '@/shared/quality';
-  import { PLAMO_OFFICIAL_LINKS, PROJECT_LINKS } from '@/shared/plamo-license';
+  import { DEVELOPER_X_HANDLE, PLAMO_OFFICIAL_LINKS, PROJECT_LINKS } from '@/shared/plamo-license';
   import type { IdleMinutes, Settings, SettingsPatch, TierPreference } from '@/shared/settings';
   import { isIdleMinutes, isTierPreference } from '@/shared/settings';
   import type { TargetLanguage } from '@/shared/languages';
@@ -136,6 +136,11 @@
     });
     return t(label.key, label.substitutions);
   });
+
+  const FEEDBACK_ISSUE_MARK = '\u0001';
+  let feedbackNoteParts = $derived(
+    t('developerFeedbackNote', FEEDBACK_ISSUE_MARK).split(FEEDBACK_ISSUE_MARK),
+  );
 
   async function updateSettings(patch: SettingsPatch) {
     try {
@@ -841,6 +846,21 @@
               <span>{t('optionsOnboardingLabel')}</span>
               <ExternalLinkIcon class="link-row-icon" size={18} strokeWidth={1.75} />
             </button>
+            <div class="setting stack" data-developer-contact>
+              <div class="setting-text">
+                <span class="setting-label">{t('developerHeading')}</span>
+                <a
+                  class="inline-link developer-handle"
+                  href={projectLinks.developerX}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {DEVELOPER_X_HANDLE}
+                </a>
+                <!-- prettier-ignore -->
+                <span class="setting-desc privacy-desc">{feedbackNoteParts[0]}<a class="inline-link" href={projectLinks.issues} target="_blank" rel="noopener noreferrer">{t('developerFeedbackIssue')}</a>{feedbackNoteParts[1] ?? ''}</span>
+              </div>
+            </div>
           </div>
         </section>
         <footer class="footer">
@@ -1217,6 +1237,12 @@
 
   .privacy-desc {
     white-space: normal;
+  }
+
+  .developer-handle {
+    display: inline-flex;
+    width: fit-content;
+    margin: 2px 0 6px;
   }
 
   h4 {

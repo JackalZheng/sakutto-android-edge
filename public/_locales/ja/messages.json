@@ -1895,5 +1895,19 @@
   },
   "optionsOpen": {
     "message": "開く"
+  },
+  "developerHeading": {
+    "message": "開発者"
+  },
+  "developerFeedbackIssue": {
+    "message": "GitHub Issue"
+  },
+  "developerFeedbackNote": {
+    "message": "バグ報告やご要望は、$ISSUE$、X の DM、または Sakutto についてのポストでお気軽にお寄せください。",
+    "placeholders": {
+      "issue": {
+        "content": "$1"
+      }
+    }
   }
 }

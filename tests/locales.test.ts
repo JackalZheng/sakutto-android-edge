@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_MODEL_ID, getModel } from '@sakutto/models/catalog';
 import { DEFAULT_UI_LOCALE, UI_LOCALES } from '@/shared/locales';
-import { PLAMO_OFFICIAL_LINKS, PROJECT_LINKS } from '@/shared/plamo-license';
+import { DEVELOPER_X_HANDLE, PLAMO_OFFICIAL_LINKS, PROJECT_LINKS } from '@/shared/plamo-license';
 import { formatByteSize } from '@/ui/format';
 
 interface MessageEntry {
@@ -574,6 +574,30 @@ describe('locale messages', () => {
     expect(ja.sourceCodeLink?.message).toBeTruthy();
     expect(PROJECT_LINKS.privacy).toMatch(/^https:\/\//);
     expect(PROJECT_LINKS.source).toMatch(/^https:\/\/github\.com\//);
+  });
+
+  it('links the developer X account and issue tracker from the options About page', () => {
+    const source = readFileSync(
+      new URL('../src/entrypoints/options/App.svelte', import.meta.url),
+      'utf8',
+    );
+    expect(source).toContain('projectLinks.developerX');
+    expect(source).toContain('projectLinks.issues');
+    expect(source).toContain('rel="noopener noreferrer"');
+    expect(source).toContain('{DEVELOPER_X_HANDLE}');
+    expect(en.developerHeading?.message).toBe('Developer');
+    expect(ja.developerHeading?.message).toBe('開発者');
+    expect(en.developerFeedbackIssue?.message).toBe('GitHub Issue');
+    expect(ja.developerFeedbackIssue?.message).toBe('GitHub Issue');
+    expect(en.developerFeedbackNote?.message).toBe(
+      'For bug reports or requests, feel free to open a $ISSUE$, send a DM on X, or post about Sakutto on X.',
+    );
+    expect(ja.developerFeedbackNote?.message).toBe(
+      'バグ報告やご要望は、$ISSUE$、X の DM、または Sakutto についてのポストでお気軽にお寄せください。',
+    );
+    expect(PROJECT_LINKS.developerX).toBe('https://x.com/jammaru_lab');
+    expect(PROJECT_LINKS.issues).toBe('https://github.com/jammaru/sakutto/issues');
+    expect(DEVELOPER_X_HANDLE).toBe('@jammaru_lab');
   });
 
   it('offers the registration form next to the consent control', () => {

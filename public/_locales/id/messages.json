@@ -1886,5 +1886,19 @@
   },
   "optionsOpen": {
     "message": "Buka"
+  },
+  "developerHeading": {
+    "message": "Pengembang"
+  },
+  "developerFeedbackIssue": {
+    "message": "GitHub Issue"
+  },
+  "developerFeedbackNote": {
+    "message": "Untuk laporan bug atau permintaan, silakan buka $ISSUE$, kirim DM di X, atau buat postingan tentang Sakutto di X.",
+    "placeholders": {
+      "issue": {
+        "content": "$1"
+      }
+    }
   }
 }

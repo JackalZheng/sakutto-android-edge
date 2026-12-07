@@ -1886,5 +1886,19 @@
   },
   "optionsOpen": {
     "message": "Apri"
+  },
+  "developerHeading": {
+    "message": "Sviluppatore"
+  },
+  "developerFeedbackIssue": {
+    "message": "GitHub Issue"
+  },
+  "developerFeedbackNote": {
+    "message": "Per segnalare bug o inviare richieste, apri pure un $ISSUE$, invia un DM su X oppure pubblica un post su Sakutto su X.",
+    "placeholders": {
+      "issue": {
+        "content": "$1"
+      }
+    }
   }
 }

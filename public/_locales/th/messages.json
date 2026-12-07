@@ -1886,5 +1886,19 @@
   },
   "optionsOpen": {
     "message": "เปิด"
+  },
+  "developerHeading": {
+    "message": "ผู้พัฒนา"
+  },
+  "developerFeedbackIssue": {
+    "message": "GitHub Issue"
+  },
+  "developerFeedbackNote": {
+    "message": "หากต้องการรายงานข้อบกพร่องหรือส่งคำขอ สามารถเปิด $ISSUE$ ส่งข้อความตรงบน X หรือโพสต์เกี่ยวกับ Sakutto บน X ได้เลย",
+    "placeholders": {
+      "issue": {
+        "content": "$1"
+      }
+    }
   }
 }

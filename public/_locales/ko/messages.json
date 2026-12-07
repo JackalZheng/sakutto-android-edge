@@ -1886,5 +1886,19 @@
   },
   "optionsOpen": {
     "message": "열기"
+  },
+  "developerHeading": {
+    "message": "개발자"
+  },
+  "developerFeedbackIssue": {
+    "message": "GitHub Issue"
+  },
+  "developerFeedbackNote": {
+    "message": "버그 신고나 요청은 $ISSUE$, X DM, 또는 Sakutto에 관한 게시물로 편하게 보내 주세요.",
+    "placeholders": {
+      "issue": {
+        "content": "$1"
+      }
+    }
   }
 }
