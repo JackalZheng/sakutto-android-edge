@@ -23,9 +23,23 @@ const CAPTION_MENU_SELECTOR = [
   '[aria-haspopup]:not([aria-haspopup="false" i])',
 ].join(',');
 
+/** Controls whose subtrees are skipped when picking a caption candidate. */
 export const CAPTION_CHROME_SELECTOR = [
   'button',
   'a',
+  'input',
+  'textarea',
+  'select',
+  'nav',
+  CAPTION_MENU_SELECTOR,
+].join(',');
+
+/**
+ * Chrome excluded from the caption text itself. Inline links are part of the spoken line,
+ * so only controls and menu/nav structures are dropped here.
+ */
+const CAPTION_TEXT_CHROME_SELECTOR = [
+  'button',
   'input',
   'textarea',
   'select',
@@ -46,13 +60,26 @@ export const CAPTION_CHROME_RESTORE_SELECTOR = [
 export const CAPTION_MENU_PANEL_RESTORE_SELECTOR = CAPTION_MENU_PANEL_SELECTOR;
 
 /** Explicit "closed" markers used by players that unmount their menu panel after use. */
-export const CAPTION_MENU_PANEL_CLOSED_SELECTOR = [
+const CAPTION_MENU_PANEL_ATTRIBUTE_CLOSED_SELECTOR = [
   '[hidden]',
   '[aria-hidden="true" i]',
   '[style*="visibility: hidden" i]',
   '[style*="visibility:hidden" i]',
   '[style*="display: none" i]',
   '[style*="display:none" i]',
+].join(',');
+
+/** Players that keep the panel mounted and close it with a class instead of an attribute. */
+const CAPTION_MENU_PANEL_CLASS_CLOSED_SELECTOR = [
+  '[class*="closed" i]',
+  '[class*="collapse" i]',
+  '[class*="hidden" i]',
+  '[class*="invisible" i]',
+].join(',');
+
+export const CAPTION_MENU_PANEL_CLOSED_SELECTOR = [
+  CAPTION_MENU_PANEL_ATTRIBUTE_CLOSED_SELECTOR,
+  `:is(${CAPTION_MENU_PANEL_CLASS_CLOSED_SELECTOR}):not([style*="visibility: visible" i]):not([style*="visibility:visible" i])`,
 ].join(',');
 
 /** Settings wrappers often hold a heading even before the menu panel is mounted. */
@@ -198,26 +225,10 @@ function captionRootDocument(root: ParentNode): Document | null {
 }
 
 function captionCandidateRank(node: Element, boundary: ParentNode | null): number {
-  const outsidePlayer = boundary && !(boundary as Node).contains(node) ? 1 : 0;
-  const text = captionTextWithoutChrome(node);
-  const menuLabelWithSettings =
-    captionTextIsMenuLabel(text) && captionNodeHasSettingsUiEvidence(node);
-  // Demote menu-label chrome only when settings UI is nearby; bare "Off" keeps document order.
-  return outsidePlayer * 2 + Number(captionNodeHasMenuPanel(node)) + Number(menuLabelWithSettings);
-}
-
-/** Settings button, wrapper, or menu panel ties a menu-label node to subtitle chrome. */
-function captionNodeHasSettingsUiEvidence(node: Element): boolean {
-  if (captionNodeHasMenuPanel(node)) return true;
-  if (node.closest(CAPTION_SETTINGS_WRAPPER_SELECTOR)) return true;
-  if (node.querySelector(CAPTION_SETTINGS_TRIGGER_SELECTOR)) return true;
-  if (node.parentElement?.querySelector(CAPTION_SETTINGS_TRIGGER_SELECTOR)) return true;
-  return captionNodeLooksLikeSettingsLabel(node) && captionNodeHasPlayerSettingsTrigger(node);
-}
-
-function captionNodeHasPlayerSettingsTrigger(node: Element): boolean {
-  const player = node.closest(GENERIC_PLAYER_ROOT_SELECTOR);
-  return player?.querySelector(CAPTION_SETTINGS_TRIGGER_SELECTOR) != null;
+  // Keep document order for every node that survived the settings-only filter. A short
+  // spoken token such as "Off" must not lose to a later line just because a settings
+  // button shares its container; chrome detection already removed real menu labels.
+  return boundary && !(boundary as Node).contains(node) ? 1 : 0;
 }
 
 /**
@@ -237,6 +248,11 @@ function hasCaptionText(node: Element): boolean {
 
 function captionNodeHasMenuPanel(node: Element): boolean {
   return node.querySelector(CAPTION_MENU_PANEL_SELECTOR) !== null;
+}
+
+function captionNodeHasPlayerSettingsTrigger(node: Element): boolean {
+  const player = node.closest(GENERIC_PLAYER_ROOT_SELECTOR);
+  return player?.querySelector(CAPTION_SETTINGS_TRIGGER_SELECTOR) != null;
 }
 
 /**
@@ -314,7 +330,7 @@ function captionTextWithoutChrome(node: Element): string {
         parts.push(child.nodeValue ?? '');
       } else if (
         child.nodeType === ELEMENT_NODE &&
-        !(child as Element).matches(CAPTION_CHROME_SELECTOR)
+        !(child as Element).matches(CAPTION_TEXT_CHROME_SELECTOR)
       ) {
         collect(child);
       }
@@ -331,7 +347,7 @@ function captionTextWithoutChrome(node: Element): string {
 function captionTextElements(node: Element): Element[] {
   return [node, ...node.querySelectorAll('*')].filter(
     (element) =>
-      !element.closest(CAPTION_CHROME_SELECTOR) &&
+      !element.closest(CAPTION_TEXT_CHROME_SELECTOR) &&
       [...element.childNodes].some(
         (child) => child.nodeType === TEXT_NODE && (child.nodeValue ?? '').trim().length > 0,
       ),

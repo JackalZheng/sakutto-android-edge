@@ -251,6 +251,17 @@ describe('generic caption DOM', () => {
     expect(readGenericCaptionDom(document)).toBe('Off');
   });
 
+  it('keeps a short spoken caption ahead of a later competing caption line', () => {
+    document.body.innerHTML = `
+      <div id="player">
+        <video></video>
+        <div class="captions">Off<button aria-label="Settings" aria-haspopup="menu">…</button></div>
+        <div class="subtitles">The station opens at dawn.</div>
+      </div>
+    `;
+    expect(readGenericCaptionDom(document)).toBe('Off');
+  });
+
   it('reads Off when settings nav lives inside the same captions container', () => {
     document.body.innerHTML = `
       <div id="player">
@@ -352,6 +363,24 @@ describe('generic caption DOM', () => {
     const settings = container.querySelector('button') as HTMLElement;
     expect(container.hasAttribute('data-sakutto-native-caption')).toBe(true);
     expect(emphasis.hasAttribute('data-sakutto-native-caption')).toBe(true);
+    expect(settings.hasAttribute('data-sakutto-native-caption')).toBe(false);
+  });
+
+  it('keeps inline link text when reading and masking a caption', () => {
+    document.body.innerHTML = `
+      <div id="player">
+        <video></video>
+        <div class="captions">The station opens at <a href="#">dawn.</a><button aria-haspopup="menu">Settings</button></div>
+      </div>
+    `;
+    expect(readGenericCaptionDom(document)).toBe('The station opens at dawn.');
+    const video = document.querySelector('video') as HTMLVideoElement;
+    maskGenericCaptionDom(document, video);
+    const container = document.querySelector('.captions') as HTMLElement;
+    const link = container.querySelector('a') as HTMLElement;
+    const settings = container.querySelector('button') as HTMLElement;
+    expect(container.hasAttribute('data-sakutto-native-caption')).toBe(true);
+    expect(link.hasAttribute('data-sakutto-native-caption')).toBe(true);
     expect(settings.hasAttribute('data-sakutto-native-caption')).toBe(false);
   });
 
