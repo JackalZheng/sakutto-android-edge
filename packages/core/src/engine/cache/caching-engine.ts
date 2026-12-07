@@ -89,6 +89,7 @@ export class CachingEngine implements IdentifiedEngine {
     const bypass = options.bypassCache === true;
 
     try {
+      const prepared: Array<{ segment: TranslateSegment; key: string; inflightKey: string }> = [];
       for (const segment of segments) {
         if (options.signal.aborted) return;
 
@@ -106,10 +107,21 @@ export class CachingEngine implements IdentifiedEngine {
         keys.set(segment.id, key);
         inflightKeys.set(segment.id, inflightKey);
         sources.set(segment.id, segment.text);
+        prepared.push({ segment, key, inflightKey });
+      }
+
+      const cacheHits = new Map<string, { text: string; engine: EngineKind }>();
+      if (!bypass && prepared.length > 0) {
+        const hits = await this.cache.getMany([...new Set(prepared.map(({ key }) => key))]);
+        if (options.signal.aborted) return;
+        for (const [key, hit] of hits) cacheHits.set(key, hit);
+      }
+
+      for (const { segment, key, inflightKey } of prepared) {
+        if (options.signal.aborted) return;
 
         if (!bypass) {
-          const hit = await this.cache.get(key);
-          if (options.signal.aborted) return;
+          const hit = cacheHits.get(key);
           if (hit && this.accepts(hit.text, segment.text, options)) {
             yield { id: segment.id, final: hit.text, engine: hit.engine };
             continue;
@@ -227,7 +239,7 @@ export class CachingEngine implements IdentifiedEngine {
         this.accepts(chunk.final, source, options)
       ) {
         const engine = chunk.engine ?? this.inner.kind;
-        await this.cache.put(key, chunk.final, engine);
+        await this.cache.put(key, chunk.final, engine).catch(() => undefined);
         const owned = inflightKey ? ownedInflight.get(inflightKey) : undefined;
         if (owned) {
           if (this.inflight.get(inflightKey!) === owned) this.inflight.delete(inflightKey!);
