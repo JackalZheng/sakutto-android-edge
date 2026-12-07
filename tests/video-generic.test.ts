@@ -183,6 +183,19 @@ describe('generic caption DOM', () => {
     expect(readGenericCaptionDom(document)).toBe('Off');
   });
 
+  it('reads Off when settings nav lives inside the same captions container', () => {
+    document.body.innerHTML = `
+      <div id="player">
+        <video></video>
+        <div class="captions">
+          <span class="caption-line">Off</span>
+          <nav><h3>Subtitles</h3><button aria-haspopup="menu">Settings</button></nav>
+        </div>
+      </div>
+    `;
+    expect(readGenericCaptionDom(document)).toBe('Off');
+  });
+
   it('prefers the spoken line over a settings wrapper heading and menu', () => {
     document.body.innerHTML = `
       <div id="player">
