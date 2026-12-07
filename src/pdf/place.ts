@@ -1031,6 +1031,62 @@ export function paintLineLimit(
 const PAINT_MISMATCH_PT = 3;
 const COVER_LINE_PAD_X = 2;
 
+/** Recover source ink just past the left-column cap without giving the translation more width. */
+export function sourceEdgePatches(
+  block: LayoutBlock,
+  paint: { x: number; width: number },
+  drawn: Box,
+  layout: PageLayout,
+): Box[] {
+  if (
+    block.role !== 'prose' ||
+    block.tableCell ||
+    block.floatInset ||
+    columnInteriorSide(block, layout.pageWidth) !== 0
+  ) {
+    return [];
+  }
+  const right = paint.x + paint.width;
+  const columnCap = layout.pageWidth * 0.49 + COVER_LINE_PAD_X;
+  if (Math.abs(right - columnCap) > 0.05) return [];
+
+  const clippedLines = block.lines.filter((line) => boxRight(line.box) > right);
+  if (
+    clippedLines.length === 0 ||
+    clippedLines.some((line) => boxRight(line.box) - right > COVER_LINE_PAD_X)
+  ) {
+    return [];
+  }
+
+  const clearance = 0.5;
+  const neighbours = [
+    ...[...layout.blocks, ...layout.skipped]
+      .filter((other) => other !== block)
+      .map((other) => other.box),
+    ...layout.obstacles,
+  ].filter((box) => boxRight(box) > right && box.x < right + COVER_LINE_PAD_X + 2 * clearance);
+  const patches: Box[] = [];
+  for (const { box: line } of clippedLines) {
+    const lineBottom = boxBottom(line);
+    let top = Math.max(drawn.y - block.fontSize * COVER_PAD_TOP_EM, line.y - clearance);
+    let bottom = Math.min(boxBottom(drawn), lineBottom + descenderPad(block.fontSize));
+    let limit = Math.min(layout.pageWidth, boxRight(line) + clearance);
+    for (const box of neighbours) {
+      const edge = boxBottom(box);
+      if (box.x >= limit + clearance || box.y >= bottom || edge <= top) continue;
+      if (box.y >= lineBottom) bottom = Math.min(bottom, box.y - clearance);
+      else if (edge <= line.y) top = Math.max(top, edge + clearance);
+      else limit = Math.min(limit, box.x - clearance);
+    }
+    if (limit > right && bottom > top) {
+      // Overlap the base fill slightly so fractional canvas coordinates leave no seam.
+      const left = right - clearance;
+      patches.push({ x: left, y: top, width: limit - left, height: bottom - top });
+    }
+  }
+  return patches;
+}
+
 export interface PaintIntegrityMetrics {
   uncoveredSourceLines: number;
   crossColumnCovers: number;

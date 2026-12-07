@@ -1,6 +1,7 @@
 import { groupScriptRuns, paintedScriptLines, SCRIPT_OFFSETS, SCRIPT_SCALE } from './inline-script';
 import { rasterizeTableBackground } from './table-background';
 import type { ExportTextLine } from './export';
+import type { Box } from './geometry';
 
 /**
  * Composites the page the reader actually shows into one bitmap for export.
@@ -15,6 +16,9 @@ import type { ExportTextLine } from './export';
  */
 
 import { PDF_PAPER_COLOR } from './render';
+
+/** Additional paper-coloured strips in stage CSS pixels, shared with the reader. */
+export const paintedSourceEdges = new WeakMap<HTMLElement, readonly Box[]>();
 
 type PaintedTextLine = ExportTextLine & { width: number };
 
@@ -264,6 +268,17 @@ export function rasterizeStage(options: RasterStageOptions): HTMLCanvasElement {
         layer,
         collectLine,
       );
+      if (layer === 'background') {
+        context.fillStyle = PDF_PAPER_COLOR;
+        for (const patch of paintedSourceEdges.get(node) ?? []) {
+          context.fillRect(
+            patch.x * factor,
+            patch.y * factor,
+            patch.width * factor,
+            patch.height * factor,
+          );
+        }
+      }
     }
   }
   context.restore();

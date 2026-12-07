@@ -20,11 +20,17 @@ import {
 } from './layout';
 import { layoutPage } from './layout';
 import { withoutPageBackground, type TableDecoration } from './figures';
-import { COVER_PAD_TOP_EM, HINTING_PAD_PX, coverPaintLayout, drawnBox } from './place';
-import { coverStyle, READER_STYLE, TextMeasurer } from './render';
+import {
+  COVER_PAD_TOP_EM,
+  HINTING_PAD_PX,
+  coverPaintLayout,
+  drawnBox,
+  sourceEdgePatches,
+} from './place';
+import { coverStyle, PDF_PAPER_COLOR, READER_STYLE, TextMeasurer } from './render';
 import { extractPage, renderPage, type ExtractedPage, type PdfDocument } from './extract';
 import { pngBytesFromDataUrl, type ExportPage, type ExportTextLine } from './export';
-import { rasterizeStage } from './raster-export';
+import { paintedSourceEdges, rasterizeStage } from './raster-export';
 import { paintedScriptLines, scriptLineNodes, wrapScriptRuns } from './inline-script';
 import { paintTableBackground } from './table-background';
 import type { TextLine } from './lines';
@@ -1071,6 +1077,7 @@ export class PdfReader {
           height: extracted.height,
           index: next,
         });
+        if (element) element.layout = nativeLayout;
         fallback = {
           layout: nativeLayout,
           lines: extracted.lines,
@@ -1147,6 +1154,7 @@ export class PdfReader {
         // No OCR, or an OCR pass that added nothing, leaves the layout already handed to the
         // session above. Replacing it with the same blocks would requeue work in flight.
         if (!nativePublished || pageLayout !== nativeLayout) {
+          if (element) element.layout = pageLayout;
           this.session.replacePage(next, pageLayout, extracted.height);
         }
         this.skippedBlocks.set(next, pageLayout.skipped.length);
@@ -1526,6 +1534,29 @@ export class PdfReader {
       node.style.transform = '';
     }
     const { left, top, width, height, transformOrigin, transform, clipPath } = node.style;
+    const patches = element.layout ? sourceEdgePatches(block, painted, drawn, element.layout) : [];
+    const scaled = patches.map(({ x, y, width, height }) => ({
+      x: x * scale,
+      y: y * scale,
+      width: width * scale,
+      height: height * scale,
+    }));
+    if (scaled.length > 0) paintedSourceEdges.set(node, scaled);
+    else paintedSourceEdges.delete(node);
+    cover.background.replaceChildren(
+      ...scaled.map((patch) => {
+        const strip = document.createElement('div');
+        Object.assign(strip.style, {
+          position: 'absolute',
+          background: PDF_PAPER_COLOR,
+          left: `${patch.x - box.x}px`,
+          top: `${patch.y - box.y}px`,
+          width: `${patch.width}px`,
+          height: `${patch.height}px`,
+        });
+        return strip;
+      }),
+    );
     Object.assign(cover.background.style, {
       left,
       top,
@@ -1902,6 +1933,7 @@ interface PageElement {
   originalCanvas: HTMLCanvasElement;
   canvas: HTMLCanvasElement;
   tableDecorations?: TableDecoration[];
+  layout?: PageLayout;
   /** Transparent glyphs a reader can select; the visible text is a canvas or a cover. */
   text: HTMLElement;
   layer: HTMLElement;
