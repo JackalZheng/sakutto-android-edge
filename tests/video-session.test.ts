@@ -1016,9 +1016,14 @@ The station opens at dawn.
     const nativeWithSettings = doc.createElement('div');
     nativeWithSettings.setAttribute('data-sakutto-native-caption', '');
     nativeWithSettings.innerHTML =
-      'The station opens at <em>dawn.</em><button>Settings</button><ul role="menu" style="visibility: hidden"><li role="menuitem">Subtitles</li></ul>';
+      'The station opens at <em>dawn.</em><button>Settings</button>' +
+      '<ul class="closed-menu" role="menu" style="visibility: hidden"><li role="menuitem"><button>Subtitles</button></li></ul>' +
+      '<ul class="open-menu" role="menu" style="visibility: visible"><li role="menuitem"><button>Japanese</button></li></ul>';
     doc.body.append(nativeWithSettings);
-    const settingsMenu = nativeWithSettings.querySelector('[role="menu"]');
+    const closedMenu = nativeWithSettings.querySelector('.closed-menu');
+    const openMenu = nativeWithSettings.querySelector('.open-menu');
+    const closedItem = closedMenu?.querySelector('button');
+    const openItem = openMenu?.querySelector('button');
     expect(view.getComputedStyle(nativeWithSettings).visibility).toBe('hidden');
     expect(view.getComputedStyle(nativeWithSettings.querySelector('em')!).visibility).toBe(
       'hidden',
@@ -1026,19 +1031,23 @@ The station opens at dawn.
     expect(view.getComputedStyle(nativeWithSettings.querySelector('button')!).visibility).toBe(
       'visible',
     );
-    expect(settingsMenu?.hasAttribute('data-sakutto-native-caption')).toBe(false);
-    expect(view.getComputedStyle(settingsMenu!).visibility).toBe('hidden');
+    expect(closedMenu?.hasAttribute('data-sakutto-native-caption')).toBe(false);
+    expect(view.getComputedStyle(closedMenu!).visibility).toBe('hidden');
+    expect(view.getComputedStyle(closedItem!).visibility).toBe('hidden');
+    expect(view.getComputedStyle(openMenu!).visibility).toBe('visible');
+    expect(view.getComputedStyle(openItem!).visibility).toBe('visible');
     // Opening the lazily mounted panel must win over the mask, while the caption stays hidden.
-    if (!settingsMenu) throw new Error('expected a settings menu');
-    settingsMenu.setAttribute('style', 'visibility: visible');
-    expect(view.getComputedStyle(settingsMenu!).visibility).toBe('visible');
+    if (!closedMenu) throw new Error('expected a settings menu');
+    closedMenu.setAttribute('style', 'visibility: visible');
+    expect(view.getComputedStyle(closedMenu).visibility).toBe('visible');
     expect(view.getComputedStyle(nativeWithSettings).visibility).toBe('hidden');
     const hiddenMenu = doc.createElement('ul');
     hiddenMenu.setAttribute('role', 'menu');
     hiddenMenu.setAttribute('hidden', '');
-    hiddenMenu.innerHTML = '<li role="menuitem">Subtitles</li>';
+    hiddenMenu.innerHTML = '<li role="menuitem"><button>Subtitles</button></li>';
     nativeWithSettings.append(hiddenMenu);
     expect(view.getComputedStyle(hiddenMenu).visibility).toBe('hidden');
+    expect(view.getComputedStyle(hiddenMenu.querySelector('button')!).visibility).toBe('hidden');
     hiddenMenu.removeAttribute('hidden');
     expect(view.getComputedStyle(hiddenMenu).visibility).toBe('visible');
     expect(view.getComputedStyle(nativeWithSettings).visibility).toBe('hidden');

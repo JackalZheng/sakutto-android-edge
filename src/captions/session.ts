@@ -208,7 +208,8 @@ video::-webkit-media-text-track-background,
 /* A lazy menu panel is part of a masked line, but it must still open. Hide only the
    explicitly closed state; an opened panel can set its own visibility. */
 [data-sakutto-native-caption] :is(${CAPTION_MENU_PANEL_RESTORE_SELECTOR}):is(${CAPTION_MENU_PANEL_CLOSED_SELECTOR}),
-[data-sakutto-native-caption] :is(${CAPTION_MENU_PANEL_RESTORE_SELECTOR}):is(${CAPTION_MENU_PANEL_CLOSED_SELECTOR}) * {
+[data-sakutto-native-caption] :is(${CAPTION_MENU_PANEL_RESTORE_SELECTOR}):is(${CAPTION_MENU_PANEL_CLOSED_SELECTOR}) *,
+[data-sakutto-native-caption] :is(${CAPTION_MENU_PANEL_RESTORE_SELECTOR}):is(${CAPTION_MENU_PANEL_CLOSED_SELECTOR}) :is(${CAPTION_CHROME_RESTORE_SELECTOR}) {
   visibility: hidden !important;
 }
 [data-sakutto-native-caption] :is(${CAPTION_MENU_PANEL_RESTORE_SELECTOR}):not(:is(${CAPTION_MENU_PANEL_CLOSED_SELECTOR})) {

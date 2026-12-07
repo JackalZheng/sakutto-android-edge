@@ -68,6 +68,30 @@ describe('generic caption DOM', () => {
     expect(readGenericCaptionDom(document)).toBe('Off');
   });
 
+  it('keeps a short spoken caption when the settings heading is only inside nav chrome', () => {
+    document.body.innerHTML = `
+      <div id="player">
+        <video></video>
+        <div class="captions">
+          <span class="caption-line">Off</span>
+          <nav>
+            <h3 class="subtitles-heading">Subtitles</h3>
+            <button aria-label="Settings" aria-haspopup="menu">Settings</button>
+          </nav>
+        </div>
+      </div>
+    `;
+    expect(readGenericCaptionDom(document)).toBe('Off');
+    const video = document.querySelector('video') as HTMLVideoElement;
+    maskGenericCaptionDom(document, video);
+    expect(
+      document.querySelector('.caption-line')?.hasAttribute('data-sakutto-native-caption'),
+    ).toBe(true);
+    expect(
+      document.querySelector('.subtitles-heading')?.hasAttribute('data-sakutto-native-caption'),
+    ).toBe(false);
+  });
+
   it('leaves subtitle settings chrome inside the player unmasked', () => {
     document.body.innerHTML = `
       <div id="player">
