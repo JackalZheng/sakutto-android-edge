@@ -614,6 +614,8 @@ export declare class JobScheduler {
     private stageTimer;
     /** Jobs and distinct foreground bodies started since the scheduler was idle. */
     private started;
+    private foregroundStarts;
+    private foregroundFinished;
     private readonly foregroundBodies;
     private holding;
     constructor(concurrency?: number, mode?: SchedulerMode);
@@ -632,6 +634,8 @@ export declare class JobScheduler {
      */
     private mayStartNext;
     private foregroundRunning;
+    private backgroundRunning;
+    private backgroundAllowance;
     private staging;
     private noteStart;
     private noteProducing;
