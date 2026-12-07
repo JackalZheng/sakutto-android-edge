@@ -3,7 +3,7 @@ import type { CachedTranslation, CachedTranslationEntry, TranslationCacheStore }
 
 export interface TranslationCacheOptions {
   maxEntries?: number;
-  /** Maximum synchronous in-memory entries, capped at 2,000. Set to 0 to disable the L1 cache. */
+  /** Maximum synchronous in-memory entries, capped at 2,000. Set to 0 to disable L1 and write through to the store. */
   l1MaxEntries?: number;
   now?: () => number;
   refreshOnHit?: boolean;
@@ -22,6 +22,47 @@ interface WriteBehindState {
   flushScheduled: boolean;
   chain: Promise<void>;
   generation: number;
+}
+
+function enqueueWrites(
+  state: WriteBehindState,
+  store: TranslationCacheStore,
+  writes: Array<[string, CachedTranslation]>,
+): Promise<void> {
+  const generation = state.generation;
+  const entries: CachedTranslationEntry[] = writes.map(([key, value]) => ({
+    key,
+    ...value,
+  }));
+  if (entries.length === 0) return state.chain;
+
+  for (const [key, value] of writes) state.inFlightWrites.set(key, value);
+
+  const operation = state.chain.then(async () => {
+    try {
+      if (generation !== state.generation) return;
+      try {
+        if (store.putMany) {
+          await store.putMany(entries);
+        } else {
+          await Promise.all(
+            entries.map((entry) => {
+              const { key, ...value } = entry;
+              return store.put(key, value);
+            }),
+          );
+        }
+      } catch {
+        // The cache is an optimization; persistence failures must not affect translation.
+      }
+    } finally {
+      for (const [key, value] of writes) {
+        if (state.inFlightWrites.get(key) === value) state.inFlightWrites.delete(key);
+      }
+    }
+  });
+  state.chain = operation;
+  return operation;
 }
 
 export class TranslationCache {
@@ -105,13 +146,13 @@ export class TranslationCache {
   }
 
   async put(key: string, text: string, engine: EngineKind): Promise<void> {
-    this.writeEntries([{ key, text, engine }]);
+    await this.writeEntries([{ key, text, engine }]);
   }
 
   async putMany(
     entries: readonly { key: string; text: string; engine: EngineKind }[],
   ): Promise<void> {
-    this.writeEntries(entries);
+    await this.writeEntries(entries);
   }
 
   /** Flushes pending writes, then removes the least recently used rows beyond the limit. */
@@ -144,9 +185,10 @@ export class TranslationCache {
     await this.writeBehind.chain;
   }
 
-  private writeEntries(
+  private async writeEntries(
     entries: readonly { key: string; text: string; engine: EngineKind }[],
-  ): void {
+  ): Promise<void> {
+    const writes = new Map<string, CachedTranslation>();
     for (const { key, text, engine } of entries) {
       const timestamp = this.now();
       const value: CachedTranslation = {
@@ -155,9 +197,16 @@ export class TranslationCache {
         createdAt: timestamp,
         lastUsedAt: timestamp,
       };
+      writes.set(key, value);
       this.writeL1(key, value);
-      this.queueWrite(key, value);
       this.putsSincePrune += 1;
+    }
+
+    const writeList = [...writes];
+    if (this.l1MaxEntries === 0) {
+      await enqueueWrites(this.writeBehind, this.store, writeList);
+    } else {
+      for (const [key, value] of writeList) this.queueWrite(key, value);
     }
     if (this.putsSincePrune >= PRUNE_EVERY_PUTS) void this.prune();
   }
@@ -205,7 +254,7 @@ export class TranslationCache {
   private promoteL1(key: string, stored: CachedTranslation): CachedTranslation {
     const value = { ...stored, lastUsedAt: this.now() };
     this.writeL1(key, value);
-    if (this.refreshOnHit) this.queueWrite(key, value);
+    if (this.refreshOnHit && this.l1MaxEntries > 0) this.queueWrite(key, value);
     return { ...value };
   }
 
@@ -259,43 +308,9 @@ export class TranslationCache {
   private flushWrites(): Promise<void> {
     this.cancelWriteTimer();
 
-    const generation = this.writeBehind.generation;
     const writes = [...this.writeBehind.pendingWrites];
-    const entries: CachedTranslationEntry[] = writes.map(([key, value]) => ({
-      key,
-      ...value,
-    }));
     this.writeBehind.pendingWrites.clear();
-    if (entries.length === 0) return this.writeBehind.chain;
-
-    for (const [key, value] of writes) this.writeBehind.inFlightWrites.set(key, value);
-
-    const operation = this.writeBehind.chain.then(async () => {
-      try {
-        if (generation !== this.writeBehind.generation) return;
-        try {
-          if (this.store.putMany) {
-            await this.store.putMany(entries);
-          } else {
-            await Promise.all(
-              entries.map((entry) => {
-                const { key, ...value } = entry;
-                return this.store.put(key, value);
-              }),
-            );
-          }
-        } catch {
-          // The cache is an optimization; persistence failures must not affect translation.
-        }
-      } finally {
-        for (const [key, value] of writes) {
-          if (this.writeBehind.inFlightWrites.get(key) === value) {
-            this.writeBehind.inFlightWrites.delete(key);
-          }
-        }
-      }
-    });
-    this.writeBehind.chain = operation;
-    return operation;
+    if (writes.length === 0) return this.writeBehind.chain;
+    return enqueueWrites(this.writeBehind, this.store, writes);
   }
 }

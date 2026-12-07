@@ -17,7 +17,7 @@ import type { EngineKind } from '../types.js';
 import type { TranslationCacheStore } from './store.js';
 export interface TranslationCacheOptions {
     maxEntries?: number;
-    /** Maximum synchronous in-memory entries, capped at 2,000. Set to 0 to disable the L1 cache. */
+    /** Maximum synchronous in-memory entries, capped at 2,000. Set to 0 to disable L1 and write through to the store. */
     l1MaxEntries?: number;
     now?: () => number;
     refreshOnHit?: boolean;

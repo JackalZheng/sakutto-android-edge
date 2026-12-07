@@ -187,7 +187,7 @@ describe('TranslationCache', () => {
     ]);
   });
 
-  it('serves in-flight write-behind entries when L1 is disabled', async () => {
+  it('writes through and serves in-flight entries when L1 is disabled', async () => {
     const entries = new Map<string, CachedTranslation>();
     let releaseWrite!: () => void;
     let markWriteStarted!: () => void;
@@ -216,13 +216,17 @@ describe('TranslationCache', () => {
     };
     const cache = new TranslationCache(store, { l1MaxEntries: 0, refreshOnHit: false });
 
-    await cache.put('a', 'A', 'plamo');
-    const flushing = cache.flush();
+    let writeSettled = false;
+    const writing = cache.put('a', 'A', 'plamo').then(() => {
+      writeSettled = true;
+    });
     await writeStarted;
 
+    expect(writeSettled).toBe(false);
     expect(await cache.get('a')).toEqual({ text: 'A', engine: 'plamo' });
     releaseWrite();
-    await flushing;
+    await writing;
+    expect(writeSettled).toBe(true);
     expect(entries.get('a')?.text).toBe('A');
   });
 

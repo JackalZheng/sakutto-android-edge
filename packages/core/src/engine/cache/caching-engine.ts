@@ -239,7 +239,7 @@ export class CachingEngine implements IdentifiedEngine {
         this.accepts(chunk.final, source, options)
       ) {
         const engine = chunk.engine ?? this.inner.kind;
-        void this.cache.put(key, chunk.final, engine).catch(() => undefined);
+        await this.cache.put(key, chunk.final, engine).catch(() => undefined);
         const owned = inflightKey ? ownedInflight.get(inflightKey) : undefined;
         if (owned) {
           if (this.inflight.get(inflightKey!) === owned) this.inflight.delete(inflightKey!);
