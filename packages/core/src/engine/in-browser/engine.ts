@@ -71,8 +71,20 @@ type DeltaSink = (delta: string, restart?: boolean) => void;
 
 /** Prompt template, language tags and a short glossary, beside the text of a piece. */
 const PIECE_PROMPT_OVERHEAD_TOKENS = 64;
+/** Estimated prompts below this share of the context are safe to size without a tokenizer RPC. */
+const SAFE_ESTIMATE_RATIO = 0.65;
 /** Smallest piece allowed when sizing to the context window (e.g. CJK into Burmese on 1024 tokens). */
 const MIN_PIECE_CHARS = 24;
+
+interface PromptTokenBudget {
+  available: number;
+  sourceTokens?: number;
+}
+
+function estimatedPromptOverheadTokens(prompt: string, source: string): number {
+  const overheadCharacters = Math.max(0, prompt.length - source.length);
+  return Math.max(1, Math.ceil(overheadCharacters / 4));
+}
 
 /** Where a job writes its chunks. */
 type ChunkSink = Pick<ChunkStream<TranslationChunk>, 'push'>;
@@ -682,7 +694,8 @@ export class SakuttoTranslationEngine implements IdentifiedEngine {
       ...(options.context ? { context: options.context } : {}),
     };
     const prompt = buildTranslationPrompt(promptInput);
-    const available = this.contextTokens - (await this.tokenCount(prompt)) - 8;
+    const tokenBudget = await this.promptTokenBudget(prompt, source);
+    const available = tokenBudget.available;
 
     // The second test is for a language whose translation takes many times the tokens of
     // its source: generating until the context is full only to throw the text away.
@@ -696,7 +709,7 @@ export class SakuttoTranslationEngine implements IdentifiedEngine {
     let output = '';
     let streamed = false;
     const maxTokens = Math.min(
-      completionTokenBudget(source, await this.countedTokens(source), tgt),
+      completionTokenBudget(source, tokenBudget.sourceTokens, tgt),
       available,
     );
     const skipGpu =
@@ -800,6 +813,28 @@ export class SakuttoTranslationEngine implements IdentifiedEngine {
     return Math.max(MIN_PIECE_CHARS, Math.min(limit, fits));
   }
 
+  /**
+   * Sizes a prompt without interrupting the model worker when the conservative estimate is
+   * far from the context boundary. Near the boundary, one exact prompt count both checks the
+   * context and gives the source count once the template share is subtracted.
+   */
+  private async promptTokenBudget(prompt: string, source: string): Promise<PromptTokenBudget> {
+    const estimatedPrompt = estimateTokens(prompt);
+    const hasTokenizer = this.runtime.tokenize !== undefined;
+    if (estimatedPrompt < Math.floor(this.contextTokens * SAFE_ESTIMATE_RATIO) || !hasTokenizer) {
+      return {
+        available: this.contextTokens - estimatedPrompt - 8,
+        ...(hasTokenizer ? { sourceTokens: estimateTokens(source) } : {}),
+      };
+    }
+
+    const exactPromptTokens = await this.tokenCount(prompt);
+    return {
+      available: this.contextTokens - exactPromptTokens - 8,
+      sourceTokens: Math.max(1, exactPromptTokens - estimatedPromptOverheadTokens(prompt, source)),
+    };
+  }
+
   /** The tokenizer's count, when the runtime has a tokenizer. */
   private async countedTokens(text: string): Promise<number | undefined> {
     const tokenize = this.runtime.tokenize;
@@ -885,7 +920,8 @@ export class SakuttoTranslationEngine implements IdentifiedEngine {
       ...(glossary.length > 0 ? { glossary } : {}),
       ...(options.context ? { context: options.context } : {}),
     });
-    const available = this.contextTokens - (await this.tokenCount(prompt)) - 8;
+    const tokenBudget = await this.promptTokenBudget(prompt, aggressive);
+    const available = tokenBudget.available;
     if (available < 16) return { text: original, error: true };
 
     let recovered = '';
@@ -893,7 +929,7 @@ export class SakuttoTranslationEngine implements IdentifiedEngine {
       const result = await this.runtime.complete({
         prompt,
         maxTokens: Math.min(
-          completionTokenBudget(aggressive, await this.countedTokens(aggressive), tgt),
+          completionTokenBudget(aggressive, tokenBudget.sourceTokens, tgt),
           available,
         ),
         signal,

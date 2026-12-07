@@ -116,7 +116,11 @@ describe('public core facade', () => {
         async dispose() {},
       },
     });
-    await expect(translator.translateText('Hello', { tgt: 'ja' })).resolves.toBe('こんにちは');
+    // The long context puts the estimate on the exact-count path, where the tokenizer
+    // decides how much room the slot has left.
+    await expect(
+      translator.translateText('Hello', { tgt: 'ja', context: 'C'.repeat(2500) }),
+    ).resolves.toBe('こんにちは');
     expect(generationBudget).toBe(1024 - 980 - 8);
   });
 });

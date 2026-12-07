@@ -280,6 +280,12 @@ export declare class SakuttoTranslationEngine implements IdentifiedEngine {
      * characters asked for more than the whole context between them and their requests failed.
      */
     private pieceChars;
+    /**
+     * Sizes a prompt without interrupting the model worker when the conservative estimate is
+     * far from the context boundary. Near the boundary, one exact prompt count both checks the
+     * context and gives the source count once the template share is subtracted.
+     */
+    private promptTokenBudget;
     /** The tokenizer's count, when the runtime has a tokenizer. */
     private countedTokens;
     private tokenCount;
