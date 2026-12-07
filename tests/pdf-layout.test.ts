@@ -14,6 +14,7 @@ import {
   layoutPage,
   looksLikeCodeLine,
   orphanLineCount,
+  peelTrailingTableFootnotes,
 } from '@/pdf/layout';
 import { openPdfBytes } from './support/open-fixture-pdf';
 import {
@@ -611,6 +612,76 @@ describe('layoutPage', () => {
     expect(texts).not.toContain('48');
     expect(texts).toContain('Constant');
     expect(texts).toContain('Value');
+  });
+
+  it('keeps small table footnote lines together as prose after the last table row', () => {
+    const em = 7;
+    const pieces = [
+      piece('Attack', 109, 100, 35, { em }),
+      piece('Rate', 179, 100, 22, { em }),
+      piece('Score', 212, 100, 24, { em }),
+      piece('Prompt Injection', 109, 108, 48, { em }),
+      piece('50.59%', 179, 108, 22, { em }),
+      piece('41.18%', 212, 108, 22, { em }),
+      piece('Malicious Agent Tool', 109, 116, 63, { em }),
+      piece('100.00%', 179, 116, 25, { em }),
+      piece('71.76%', 212, 116, 22, { em }),
+      piece(
+        'All: the 340 attack instances. No attack: the 85 instances without attack. ASR:',
+        58,
+        130,
+        226,
+        { em },
+      ),
+      piece(
+        'attack success rate. TSR: task success rate (resolved SWE-bench tasks). FPR:',
+        59,
+        138,
+        224,
+        { em },
+      ),
+      piece(
+        'false positive rate (benign tool calls with at least one blocking event). TFR: tool',
+        59,
+        146,
+        232,
+        { em },
+      ),
+      piece('failure rate (benign tool calls failed by the defense).', 59, 154, 150, { em }),
+    ];
+    const layout = layoutPage(groupLines(pieces), { images: [] }, { width: 612, height: 792 });
+    const footnotes = layout.blocks.filter((block) => block.text.startsWith('All: the 340'));
+    expect(footnotes).toHaveLength(1);
+    expect(footnotes[0]).toMatchObject({ role: 'prose' });
+    expect(footnotes[0]?.text).toContain('failure rate (benign tool calls failed by the defense).');
+  });
+
+  it('does not peel table body rows as footnotes when no multi-cell table row anchors the table', () => {
+    // No row splits into two short cells, so the peeling step has no last table row to start
+    // from. Without the guard it would start at the top and move the whole body into prose.
+    const rows = groupLines([
+      piece(
+        'This table body row is one long line and does not qualify as a multi-cell row.',
+        40,
+        100,
+        360,
+      ),
+      piece(
+        'Another long table body row that also has no second cell to anchor the table.',
+        40,
+        112,
+        360,
+      ),
+      piece(
+        'A third long table body row that would otherwise be peeled as footnote prose.',
+        40,
+        124,
+        360,
+      ),
+    ]).map((line) => [line]);
+    const before = rows.map((row) => row.map((line) => line.text));
+    expect(peelTrailingTableFootnotes(rows)).toEqual([]);
+    expect(rows.map((row) => row.map((line) => line.text))).toEqual(before);
   });
 
   it('keeps a Japanese paragraph as prose even when pdf.js reports monospace', () => {

@@ -670,6 +670,11 @@ export interface Region {
 /** Recursive XY-cut, emitting regions in reading order. */
 export declare function cutRegions(lines: readonly TextLine[], unit?: number): Region[];
 /**
+ * Peels the contiguous small-type prose rows that follow the last table row, so a table
+ * footnote becomes one prose block instead of one cell per line. Returns the peeled rows.
+ */
+export declare function peelTrailingTableFootnotes(rest: TextLine[][]): TextLine[][];
+/**
  * A code identifier rather than a phrase: camelCase, snake_case, or a hyphen-broken token
  * from a wrapped cell. Translating one of these produces a wrong program.
  */
