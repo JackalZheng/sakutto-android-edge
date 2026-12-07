@@ -7,17 +7,21 @@ export interface CachedTranslation {
   lastUsedAt: number;
 }
 
+export interface CachedTranslationEntry extends CachedTranslation {
+  key: string;
+}
+
 export interface TranslationCacheStore {
   get(key: string): Promise<CachedTranslation | undefined>;
+  getMany?(keys: readonly string[]): Promise<Map<string, CachedTranslation>>;
   put(key: string, value: CachedTranslation): Promise<void>;
+  putMany?(entries: readonly CachedTranslationEntry[]): Promise<void>;
   /** Removes the least recently used rows until at most `maxEntries` remain. */
   prune(maxEntries: number): Promise<number>;
   clear(): Promise<void>;
 }
 
-interface StoredTranslation extends CachedTranslation {
-  key: string;
-}
+type StoredTranslation = CachedTranslationEntry;
 
 export const TRANSLATION_CACHE_DB_NAME = 'sakutto-translations';
 const DB_NAME = TRANSLATION_CACHE_DB_NAME;
@@ -43,6 +47,15 @@ function transactionDone(transaction: IDBTransaction): Promise<void> {
   });
 }
 
+function copyStoredTranslation(stored: StoredTranslation): CachedTranslation {
+  return {
+    text: stored.text,
+    engine: stored.engine,
+    createdAt: stored.createdAt,
+    lastUsedAt: stored.lastUsedAt,
+  };
+}
+
 export class MemoryTranslationCacheStore implements TranslationCacheStore {
   private readonly entries = new Map<string, CachedTranslation>();
 
@@ -51,8 +64,24 @@ export class MemoryTranslationCacheStore implements TranslationCacheStore {
     return value ? { ...value } : undefined;
   }
 
+  async getMany(keys: readonly string[]): Promise<Map<string, CachedTranslation>> {
+    const result = new Map<string, CachedTranslation>();
+    for (const key of keys) {
+      const value = this.entries.get(key);
+      if (value) result.set(key, { ...value });
+    }
+    return result;
+  }
+
   async put(key: string, value: CachedTranslation): Promise<void> {
     this.entries.set(key, { ...value });
+  }
+
+  async putMany(entries: readonly CachedTranslationEntry[]): Promise<void> {
+    for (const entry of entries) {
+      const { key, ...value } = entry;
+      this.entries.set(key, { ...value });
+    }
   }
 
   async clear(): Promise<void> {
@@ -101,18 +130,39 @@ export class IndexedDbTranslationCacheStore implements TranslationCacheStore {
       transaction.objectStore(STORE_NAME).get(key),
     );
     if (!stored) return undefined;
-    return {
-      text: stored.text,
-      engine: stored.engine,
-      createdAt: stored.createdAt,
-      lastUsedAt: stored.lastUsedAt,
-    };
+    return copyStoredTranslation(stored);
+  }
+
+  async getMany(keys: readonly string[]): Promise<Map<string, CachedTranslation>> {
+    const result = new Map<string, CachedTranslation>();
+    if (keys.length === 0) return result;
+
+    const transaction = this.db.transaction(STORE_NAME, 'readonly');
+    const done = transactionDone(transaction);
+    const store = transaction.objectStore(STORE_NAME);
+    const [storedValues] = await Promise.all([
+      Promise.all(keys.map((key) => promisify<StoredTranslation | undefined>(store.get(key)))),
+      done,
+    ]);
+
+    for (const [index, stored] of storedValues.entries()) {
+      const key = keys[index];
+      if (stored && key !== undefined) result.set(key, copyStoredTranslation(stored));
+    }
+    return result;
   }
 
   async put(key: string, value: CachedTranslation): Promise<void> {
+    await this.putMany([{ key, ...value }]);
+  }
+
+  async putMany(entries: readonly CachedTranslationEntry[]): Promise<void> {
+    if (entries.length === 0) return;
+
     const transaction = this.db.transaction(STORE_NAME, 'readwrite');
     const done = transactionDone(transaction);
-    transaction.objectStore(STORE_NAME).put({ key, ...value } satisfies StoredTranslation);
+    const store = transaction.objectStore(STORE_NAME);
+    for (const entry of entries) store.put({ ...entry } satisfies StoredTranslation);
     await done;
   }
 

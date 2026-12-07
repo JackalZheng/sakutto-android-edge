@@ -1487,6 +1487,18 @@
   "translationPopupSizeLabel": {
     "message": "ขนาดตัวอักษรของป๊อปอัปแปล"
   },
+  "settingsPageBar": {
+    "message": "แสดงแถบแปลหน้าเว็บ"
+  },
+  "settingsPageBarDescription": {
+    "message": "เมื่อปิด ข้อความความคืบหน้าและข้อความเสร็จสิ้นปกติจะถูกซ่อนไว้ ข้อผิดพลาดที่ต้องตรวจสอบยังคงแสดงอยู่"
+  },
+  "pageBarHide": {
+    "message": "ซ่อนแถบแปลหน้าเว็บ"
+  },
+  "pageBarHidden": {
+    "message": "ซ่อนแถบแปลหน้าเว็บแล้ว คุณสามารถเปิดอีกครั้งได้ในการตั้งค่า"
+  },
   "translationRevealLabel": {
     "message": "วิธีแสดงคำแปลของหน้าเว็บ"
   },

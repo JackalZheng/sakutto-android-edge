@@ -12,6 +12,7 @@ import { selectBackend } from '@sakutto/core/engine/in-browser/backend';
 import {
   EngineHost,
   RETRY_RUNTIME_IDLE_MS,
+  TRANSLATION_CHUNK_COALESCE_MS,
   canReuseLoadedRuntimeForRetry,
   gpuFallbackReasonForError,
   loadWithFallback,
@@ -29,6 +30,7 @@ import type {
   IdentifiedEngine,
   TranslateOptions,
   TranslateSegment,
+  TranslationChunk,
 } from '@sakutto/core/engine/types';
 import { serializeTranslateOptions } from '@/engine/offscreen/protocol';
 import { encodeOcrImage } from '@/engine/ocr/codec';
@@ -474,6 +476,169 @@ describe('EngineHost', () => {
     expect(port.messagesOfType('chunk')).toHaveLength(1);
     expect(port.messagesOfType('done')).toHaveLength(0);
     expect(port.messagesOfType('error')).toHaveLength(0);
+  });
+
+  it('sends the first delta immediately, coalesces continuation deltas for 16ms, and preserves the text', async () => {
+    vi.useFakeTimers();
+    try {
+      const { services } = createServices();
+      const release = deferred<void>();
+      services.router.translate = async function* () {
+        yield { id: 'a', textDelta: 'こ', engine: 'plamo' as const };
+        yield { id: 'a', textDelta: 'ん', engine: 'plamo' as const };
+        yield { id: 'a', textDelta: 'に', engine: 'plamo' as const };
+        await release.promise;
+        yield { id: 'a', final: 'こんに', engine: 'plamo' as const };
+      } as never;
+
+      const host = createHost(services);
+      const port = new FakePort();
+      host.handlePort(port.port);
+      port.emit({
+        type: 'translate',
+        requestId: 'coalesce-timer',
+        segments: [{ id: 'a', text: 'Hello.' }],
+        options: serializeTranslateOptions(options()),
+      });
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(port.messagesOfType('chunk')).toEqual([
+        {
+          type: 'chunk',
+          requestId: 'coalesce-timer',
+          chunk: { id: 'a', textDelta: 'こ', engine: 'plamo' },
+        },
+      ]);
+
+      await vi.advanceTimersByTimeAsync(TRANSLATION_CHUNK_COALESCE_MS - 1);
+      expect(port.messagesOfType('chunk')).toHaveLength(1);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(port.messagesOfType('chunk')).toHaveLength(2);
+      expect((port.messagesOfType('chunk')[1] as { chunk: { textDelta?: string } }).chunk).toEqual({
+        id: 'a',
+        textDelta: 'んに',
+        engine: 'plamo',
+      });
+
+      release.resolve();
+      await vi.advanceTimersByTimeAsync(0);
+      const chunks = port.messagesOfType('chunk') as Array<{ chunk: TranslationChunk }>;
+      expect(chunks.map(({ chunk }) => chunk)).toEqual([
+        { id: 'a', textDelta: 'こ', engine: 'plamo' },
+        { id: 'a', textDelta: 'んに', engine: 'plamo' },
+        { id: 'a', final: 'こんに', engine: 'plamo' },
+      ]);
+      expect(
+        chunks
+          .map(({ chunk }) => chunk.textDelta)
+          .filter((delta): delta is string => delta !== undefined)
+          .join(''),
+      ).toBe('こんに');
+      expect(port.messagesOfType('done')).toEqual([{ type: 'done', requestId: 'coalesce-timer' }]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('flushes pending deltas immediately before final and restart chunks instead of waiting 16ms', async () => {
+    vi.useFakeTimers();
+    try {
+      const { services } = createServices();
+      const releaseFinal = deferred<void>();
+      const releaseRestart = deferred<void>();
+      services.router.translate = async function* () {
+        yield { id: 'a', textDelta: 'こ', engine: 'plamo' as const };
+        yield { id: 'a', textDelta: 'ん', engine: 'plamo' as const };
+        await releaseFinal.promise;
+        yield { id: 'a', final: 'こん', engine: 'plamo' as const };
+        yield { id: 'b', textDelta: 'x', engine: 'plamo' as const };
+        yield { id: 'b', textDelta: 'y', engine: 'plamo' as const };
+        await releaseRestart.promise;
+        yield { id: 'b', textDelta: 'z', restart: true, engine: 'plamo' as const };
+      } as never;
+
+      const host = createHost(services);
+      const port = new FakePort();
+      host.handlePort(port.port);
+      port.emit({
+        type: 'translate',
+        requestId: 'coalesce-flush',
+        segments: [
+          { id: 'a', text: 'Hello.' },
+          { id: 'b', text: 'Restart.' },
+        ],
+        options: serializeTranslateOptions(options()),
+      });
+      await vi.advanceTimersByTimeAsync(1);
+
+      releaseFinal.resolve();
+      await vi.advanceTimersByTimeAsync(1);
+      const early = port.messagesOfType('chunk') as Array<{ chunk: TranslationChunk }>;
+      expect(early.map(({ chunk }) => chunk)).toEqual([
+        { id: 'a', textDelta: 'こ', engine: 'plamo' },
+        { id: 'a', textDelta: 'ん', engine: 'plamo' },
+        { id: 'a', final: 'こん', engine: 'plamo' },
+        { id: 'b', textDelta: 'x', engine: 'plamo' },
+      ]);
+
+      releaseRestart.resolve();
+      await vi.advanceTimersByTimeAsync(1);
+      const chunks = port.messagesOfType('chunk') as Array<{ chunk: TranslationChunk }>;
+      expect(chunks.map(({ chunk }) => chunk)).toEqual([
+        { id: 'a', textDelta: 'こ', engine: 'plamo' },
+        { id: 'a', textDelta: 'ん', engine: 'plamo' },
+        { id: 'a', final: 'こん', engine: 'plamo' },
+        { id: 'b', textDelta: 'x', engine: 'plamo' },
+        { id: 'b', textDelta: 'y', engine: 'plamo' },
+        { id: 'b', textDelta: 'z', restart: true, engine: 'plamo' },
+      ]);
+      expect(port.messagesOfType('done')).toEqual([{ type: 'done', requestId: 'coalesce-flush' }]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('flushes pending deltas immediately before an engine error instead of waiting 16ms', async () => {
+    vi.useFakeTimers();
+    try {
+      const { services } = createServices();
+      const release = deferred<void>();
+      services.router.translate = async function* () {
+        yield { id: 'a', textDelta: 'こ', engine: 'plamo' as const };
+        yield { id: 'a', textDelta: 'ん', engine: 'plamo' as const };
+        await release.promise;
+        throw new Error('engine failed');
+      } as never;
+
+      const host = createHost(services);
+      const port = new FakePort();
+      host.handlePort(port.port);
+      port.emit({
+        type: 'translate',
+        requestId: 'coalesce-error',
+        segments: [{ id: 'a', text: 'Hello.' }],
+        options: serializeTranslateOptions(options()),
+      });
+      await vi.advanceTimersByTimeAsync(1);
+
+      release.resolve();
+      await vi.advanceTimersByTimeAsync(1);
+      const chunks = port.messagesOfType('chunk') as Array<{ chunk: TranslationChunk }>;
+      expect(chunks.map(({ chunk }) => chunk)).toEqual([
+        { id: 'a', textDelta: 'こ', engine: 'plamo' },
+        { id: 'a', textDelta: 'ん', engine: 'plamo' },
+      ]);
+      expect(port.messagesOfType('error')).toEqual([
+        {
+          type: 'error',
+          requestId: 'coalesce-error',
+          error: { code: 'unknown', message: 'engine failed' },
+        },
+      ]);
+      expect(port.messagesOfType('done')).toHaveLength(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('keeps the model loaded while a request is in flight', async () => {

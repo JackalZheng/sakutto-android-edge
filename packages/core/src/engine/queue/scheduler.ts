@@ -63,10 +63,10 @@ const STAGE_TIMEOUT_MS = 2000;
  */
 const FOREGROUND_END = 22;
 /**
- * More foreground bodies than this are not kept apart. Holding the rest of the page behind
- * fifteen of them left the other slots empty for as long as the first screen took.
+ * More foreground bodies than this are not kept apart. Half of a sixteen-slot GPU batch is
+ * still small enough that the reader is waiting for most of the work the hold protects.
  */
-const SMALL_FOREGROUND = 5;
+const SMALL_FOREGROUND = 8;
 /** While the foreground is kept apart, other jobs only fill what it left of the first four starts. */
 const HELD_STARTS = 4;
 

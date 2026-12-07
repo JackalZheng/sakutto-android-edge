@@ -1495,6 +1495,18 @@
   "translationPopupSizeLabel": {
     "message": "翻訳ポップアップの文字サイズ"
   },
+  "settingsPageBar": {
+    "message": "ページ翻訳バーを表示"
+  },
+  "settingsPageBarDescription": {
+    "message": "オフにすると、通常の進捗と完了のバーを隠します。対応が必要なエラーは表示されます。"
+  },
+  "pageBarHide": {
+    "message": "ページ翻訳バーを隠す"
+  },
+  "pageBarHidden": {
+    "message": "ページ翻訳バーを隠しました。設定で再表示できます。"
+  },
   "translationRevealLabel": {
     "message": "訳文の表示方法"
   },

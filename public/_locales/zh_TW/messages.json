@@ -1487,6 +1487,18 @@
   "translationPopupSizeLabel": {
     "message": "翻譯彈窗文字大小"
   },
+  "settingsPageBar": {
+    "message": "顯示頁面翻譯列"
+  },
+  "settingsPageBarDescription": {
+    "message": "關閉後，一般進度和完成訊息會保持隱藏。需要注意的錯誤仍會顯示。"
+  },
+  "pageBarHide": {
+    "message": "隱藏頁面翻譯列"
+  },
+  "pageBarHidden": {
+    "message": "頁面翻譯列已隱藏。您可以在設定中重新顯示。"
+  },
   "translationRevealLabel": {
     "message": "頁面譯文的顯示方式"
   },

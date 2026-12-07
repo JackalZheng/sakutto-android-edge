@@ -11,6 +11,7 @@ import type { TranslateOptions, TranslationChunk } from '@sakutto/core/engine/ty
 import {
   TRANSLATION_PORT_PONG_TIMEOUT_MS,
   TRANSLATION_PORT_SILENCE_MS,
+  resetTranslationPortForTests,
   translateViaBackground,
 } from '@/shared/translation-client';
 import { FakePort } from './support/ports';
@@ -72,6 +73,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  resetTranslationPortForTests();
   vi.useRealTimers();
   document.head.innerHTML = '';
   document.body.innerHTML = '';
@@ -227,6 +229,8 @@ describe('translateViaBackground liveness watchdog (F-028)', () => {
         selectionCopied: 'Copied',
         selectionCopyFailed: 'Copy failed',
         close: 'Close',
+        barHide: 'Hide the page translation bar',
+        barHidden: 'Page translation bar hidden. You can turn it back on in Settings.',
         bilingualOn: 'Bilingual',
         replaceOn: 'Replace',
         barLabel: 'Bar',

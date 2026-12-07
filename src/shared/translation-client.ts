@@ -26,9 +26,187 @@ export interface TranslationPortTiming {
   pongTimeoutMs?: number;
 }
 
+type RuntimePort = ReturnType<typeof browser.runtime.connect>;
+
+interface TranslationConnection {
+  port: RuntimePort;
+  requests: Map<string, TranslationRequestState>;
+  untrack: () => void;
+}
+
+interface TranslationRequestState {
+  requestId: string;
+  connection: TranslationConnection;
+  stream: ChunkStream<TranslationChunk>;
+  silenceMs: number;
+  pongTimeoutMs: number;
+  closed: boolean;
+  lastActivityAt: number;
+  pingSentAt: number | null;
+  watchdogTimer: ReturnType<typeof setTimeout> | null;
+}
+
+let activeConnection: TranslationConnection | null = null;
+
+function clearWatchdog(state: TranslationRequestState): void {
+  if (state.watchdogTimer !== null) {
+    clearTimeout(state.watchdogTimer);
+    state.watchdogTimer = null;
+  }
+}
+
+function closeRequest(state: TranslationRequestState): void {
+  state.closed = true;
+  clearWatchdog(state);
+}
+
+function failRequest(state: TranslationRequestState, error: EngineError): void {
+  if (state.closed) return;
+  closeRequest(state);
+  state.stream.fail(error);
+}
+
+function dropConnection(
+  connection: TranslationConnection,
+  message: string,
+  disconnect: boolean,
+): void {
+  if (activeConnection === connection) activeConnection = null;
+  connection.untrack();
+  const error = new EngineError('offscreen-unavailable', message);
+  for (const state of connection.requests.values()) failRequest(state, error);
+  connection.requests.clear();
+
+  if (!disconnect) return;
+  try {
+    connection.port.disconnect();
+  } catch {
+    readRuntimeLastError();
+    // Already disconnected.
+  }
+}
+
+function connectionError(cause: unknown): EngineError {
+  return new EngineError('offscreen-unavailable', 'The translation connection failed.', {
+    cause,
+  });
+}
+
+function handleConnectionMessage(connection: TranslationConnection, message: unknown): void {
+  if (!isTranslationServerMessage(message)) return;
+  const state = connection.requests.get(message.requestId);
+  if (!state || state.closed) return;
+
+  if (message.type === 'pong' || message.type === 'chunk') {
+    state.lastActivityAt = Date.now();
+    state.pingSentAt = null;
+  }
+
+  if (message.type === 'pong') return;
+
+  if (message.type === 'chunk') {
+    state.stream.push(message.chunk);
+    return;
+  }
+
+  closeRequest(state);
+  connection.requests.delete(message.requestId);
+  if (message.type === 'done') state.stream.end();
+  else state.stream.fail(errorFromPayload(message.error));
+}
+
+function scheduleWatchdog(state: TranslationRequestState): void {
+  if (state.closed || state.watchdogTimer !== null) return;
+
+  const now = Date.now();
+  let dueAt = state.lastActivityAt + state.silenceMs;
+  if (state.pingSentAt !== null) {
+    dueAt = Math.min(dueAt, state.pingSentAt + state.pongTimeoutMs);
+  }
+
+  state.watchdogTimer = setTimeout(
+    () => {
+      state.watchdogTimer = null;
+      checkWatchdog(state);
+    },
+    Math.max(0, dueAt - now),
+  );
+}
+
+function failConnection(state: TranslationRequestState, message: string): void {
+  if (state.closed) return;
+  closeRequest(state);
+  state.stream.fail(new EngineError('offscreen-unavailable', message));
+  dropConnection(state.connection, message, true);
+}
+
+function sendPing(state: TranslationRequestState): void {
+  if (state.closed) return;
+  state.pingSentAt = Date.now();
+  try {
+    state.connection.port.postMessage({
+      type: 'ping',
+      requestId: state.requestId,
+    } satisfies TranslationClientMessage);
+    readRuntimeLastError();
+  } catch {
+    readRuntimeLastError();
+    failConnection(state, 'The translation worker stopped responding.');
+  }
+}
+
+function checkWatchdog(state: TranslationRequestState): void {
+  if (state.closed) return;
+
+  const now = Date.now();
+  if (state.pingSentAt !== null) {
+    if (now - state.pingSentAt >= state.pongTimeoutMs) {
+      failConnection(state, 'The translation worker stopped responding.');
+      return;
+    }
+  } else if (now - state.lastActivityAt >= state.silenceMs) {
+    sendPing(state);
+  }
+
+  scheduleWatchdog(state);
+}
+
+function openConnection(): TranslationConnection {
+  const port = browser.runtime.connect({ name: TRANSLATION_PORT });
+  const connection: TranslationConnection = {
+    port,
+    requests: new Map(),
+    untrack: () => undefined,
+  };
+  connection.untrack = trackContentPort(port, () => {
+    // Content-side disconnects do not necessarily fire the port's own onDisconnect event
+    // before BFCache freezes the page, so drop the shared connection synchronously here.
+    dropConnection(connection, 'The translation connection closed.', false);
+  });
+  port.onMessage.addListener((message: unknown) => {
+    handleConnectionMessage(connection, message);
+  });
+  bindPortDisconnectCleanup(port, () => {
+    dropConnection(connection, 'The translation connection closed.', false);
+  });
+  activeConnection = connection;
+  return connection;
+}
+
+function translationConnection(): TranslationConnection {
+  if (activeConnection) return activeConnection;
+  return openConnection();
+}
+
+/** Test hook for the module-scoped port shared by every translation in one context. */
+export function resetTranslationPortForTests(): void {
+  if (!activeConnection) return;
+  dropConnection(activeConnection, 'The translation connection closed.', true);
+}
+
 /**
- * Streams a translation batch through the background broker. The service worker multiplexes
- * this connection onto the single offscreen engine.
+ * Streams a translation batch through the background broker. Every batch in this extension
+ * context shares one persistent port; the broker multiplexes requests by requestId.
  */
 export async function* translateViaBackground(
   segments: readonly TranslateSegment[],
@@ -40,130 +218,70 @@ export async function* translateViaBackground(
   const silenceMs = timing.silenceMs ?? TRANSLATION_PORT_SILENCE_MS;
   const pongTimeoutMs = timing.pongTimeoutMs ?? TRANSLATION_PORT_PONG_TIMEOUT_MS;
   const requestId = crypto.randomUUID();
-  let port: ReturnType<typeof browser.runtime.connect>;
+  let connection: TranslationConnection;
   try {
-    port = browser.runtime.connect({ name: TRANSLATION_PORT });
+    connection = translationConnection();
   } catch (error) {
     if (options.signal.aborted) return;
-    throw new EngineError('offscreen-unavailable', 'The translation connection failed.', {
-      cause: error,
-    });
+    throw connectionError(error);
   }
-  const untrack = trackContentPort(port);
-  const stream = new ChunkStream<TranslationChunk>();
-  let closed = false;
-  let silenceTimer: ReturnType<typeof setTimeout> | null = null;
-  let pongTimer: ReturnType<typeof setTimeout> | null = null;
 
-  const clearWatchdog = (): void => {
-    if (silenceTimer !== null) {
-      clearTimeout(silenceTimer);
-      silenceTimer = null;
-    }
-    if (pongTimer !== null) {
-      clearTimeout(pongTimer);
-      pongTimer = null;
-    }
+  const state: TranslationRequestState = {
+    requestId,
+    connection,
+    stream: new ChunkStream<TranslationChunk>(),
+    silenceMs,
+    pongTimeoutMs,
+    closed: false,
+    lastActivityAt: Date.now(),
+    pingSentAt: null,
+    watchdogTimer: null,
   };
+  connection.requests.set(requestId, state);
 
-  const failConnection = (message: string): void => {
-    if (closed) return;
-    closed = true;
-    clearWatchdog();
-    stream.fail(new EngineError('offscreen-unavailable', message));
-  };
-
-  const sendPing = (): void => {
-    silenceTimer = null;
-    if (closed || options.signal.aborted) return;
-    pongTimer = setTimeout(() => {
-      pongTimer = null;
-      failConnection('The translation worker stopped responding.');
-    }, pongTimeoutMs);
+  const postCancel = (): void => {
     try {
-      port.postMessage({ type: 'ping', requestId } satisfies TranslationClientMessage);
-      readRuntimeLastError();
-    } catch {
-      readRuntimeLastError();
-      failConnection('The translation worker stopped responding.');
-    }
-  };
-
-  const armSilence = (): void => {
-    if (closed || options.signal.aborted) return;
-    clearWatchdog();
-    silenceTimer = setTimeout(sendPing, silenceMs);
-  };
-
-  const onMessage = (message: unknown): void => {
-    if (!isTranslationServerMessage(message) || message.requestId !== requestId) return;
-    if (closed) return;
-
-    if (message.type === 'pong') {
-      armSilence();
-      return;
-    }
-
-    if (message.type === 'chunk') {
-      armSilence();
-      stream.push(message.chunk);
-    } else if (message.type === 'done') {
-      closed = true;
-      clearWatchdog();
-      stream.end();
-    } else {
-      closed = true;
-      clearWatchdog();
-      stream.fail(errorFromPayload(message.error));
-    }
-  };
-
-  port.onMessage.addListener(onMessage);
-  bindPortDisconnectCleanup(port, () => {
-    failConnection('The translation connection closed.');
-  });
-
-  const cancel = (): void => {
-    closed = true;
-    clearWatchdog();
-    try {
-      port.postMessage({ type: 'cancel', requestId } satisfies TranslationClientMessage);
+      connection.port.postMessage({ type: 'cancel', requestId } satisfies TranslationClientMessage);
     } catch {
       readRuntimeLastError();
       // The port is already gone.
     }
-    stream.end();
+  };
+
+  const cancel = (): void => {
+    if (state.closed) return;
+    closeRequest(state);
+    postCancel();
+    state.stream.end();
   };
   options.signal.addEventListener('abort', cancel, { once: true });
 
   try {
-    armSilence();
-    port.postMessage({
-      type: 'start',
-      requestId,
-      segments: segments.map((segment) => ({ ...segment })),
-      options: serializeTranslateOptions(options),
-    } satisfies TranslationClientMessage);
+    scheduleWatchdog(state);
+    try {
+      connection.port.postMessage({
+        type: 'start',
+        requestId,
+        segments: segments.map((segment) => ({ ...segment })),
+        options: serializeTranslateOptions(options),
+      } satisfies TranslationClientMessage);
+      readRuntimeLastError();
+    } catch (error) {
+      readRuntimeLastError();
+      dropConnection(connection, 'The translation connection closed.', true);
+      throw error;
+    }
 
-    for await (const chunk of stream) yield chunk;
+    for await (const chunk of state.stream) yield chunk;
   } catch (error) {
     if (options.signal.aborted) return;
     if (isAbortError(error)) throw error;
-    throw error instanceof EngineError
-      ? error
-      : new EngineError('offscreen-unavailable', 'The translation connection failed.', {
-          cause: error,
-        });
+    throw error instanceof EngineError ? error : connectionError(error);
   } finally {
-    closed = true;
-    clearWatchdog();
+    const cancellationNeeded = !state.closed;
+    closeRequest(state);
+    connection.requests.delete(requestId);
     options.signal.removeEventListener('abort', cancel);
-    untrack();
-    try {
-      port.disconnect();
-    } catch {
-      readRuntimeLastError();
-      // Already disconnected.
-    }
+    if (cancellationNeeded) postCancel();
   }
 }

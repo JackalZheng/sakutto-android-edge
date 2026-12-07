@@ -384,6 +384,24 @@ describe('shortcut settings', () => {
   });
 });
 
+describe('page translation bar setting', () => {
+  const translationSettings = source('entrypoints/options/TranslationSettings.svelte');
+  const content = source('content/main.ts');
+
+  it('offers a switch on the page translation pane', () => {
+    expect(translationSettings).toContain("t('settingsPageBar')");
+    expect(translationSettings).toContain('role="switch"');
+    expect(translationSettings).toContain('data-sakutto="page-bar-switch"');
+    expect(translationSettings).toContain('checked={settings.showPageBar}');
+    expect(translationSettings).toContain('onChange({ showPageBar:');
+  });
+
+  it('saves the bar choice through normal settings storage', () => {
+    expect(content).toContain('onBarDismiss');
+    expect(content).toContain('saveSettings({ showPageBar: false })');
+  });
+});
+
 describe('popup shortcut hints', () => {
   it('names live bindings and says why a command has no key', () => {
     // Every row stays; a command without a key names "Not set" or "Off" in its place.
