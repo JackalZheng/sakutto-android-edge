@@ -29,7 +29,6 @@
   let { settings, uiLanguage, onChange }: Props = $props();
 
   let needsAllSites = $state<HTMLDialogElement>();
-  const iconShown = $derived(settings.composeIcon && allSitesAccess.granted === true);
 
   function toggleIcon(event: Event): void {
     const input = event.currentTarget as HTMLInputElement;
@@ -87,7 +86,13 @@
     <span class="setting-text">
       <span class="setting-label">{t('composeIconSetting')}</span>
     </span>
-    <input class="switch" type="checkbox" role="switch" checked={iconShown} onchange={toggleIcon} />
+    <input
+      class="switch"
+      type="checkbox"
+      role="switch"
+      checked={settings.composeIcon}
+      onchange={toggleIcon}
+    />
   </label>
 
   <div class="setting">

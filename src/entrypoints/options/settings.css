@@ -394,6 +394,11 @@ input[type='range']:focus-visible::-moz-range-thumb {
   font-size: 12px;
 }
 
+.group > .setting-error {
+  padding: 0 20px 12px;
+  border-top: 0;
+}
+
 .block-title {
   display: flex;
   align-items: center;

@@ -618,7 +618,7 @@
           <div class="section-head">
             <h2 id="h-shortcuts">{t('shortcutHeading')}</h2>
           </div>
-          <div class="group shortcuts">
+          <div class="group">
             <ShortcutSettings
               enabled={settings?.shortcutsEnabled}
               onToggle={(command, on) => {
@@ -843,12 +843,11 @@
             </button>
           </div>
         </section>
+        <footer class="footer">
+          <p class="notice">{t('machineTranslationNotice')}</p>
+          <p class="notice">{t('unofficialNotice')}</p>
+        </footer>
       </div>
-
-      <footer class="footer">
-        <p class="notice">{t('machineTranslationNotice')}</p>
-        <p class="notice">{t('unofficialNotice')}</p>
-      </footer>
     </div>
   </main>
 
@@ -1043,10 +1042,6 @@
 
   h2 > :global(.lucide-icon) {
     color: var(--muted);
-  }
-
-  .group.shortcuts > * + * {
-    border-top: 0;
   }
 
   .group.padded {
@@ -1253,7 +1248,6 @@
   .footer {
     display: grid;
     gap: 2px;
-    padding-top: 4px;
   }
 
   .footer .notice {

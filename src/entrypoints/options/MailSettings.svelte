@@ -1,7 +1,5 @@
 <script lang="ts">
   import XIcon from '@lucide/svelte/icons/x';
-  import { onMount } from 'svelte';
-  import { browser } from 'wxt/browser';
   import { t } from '@/shared/i18n';
   import { displayLanguage } from '@/shared/languages';
   import {
@@ -10,7 +8,7 @@
     type Settings,
     type SettingsPatch,
   } from '@/shared/settings';
-  import { hasMailHostAccess, resolveMailBannerToggle } from '@/dom/mail-sites';
+  import { resolveMailBannerToggle } from '@/dom/mail-sites';
 
   interface Props {
     settings: Settings;
@@ -22,25 +20,6 @@
   let { settings, uiLanguage, onChange, onPermissionDenied }: Props = $props();
 
   let mailDenied = $state(false);
-  let mailGranted = $state<boolean | null>(null);
-  let bannerOn = $derived(settings.gmailTranslateBanner && mailGranted === true);
-
-  async function refreshMailGrant(): Promise<void> {
-    mailGranted = await hasMailHostAccess();
-  }
-
-  onMount(() => {
-    void refreshMailGrant();
-    const onChanged = () => {
-      void refreshMailGrant();
-    };
-    browser.permissions.onAdded?.addListener(onChanged);
-    browser.permissions.onRemoved?.addListener(onChanged);
-    return () => {
-      browser.permissions.onAdded?.removeListener(onChanged);
-      browser.permissions.onRemoved?.removeListener(onChanged);
-    };
-  });
 
   function gmailLanguageLists(): GmailTranslateLanguages {
     return {
@@ -73,7 +52,6 @@
         onPermissionDenied?.();
         return;
       }
-      if (result.on) mailGranted = true;
       onChange({ gmailTranslateBanner: result.on });
     })();
   }
@@ -102,7 +80,7 @@
       type="checkbox"
       role="switch"
       data-sakutto="gmail-banner"
-      checked={bannerOn}
+      checked={settings.gmailTranslateBanner}
       onchange={setBanner}
     />
   </label>
@@ -112,7 +90,7 @@
     </p>
   {/if}
 
-  {#if bannerOn}
+  {#if settings.gmailTranslateBanner}
     {#each lists as list (list.kind)}
       {@const languages =
         list.kind === 'auto' ? settings.gmailAutoTranslateLangs : settings.gmailNeverTranslateLangs}

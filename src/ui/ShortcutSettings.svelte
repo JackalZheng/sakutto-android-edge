@@ -120,7 +120,7 @@
   </div>
 {/if}
 {#if openFailed}
-  <p class="error" role="alert">{t('errorAction')}</p>
+  <p class="setting-error" role="alert">{t('errorAction')}</p>
 {/if}
 
 <style>
@@ -164,6 +164,5 @@
     gap: var(--space-4);
     min-height: 48px;
     padding: 6px 20px;
-    border-top: 1px solid var(--opt-separator, var(--hairline));
   }
 </style>

@@ -154,11 +154,13 @@ test.describe('built extension', () => {
         }
         if (path === 'options.html') {
           const nav = page.getByRole('navigation', { name: 'Contents' });
+          await expect(page.locator('footer.footer')).toBeHidden();
           await nav.getByRole('link', { name: 'Model', exact: true }).click();
           await expect(
             page.getByRole('combobox', { name: 'Where to save the model' }),
           ).toBeVisible();
           await expect(page.getByRole('heading', { name: 'Import a model file' })).toHaveCount(0);
+          await expect(page.locator('footer.footer')).toBeHidden();
           await nav.getByRole('link', { name: 'About Sakutto' }).click();
           await expect(page.getByRole('link', { name: 'Privacy policy' })).toHaveAttribute(
             'href',
@@ -168,11 +170,13 @@ test.describe('built extension', () => {
             'href',
             'https://github.com/jammaru/sakutto',
           );
+          await expect(page.locator('footer.footer')).toBeVisible();
           // Chrome owns the bindings, so the panel shows them and links to Chrome's editor.
           // A fresh install must name the defaults, not "Not set".
           await nav.getByRole('link', { name: 'Keyboard shortcuts' }).click();
           await expect(page.getByRole('heading', { name: 'Keyboard shortcuts' })).toBeVisible();
           await expect(page.locator('kbd')).toHaveText(['Alt+A', 'Alt+B', 'Alt+S', 'Alt+T']);
+          await expect(page.locator('footer.footer')).toBeHidden();
         }
         if (path === 'typed.html') {
           await expect(page.locator('textarea')).toBeVisible();
@@ -318,6 +322,7 @@ test.describe('built extension', () => {
           await expect(
             page.getByRole('heading', { name: 'モデルファイルをインポート' }),
           ).toHaveCount(0);
+          await expect(page.locator('footer.footer')).toBeHidden();
           await page.goto(`chrome-extension://${extension.extensionId}/options.html#s-about`);
           await expect(page.getByRole('link', { name: 'プライバシーポリシー' })).toHaveAttribute(
             'href',
@@ -327,10 +332,12 @@ test.describe('built extension', () => {
             'href',
             'https://github.com/jammaru/sakutto',
           );
+          await expect(page.locator('footer.footer')).toBeVisible();
           await page.goto(`chrome-extension://${extension.extensionId}/options.html#s-shortcuts`);
           await expect(
             page.getByRole('heading', { name: 'キーボードショートカット' }),
           ).toBeVisible();
+          await expect(page.locator('footer.footer')).toBeHidden();
         }
         if (path === 'typed.html') {
           await expect(page.locator('textarea')).toBeVisible();
