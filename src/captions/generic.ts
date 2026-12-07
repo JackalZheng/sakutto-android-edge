@@ -73,7 +73,13 @@ function queryCaptionNodes(root: ParentNode): Element[] {
   if (!('querySelectorAll' in root)) return [];
   return [...root.querySelectorAll(CAPTION_NODE_SELECTOR)].filter((node) => {
     if (node.closest(CAPTION_OVERLAY_HOST)) return false;
-    if (node.closest('button, a, input, textarea, select, nav')) return false;
+    if (
+      node.closest(
+        'button, a, input, textarea, select, nav, [role^="menu"], [role="listbox"], [aria-haspopup]',
+      )
+    ) {
+      return false;
+    }
     const text = (node.textContent ?? '').replace(/\s+/g, ' ').trim();
     if (text.length < 2 || text.length > 240) return false;
     return true;
