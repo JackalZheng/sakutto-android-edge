@@ -1013,6 +1013,60 @@ The station opens at dawn.
     const hide = doc.querySelector('style[data-sakutto="captions"]')?.textContent ?? '';
     expect(hide).toContain('::cue');
     expect(hide).toContain('[data-sakutto-native-caption]');
+    const closedClassStyle = doc.createElement('style');
+    closedClassStyle.textContent = '.is-closed { visibility: hidden; }';
+    doc.head.append(closedClassStyle);
+    const nativeWithSettings = doc.createElement('div');
+    nativeWithSettings.setAttribute('data-sakutto-native-caption', '');
+    nativeWithSettings.innerHTML =
+      'The station opens at <em>dawn.</em><button>Settings</button>' +
+      '<ul class="closed-menu" role="menu" style="visibility: hidden"><li role="menuitem"><button>Subtitles</button></li></ul>' +
+      '<ul class="open-menu" role="menu" style="visibility: visible"><li role="menuitem"><button>Japanese</button></li></ul>' +
+      '<ul class="toggle-menu is-closed" role="menu"><li role="menuitem"><button>Subtitles</button></li></ul>' +
+      '<ul class="collapse show settings-menu" role="menu"><li role="menuitem"><button>Japanese</button></li></ul>';
+    doc.body.append(nativeWithSettings);
+    const closedMenu = nativeWithSettings.querySelector('.closed-menu');
+    const openMenu = nativeWithSettings.querySelector('.open-menu');
+    const closedItem = closedMenu?.querySelector('button');
+    const openItem = openMenu?.querySelector('button');
+    const classClosedMenu = nativeWithSettings.querySelector('.toggle-menu');
+    const classClosedItem = classClosedMenu?.querySelector('button');
+    const bootstrapOpenMenu = nativeWithSettings.querySelector('.settings-menu');
+    const bootstrapOpenItem = bootstrapOpenMenu?.querySelector('button');
+    expect(view.getComputedStyle(nativeWithSettings).visibility).toBe('hidden');
+    expect(view.getComputedStyle(nativeWithSettings.querySelector('em')!).visibility).toBe(
+      'hidden',
+    );
+    expect(view.getComputedStyle(nativeWithSettings.querySelector('button')!).visibility).toBe(
+      'visible',
+    );
+    expect(closedMenu?.hasAttribute('data-sakutto-native-caption')).toBe(false);
+    expect(view.getComputedStyle(closedMenu!).visibility).toBe('hidden');
+    expect(view.getComputedStyle(closedItem!).visibility).toBe('hidden');
+    expect(view.getComputedStyle(openMenu!).visibility).toBe('visible');
+    expect(view.getComputedStyle(openItem!).visibility).toBe('visible');
+    expect(view.getComputedStyle(classClosedMenu!).visibility).toBe('hidden');
+    expect(view.getComputedStyle(classClosedItem!).visibility).toBe('hidden');
+    expect(view.getComputedStyle(bootstrapOpenMenu!).visibility).toBe('visible');
+    expect(view.getComputedStyle(bootstrapOpenItem!).visibility).toBe('visible');
+    classClosedMenu?.classList.remove('is-closed');
+    expect(view.getComputedStyle(classClosedMenu!).visibility).toBe('visible');
+    // Opening the lazily mounted panel must win over the mask, while the caption stays hidden.
+    if (!closedMenu) throw new Error('expected a settings menu');
+    closedMenu.setAttribute('style', 'visibility: visible');
+    expect(view.getComputedStyle(closedMenu).visibility).toBe('visible');
+    expect(view.getComputedStyle(nativeWithSettings).visibility).toBe('hidden');
+    const hiddenMenu = doc.createElement('ul');
+    hiddenMenu.setAttribute('role', 'menu');
+    hiddenMenu.setAttribute('hidden', '');
+    hiddenMenu.innerHTML = '<li role="menuitem"><button>Subtitles</button></li>';
+    nativeWithSettings.append(hiddenMenu);
+    expect(view.getComputedStyle(hiddenMenu).visibility).toBe('hidden');
+    expect(view.getComputedStyle(hiddenMenu.querySelector('button')!).visibility).toBe('hidden');
+    hiddenMenu.removeAttribute('hidden');
+    expect(view.getComputedStyle(hiddenMenu).visibility).toBe('visible');
+    expect(view.getComputedStyle(nativeWithSettings).visibility).toBe('hidden');
+    nativeWithSettings.remove();
     session.stop();
     view.close();
   });
@@ -1118,6 +1172,162 @@ The station opens at dawn.
         'The station opens at dawn.',
       );
     });
+    session.stop();
+    view.close();
+  });
+
+  it('hides every generic native caption line while the translated overlay is visible', async () => {
+    const { Window } = await import('happy-dom');
+    const view = new Window({ url: 'https://videos.example.com/watch' });
+    const doc = view.document;
+    doc.body.innerHTML = `
+      <div id="player">
+        <div class="video-shell">
+          <video id="player-video"></video>
+          <div class="captions-display">The station opens at dawn.<button aria-haspopup="menu">Settings</button><ul role="menu" style="visibility: hidden"><li role="menuitem">Subtitles</li></ul></div>
+        </div>
+        <div class="captions-display">駅は夜明けに開きます。</div>
+      </div>
+      <article><p class="caption">Photo caption outside the player.</p></article>
+    `;
+    const player = doc.querySelector('#player-video') as unknown as HTMLVideoElement;
+    stubMedia(player, { paused: false, width: 640, height: 360, currentTime: 0.4 });
+    const session = new VideoCaptionSession(doc as unknown as Document, {
+      engine,
+      labels,
+      preferences: {
+        enabled: true,
+        targetLanguage: 'ja',
+        form: 'polite',
+        display: 'replace',
+        tier: 'g',
+        customHosts: ['videos.example.com'],
+      },
+    });
+    session.start();
+    await vi.waitFor(() => {
+      expect(doc.querySelector('sakutto-captions')?.getAttribute('data-sakutto-caption')).toBe(
+        fakeTranslateText('The station opens at dawn.', 'ja'),
+      );
+    });
+    const nativeCaptions = [...doc.querySelectorAll('.captions-display')];
+    expect(nativeCaptions.map((node) => node.getAttribute('data-sakutto-native-caption'))).toEqual([
+      '',
+      '',
+    ]);
+    expect(doc.querySelectorAll('sakutto-captions')).toHaveLength(1);
+    expect(doc.querySelectorAll('[data-sakutto-native-caption]')).toHaveLength(2);
+    const settings = nativeCaptions[0]?.querySelector('button');
+    const menu = nativeCaptions[0]?.querySelector('[role="menu"]');
+    expect(settings?.hasAttribute('data-sakutto-native-caption')).toBe(false);
+    expect(menu?.hasAttribute('data-sakutto-native-caption')).toBe(false);
+    expect(doc.querySelector('article .caption')?.hasAttribute('data-sakutto-native-caption')).toBe(
+      false,
+    );
+    session.stop();
+    expect(nativeCaptions.map((node) => node.hasAttribute('data-sakutto-native-caption'))).toEqual([
+      false,
+      false,
+    ]);
+    view.close();
+  });
+
+  it('keeps a photo caption outside the player visible for a custom-host WebVTT track', async () => {
+    const { Window } = await import('happy-dom');
+    const view = new Window({ url: 'https://videos.example.com/watch' });
+    const doc = view.document;
+    doc.body.innerHTML = `
+      <div class="video-shell">
+        <video id="player-video">
+          <track kind="subtitles" src="/captions.vtt" srclang="en" />
+        </video>
+      </div>
+      <figure><figcaption class="caption">駅の写真</figcaption></figure>
+    `;
+    const player = doc.querySelector('#player-video') as unknown as HTMLVideoElement;
+    stubMedia(player, { paused: false, width: 640, height: 360, currentTime: 0.4 });
+    const session = new VideoCaptionSession(doc as unknown as Document, {
+      engine,
+      labels,
+      preferences: {
+        enabled: true,
+        targetLanguage: 'ja',
+        form: 'polite',
+        display: 'bilingual',
+        tier: 'g',
+        customHosts: ['videos.example.com'],
+      },
+      readTrack: async () => `WEBVTT
+
+00:00:00.000 --> 00:00:02.000
+The station opens at dawn.
+`,
+    });
+    session.start();
+    await vi.waitFor(() => {
+      expect(doc.querySelector('sakutto-captions')?.getAttribute('data-sakutto-caption')).toBe(
+        fakeTranslateText('The station opens at dawn.', 'ja'),
+      );
+    });
+    expect(doc.querySelector('figcaption')?.hasAttribute('data-sakutto-native-caption')).toBe(
+      false,
+    );
+    expect(doc.querySelectorAll('[data-sakutto-native-caption]')).toHaveLength(0);
+    session.stop();
+    view.close();
+  });
+
+  it('re-masks a replaced generic caption node while the track translation stays visible', async () => {
+    const { Window } = await import('happy-dom');
+    const view = new Window({ url: 'https://videos.example.com/watch' });
+    const doc = view.document;
+    doc.body.innerHTML = `
+      <div id="player">
+        <div class="video-shell">
+          <video id="player-video">
+            <track kind="subtitles" src="/captions.vtt" srclang="en" />
+          </video>
+        </div>
+        <div class="captions-display">The station opens at dawn.</div>
+      </div>
+    `;
+    const player = doc.querySelector('#player-video') as unknown as HTMLVideoElement;
+    stubMedia(player, { paused: false, width: 640, height: 360, currentTime: 0.4 });
+    const session = new VideoCaptionSession(doc as unknown as Document, {
+      engine,
+      labels,
+      preferences: {
+        enabled: true,
+        targetLanguage: 'ja',
+        form: 'polite',
+        display: 'bilingual',
+        tier: 'g',
+        customHosts: ['videos.example.com'],
+      },
+      readTrack: async () => `WEBVTT
+
+00:00:00.000 --> 00:00:02.000
+The station opens at dawn.
+`,
+    });
+    session.start();
+    await vi.waitFor(() => {
+      expect(doc.querySelector('sakutto-captions')?.getAttribute('data-sakutto-caption')).toBe(
+        fakeTranslateText('The station opens at dawn.', 'ja'),
+      );
+    });
+    const initial = doc.querySelector('.captions-display') as unknown as HTMLElement;
+    await vi.waitFor(() => {
+      expect(initial.hasAttribute('data-sakutto-native-caption')).toBe(true);
+    });
+    const replacement = doc.createElement('div');
+    replacement.className = 'captions-display';
+    replacement.textContent = 'The station opens at dawn.';
+    initial.replaceWith(replacement as unknown as Node);
+    await vi.waitFor(() => {
+      expect(replacement.hasAttribute('data-sakutto-native-caption')).toBe(true);
+    });
+    expect(doc.querySelectorAll('[data-sakutto-native-caption]')).toHaveLength(1);
     session.stop();
     view.close();
   });
