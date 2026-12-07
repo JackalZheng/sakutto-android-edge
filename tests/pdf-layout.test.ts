@@ -14,6 +14,7 @@ import {
   layoutPage,
   looksLikeCodeLine,
   orphanLineCount,
+  peelTrailingTableFootnotes,
 } from '@/pdf/layout';
 import { openPdfBytes } from './support/open-fixture-pdf';
 import {
@@ -653,6 +654,34 @@ describe('layoutPage', () => {
     expect(footnotes).toHaveLength(1);
     expect(footnotes[0]).toMatchObject({ role: 'prose' });
     expect(footnotes[0]?.text).toContain('failure rate (benign tool calls failed by the defense).');
+  });
+
+  it('does not peel table body rows as footnotes when no multi-cell table row anchors the table', () => {
+    // No row splits into two short cells, so the peeling step has no last table row to start
+    // from. Without the guard it would start at the top and move the whole body into prose.
+    const rows = groupLines([
+      piece(
+        'This table body row is one long line and does not qualify as a multi-cell row.',
+        40,
+        100,
+        360,
+      ),
+      piece(
+        'Another long table body row that also has no second cell to anchor the table.',
+        40,
+        112,
+        360,
+      ),
+      piece(
+        'A third long table body row that would otherwise be peeled as footnote prose.',
+        40,
+        124,
+        360,
+      ),
+    ]).map((line) => [line]);
+    const before = rows.map((row) => row.map((line) => line.text));
+    expect(peelTrailingTableFootnotes(rows)).toEqual([]);
+    expect(rows.map((row) => row.map((line) => line.text))).toEqual(before);
   });
 
   it('keeps a Japanese paragraph as prose even when pdf.js reports monospace', () => {

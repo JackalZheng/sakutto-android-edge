@@ -1362,33 +1362,7 @@ function appendRegionBlocks(
   // A table footnote often follows the last row at the same tight pitch, so region cutting
   // cannot separate it from the table. Peel the contiguous small-type prose rows after the
   // last table row before the table machinery turns every footnote line into a one-line cell.
-  const trailingProse: TextLine[][] = [];
-  if (looksLikeTable(rest.flat())) {
-    let lastTableRow = -1;
-    let tableHeight = 0;
-    for (const [index, row] of rest.entries()) {
-      const cells = splitRowCells(row, true, true);
-      if (cells.length < 2 || !cells.every((cell) => cellText(cell).length <= CELL_MAX_CHARS)) {
-        continue;
-      }
-      lastTableRow = index;
-      tableHeight = row[0]?.height ?? 0;
-    }
-    let previous = rest[lastTableRow]?.[0];
-    let count = 0;
-    for (let index = lastTableRow + 1; index < rest.length; index += 1) {
-      const row = rest[index];
-      const line = row?.[0];
-      if (!row || row.length !== 1 || !line || cellText(row).length <= CELL_MAX_CHARS) break;
-      if (tableHeight > 0 && line.height > tableHeight * 1.15) break;
-      const gap = previous ? line.baseline - previous.baseline : 0;
-      if (gap > Math.max(1, line.height) * 2.8) break;
-      trailingProse.push(row);
-      previous = line;
-      count += 1;
-    }
-    if (count > 0) rest.splice(lastTableRow + 1, count);
-  }
+  const trailingProse = looksLikeTable(rest.flat()) ? peelTrailingTableFootnotes(rest) : [];
 
   // A region the cut recognised as a table keeps every cell apart; a region of prose only
   // re-splits rows so that two things side by side do not get read as one line.
@@ -1607,6 +1581,42 @@ function startsNumberedSubsection(
   if (!nextNumber) return false;
   const dot = nextNumber.lastIndexOf('.');
   return dot > 0 && nextNumber.slice(0, dot) === headingNumber(parentLine);
+}
+
+/**
+ * Peels the contiguous small-type prose rows that follow the last table row, so a table
+ * footnote becomes one prose block instead of one cell per line. Returns the peeled rows.
+ */
+export function peelTrailingTableFootnotes(rest: TextLine[][]): TextLine[][] {
+  let lastTableRow = -1;
+  let tableHeight = 0;
+  for (const [index, row] of rest.entries()) {
+    const cells = splitRowCells(row, true, true);
+    if (cells.length < 2 || !cells.every((cell) => cellText(cell).length <= CELL_MAX_CHARS)) {
+      continue;
+    }
+    lastTableRow = index;
+    tableHeight = row[0]?.height ?? 0;
+  }
+  // Without a multi-cell anchor row there is no table row to peel footnotes from. Starting
+  // at -1 would treat the table body itself as trailing prose and move it into a footnote.
+  if (lastTableRow < 0) return [];
+  const trailingProse: TextLine[][] = [];
+  let previous = rest[lastTableRow]?.[0];
+  let count = 0;
+  for (let index = lastTableRow + 1; index < rest.length; index += 1) {
+    const row = rest[index];
+    const line = row?.[0];
+    if (!row || row.length !== 1 || !line || cellText(row).length <= CELL_MAX_CHARS) break;
+    if (tableHeight > 0 && line.height > tableHeight * 1.15) break;
+    const gap = previous ? line.baseline - previous.baseline : 0;
+    if (gap > Math.max(1, line.height) * 2.8) break;
+    trailingProse.push(row);
+    previous = line;
+    count += 1;
+  }
+  if (count > 0) rest.splice(lastTableRow + 1, count);
+  return trailingProse;
 }
 
 /**
