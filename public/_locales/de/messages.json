@@ -11,9 +11,6 @@
     "message": "Ein lokales LLM übersetzt Seiten auf Ihrem Gerät. Kostenlos, ohne Konto.",
     "description": "Extension description."
   },
-  "settingsLabel": {
-    "message": "Einstellungen"
-  },
   "targetLanguageLabel": {
     "message": "Übersetzen in"
   },
@@ -27,7 +24,7 @@
     "message": "Schlicht (だ・である)"
   },
   "displayLabel": {
-    "message": "Lesestil"
+    "message": "Originaltext"
   },
   "displayReplace": {
     "message": "Ersetzen"
@@ -134,19 +131,13 @@
     "message": "Noch kein WebGPU-Bericht."
   },
   "paceLabel": {
-    "message": "Vorausladen"
+    "message": "Vorausübersetzung beim Scrollen"
   },
   "paceFast": {
     "message": "Blicke weiter voraus"
   },
   "paceQuality": {
     "message": "Sichtbar zuerst"
-  },
-  "paceHelp": {
-    "message": "Übersetzt Absätze unmittelbar bevor sie sich anzeigen. „Blicke weiter voraus“ fährt weitere Texte unter der Folie vor, sodass der Text bereits beim Scrollen fertig ist. Für die von PLaMo unterstützten Sprachen stammt jede Zeile aus PLaMo; der Entwurf von Chrome wird nie verwendet."
-  },
-  "paceHelpFirefox": {
-    "message": "Übersetzt Absätze unmittelbar bevor sie sich anzeigen. „Blicke weiter voraus“ fährt weitere Texte unter der Folie vor, sodass der Text bereits beim Scrollen fertig ist. Für die von PLaMo unterstützten Sprachen stammt jede Zeile aus PLaMo."
   },
   "pageRate": {
     "message": "$TOKENS$ tok/s · $SEGMENTS$ seg/s",
@@ -165,17 +156,11 @@
   "unofficialNotice": {
     "message": "Inoffiziell. Nicht verbunden mit Preferred Networks. Entwickelt mit PLaMo."
   },
-  "optionsTitle": {
-    "message": "Einstellungen"
-  },
-  "optionsLead": {
-    "message": "Wählen Sie die Funktionsweise der Übersetzung, verwalten Sie das Modell und legen Sie das Verhalten pro Website fest. Änderungen werden automatisch gespeichert."
-  },
   "privacyHeading": {
     "message": "Privatsphäre"
   },
   "privacyBody": {
-    "message": "Standardmäßig sendet diese Erweiterung keine Seitentexte an einen Übersetzungsserver. Es gibt keine Telemetrie."
+    "message": "Standardmäßig werden weder Seiteninhalte noch Nutzungsdaten an externe Server gesendet"
   },
   "privacyDestinations": {
     "message": "Die eigene Anfrage der Erweiterung ist der Modell-Download. Dieser startet bei huggingface.co und folgt dem Weiterleiten von Hugging Face zu seiner CDN. Seitentext ist nicht enthalten. Chrome lädt seine Sprachpakete selbst herunter."
@@ -191,9 +176,6 @@
   },
   "licensesHeading": {
     "message": "Lizenzen"
-  },
-  "licensesBody": {
-    "message": "Die vollständige PLaMo Community-Lizenz sowie die MIT-Lizenz dieser Erweiterung sind mit der Erweiterung einschließlich."
   },
   "licensePlaMoJa": {
     "message": "PLaMo Community License (Japanisch)"
@@ -401,23 +383,11 @@
   "displayNowReplace": {
     "message": "Die Ersatzansicht ist für diese Seite aktiv."
   },
-  "optionsDefaultHint": {
-    "message": "Das sind die Standardeinstellungen. Eine von Ihnen übersetzte Seite kann ihre eigene Sprache und Lesestil beibehalten."
-  },
-  "optionsSiteLive": {
-    "message": "Die Sprache und der Lesestil hier folgen der Website. Die oben genannten Einstellungen werden verwendet, wenn eine Website keine eigene Auswahl bietet."
-  },
   "alwaysTranslateSite": {
     "message": "Diese Website immer übersetzen"
   },
   "shortcutHeading": {
     "message": "Tastenkürzel"
-  },
-  "shortcutHelp": {
-    "message": "Entfernen Sie das Häkchen bei einem Befehl, um ihn in Sakutto zu deaktivieren. „Tastenkürzel ändern“ öffnet Chromes Editor für Tastenkürzel. Vom Browser zugewiesene Tasten funktionieren auch, wenn ein Textfeld fokussiert ist. Wenn ein Befehl „Nicht festgelegt“ ist, öffnen Sie den Editor und weisen Sie eine Taste zu."
-  },
-  "shortcutHelpFirefox": {
-    "message": "Entfernen Sie das Häkchen bei einem Befehl, um ihn in Sakutto zu deaktivieren. „Tastenkürzel ändern“ öffnet den eigenen Editor von Firefox. Dort zugewiesene Tasten funktionieren auch, wenn ein Textfeld fokussiert ist. Bei der Installation oder einem Update stellt Firefox nach Möglichkeit die Taste eines leeren, nie zugewiesenen Befehls wieder her; eine von Ihnen gelöschte Taste bleibt gelöscht."
   },
   "shortcutChange": {
     "message": "Tastenkürzel ändern"
@@ -632,6 +602,12 @@
   "modelHeading": {
     "message": "Modell"
   },
+  "translationModelsHeading": {
+    "message": "Übersetzung"
+  },
+  "modelStorageHeading": {
+    "message": "Speicher"
+  },
   "modelStandard": {
     "message": "Standard (0,8B)"
   },
@@ -682,9 +658,6 @@
   },
   "modelStorageCopyFolder": {
     "message": "Aus gemeinsamem Ordner kopieren"
-  },
-  "modelStorageIntro": {
-    "message": "Wählen Sie, wo das Modell gespeichert wird. Vorhandene Modelle werden entsprechend verschoben."
   },
   "modelStorageFilesNote": {
     "message": "Das PLaMo-Übersetzungsmodell (GGUF) und die OCR-Modelle (ONNX) werden beide hier gespeichert. OCR-Dateien liegen in Unterordnern mit ocr-*; ohne freigegebenen Ordner bleiben beide in diesem Browser.",
@@ -825,7 +798,7 @@
     "message": "Glossar"
   },
   "glossaryHelp": {
-    "message": "Schreiben Sie pro Zeile ein „Quelle, Übersetzung“-Paar. Wählen Sie eine Seite aus, auf der Sie die Liste nur verwenden."
+    "message": "Pro Zeile ein Paar im Format „Quelle,Übersetzung“ eingeben"
   },
   "glossaryGlobal": {
     "message": "Alle Seiten"
@@ -855,7 +828,7 @@
     "message": "Entfernen"
   },
   "noSiteRules": {
-    "message": "Noch keine Einstellungen pro Website."
+    "message": "Hinzugefügte Websites werden hier angezeigt"
   },
   "siteHostLabel": {
     "message": "Hostname"
@@ -898,9 +871,6 @@
   },
   "tierCpu4": {
     "message": "CPU (4 Threads)"
-  },
-  "tierHelp": {
-    "message": "Wählt automatisch die Mode aus, die zu diesem PC passt."
   },
   "slowDeviceHint": {
     "message": "PLaMo ist auf diesem PC langsam. Jeder Absatz erscheint, sobald das Modell ihn beendet hat."
@@ -1176,9 +1146,6 @@
       }
     }
   },
-  "composeHelp": {
-    "message": "Wenn ein Nachrichtenfeld den Fokus hat, zeigt die あA-Schaltfläche (oder das Tastenkürzel) eine Vorschau der Übersetzung. Japanische Entwürfe gehen ins Englische (oder in die Zielsprache oben); andere Entwürfe nutzen diese Zielsprache. Nichts wird ersetzt, bis Sie „Ersetzen“ wählen."
-  },
   "composeTitle": {
     "message": "Übersetzung des Entwurfs"
   },
@@ -1226,28 +1193,51 @@
     }
   },
   "composeIconSetting": {
-    "message": "Die あA-Schaltfläche in Nachrichtenfeldern anzeigen"
+    "message": "Übersetzungsschaltfläche in Textfeldern anzeigen"
   },
-  "composeIconSettingHelp": {
-    "message": "Tastenkürzel und Rechtsklickmenü funktionieren weiterhin, wenn die Schaltfläche ausgeblendet ist."
+  "composeHowToWatch": {
+    "message": "So funktioniert es"
+  },
+  "composeIconDialogTitle": {
+    "message": "Für alle Websites aktivieren"
+  },
+  "composeIconDialogOnHeading": {
+    "message": "Wenn aktiviert"
+  },
+  "composeIconDialogOnItems": {
+    "message": "Die Übersetzungsschaltfläche erscheint, sobald du ein Textfeld auswählst\nDie Schaltfläche für die Auswahlübersetzung erscheint, sobald du Text markierst\nFür die automatische Übersetzung einer Website ist keine Berechtigung pro Website nötig"
+  },
+  "composeIconDialogOffHeading": {
+    "message": "Wenn deaktiviert"
+  },
+  "composeIconDialogOffItems": {
+    "message": "Auf jeder geöffneten Seite musst du es per Tastenkürzel oder Kontextmenü starten"
+  },
+  "composeIconDialogNote": {
+    "message": "Dein Browser fragt nach dem Zugriff auf alle Websites."
+  },
+  "composeIconDialogEnable": {
+    "message": "Aktivieren"
+  },
+  "composeIconDialogCancel": {
+    "message": "Abbrechen"
   },
   "composeTargetSetting": {
-    "message": "Zielsprache für Entwürfe"
+    "message": "Eigene Texte übersetzen in"
   },
   "composeTargetAuto": {
-    "message": "Automatisch (japanische Entwürfe in die andere Sprache des Paars, sonst die Seitensprache)"
-  },
-  "composeTargetSettingHelp": {
-    "message": "Die zuletzt im Vorschaufenster gewählte Sprache wird hier gespeichert."
+    "message": "Automatisch ($PAIR$)",
+    "placeholders": {
+      "pair": {
+        "content": "$1"
+      }
+    }
   },
   "composeTargetLabel": {
     "message": "Ziel"
   },
   "composeInstantSetting": {
-    "message": "Mit einem Tastendruck übersetzen und ersetzen"
-  },
-  "composeInstantSettingHelp": {
-    "message": "Ohne Vorschau: ein Tastendruck übersetzt den Entwurf und ersetzt ihn. Rückgängig bleibt möglich."
+    "message": "Ohne Vorschau ersetzen"
   },
   "composeNeedSetup": {
     "message": "PLaMo ist noch nicht bereit. Öffnen Sie die Einrichtung, um der Lizenz zuzustimmen und das Modell herunterzuladen."
@@ -1290,10 +1280,7 @@
     "message": "Auto"
   },
   "composePlacementSetting": {
-    "message": "Position der Entwurf-Übersetzungsleiste"
-  },
-  "composePlacementSettingHelp": {
-    "message": "Die Vorgabe für jede Website. Ziehen Sie den ⋮⋮-Griff der Leiste, um sie auf dieser Seite beliebig zu platzieren. Das ⋯-Menü kann das ebenfalls nur für diese Website überschreiben."
+    "message": "Position der Übersetzungsleiste"
   },
   "composePlacementAbove": {
     "message": "Über dem Eingabefeld"
@@ -1345,9 +1332,6 @@
   },
   "engineSourceLocalServer": {
     "message": "Lokaler Server (experimentell)"
-  },
-  "engineSourceHelp": {
-    "message": "Standard ist die eingebaute Engine auf diesem Gerät."
   },
   "localServerUrlLabel": {
     "message": "Server-URL"
@@ -1471,9 +1455,6 @@
   "videoCaptionsSetting": {
     "message": "Videountertitel übersetzen"
   },
-  "videoCaptionsSettingHelp": {
-    "message": "Wenn diese Option aktiv ist, werden YouTube-Videos (auch Live) und X-Videos mit vorhandenen Untertiteln auf dem Gerät übersetzt. Chrome fragt beim Einschalten nach Zugriff auf diese Websites. Videos ohne Untertitel bleiben leer. Eine unsichere Übersetzung wird durch den Originaltext ersetzt."
-  },
   "videoCaptionsDisplayLabel": {
     "message": "Untertitelanzeige"
   },
@@ -1482,9 +1463,6 @@
   },
   "videoCaptionsReplace": {
     "message": "Nur übersetzte Untertitel"
-  },
-  "videoCaptionsDisplayHelp": {
-    "message": "Das Original daneben zu behalten hilft beim Lernen und beim Erkennen einer schlechten Übersetzung."
   },
   "videoCaptionsLabel": {
     "message": "Übersetzte Untertitel"
@@ -1502,67 +1480,49 @@
     "message": "Der Zugriff auf YouTube und X wurde nicht gewährt."
   },
   "videoCaptionsShowOriginalSetting": {
-    "message": "Originalzeile anzeigen"
+    "message": "Originaluntertitel ebenfalls anzeigen"
   },
   "videoCaptionsOriginalToggleSetting": {
-    "message": "Schaltfläche „Original ausblenden“ im Player zeigen"
-  },
-  "videoCaptionsOriginalToggleHelp": {
-    "message": "Ist dies aus, bleibt die Schaltfläche vom Video fern. Original und Übersetzung stellst du weiter auf dieser Seite um."
+    "message": "Schaltfläche für Originaluntertitel im Player anzeigen"
   },
   "videoCaptionsSizeLabel": {
     "message": "Untertitelgröße"
   },
-  "videoCaptionsSizeHelp": {
-    "message": "Die Größe folgt dem Player, auch im Vollbild und im Theater-Modus. Ziehen Sie den Schieberegler für eine Vorschau."
-  },
   "translationPopupSizeLabel": {
     "message": "Textgröße der Übersetzungs-Pop-ups"
-  },
-  "translationPopupSizeHelp": {
-    "message": "Ändert die Textgröße in Übersetzungs-Pop-ups beim Überfahren, bei Auswahl und beim Verfassen. Untertitel haben eine eigene Größenoption."
   },
   "translationRevealLabel": {
     "message": "Darstellung der Seitenübersetzung"
   },
-  "translationRevealHelp": {
-    "message": "Die Satz-Option ist die Standardeinstellung: Sie zeigt jeden Satz an, sobald er übersetzt ist, und behält die Höhe des Blocks bis zum Ende bei. Ein Absatz, der lange dauert, wird während der Übersetzung angezeigt; im zweisprachigen Modus wächst die Übersetzungszeile Satz für Satz. Die Option zum Absatzersatz lässt den Originaltext stehen, bis die Übersetzung fertig ist, und ersetzt ihn dann in einer kurzen Bewegung, sodass die Seite während der Übersetzung nicht springt."
-  },
   "translationRevealSmooth": {
-    "message": "Jeden Absatz ersetzen, sobald er fertig ist"
+    "message": "Pro Absatz"
   },
   "translationRevealSentence": {
-    "message": "Jeden Satz anzeigen, sobald er übersetzt ist"
+    "message": "Pro Satz"
   },
   "translationRevealStream": {
-    "message": "Text während der Übersetzung anzeigen (wie bisher)"
+    "message": "Fortlaufend"
   },
   "plainTextLineBreaksLabel": {
-    "message": "Zeilenumbrüche in der Übersetzung"
-  },
-  "plainTextLineBreaksHelp": {
-    "message": "Eingefügte Dokumente, OCR-Text und Buchauszüge brechen oft mitten im Satz. Diese Umbrüche werden für die Übersetzung verbunden; nur Satzenden, Überschriften und Leerzeilen erscheinen als Umbrüche in der Übersetzung. Die letzte Option markiert außerdem jeden Zeilenumbruch im Quellfeld (↵ für Umbrüche mitten im Satz), damit du sie vor dem Übersetzen findest und korrigieren kannst. Die Seitenübersetzung bleibt unverändert."
+    "message": "Zeilenumbrüche in eingefügtem Text"
   },
   "plainTextLineBreaksNone": {
-    "message": "Keine zusätzlichen Umbrüche (Standard)"
+    "message": "Keine Umbrüche"
   },
   "plainTextLineBreaksKeep": {
     "message": "Umbruch zwischen Absätzen"
   },
   "plainTextLineBreaksBlank": {
-    "message": "An jeder Umbruchstelle der Vorlage zwei Zeilenumbrüche (eine Leerzeile)"
+    "message": "Leerzeile zwischen Absätzen"
   },
   "plainTextLineBreaksWider": {
-    "message": "Absatzumbrüche in der Übersetzung plus Umbruchmarken im Quellfeld"
+    "message": "Zwischen Absätzen umbrechen und Zeilenumbrüche markieren"
   },
   "typedSourceBreakLegend": {
     "message": "↵ kennzeichnet einen Umbruch mitten im Satz; eine schlichte Linie kennzeichnet einen Umbruch, der in der Übersetzung bleibt."
   },
   "videoCaptionsCustomSitesLabel": {
-    "message": "Eigene Untertitel-Websites"
-  },
-  "videoCaptionsCustomSitesHelp": {
-    "message": "Fügen Sie eine Domain hinzu, die nicht YouTube oder X ist. Die Übersetzung funktioniert nur, wenn die Website Untertitel als HTML5-Video-Tracks, WebVTT oder ein sichtbares Untertitel-Element bereitstellt. Websites, die Untertitel nur als eigene Grafik zeichnen, werden nicht unterstützt. Beim Hinzufügen wird der Zugriff auf diese Domain angefordert."
+    "message": "Weitere Videowebsites"
   },
   "videoCaptionsCustomHostPlaceholder": {
     "message": "example.com"
@@ -1584,9 +1544,6 @@
   },
   "videoCaptionsPositionReset": {
     "message": "Position zurücksetzen"
-  },
-  "videoCaptionsPositionHelp": {
-    "message": "Halte eine übersetzte Untertitelzeile gedrückt, um sie zu verschieben. YouTube und X merken sich jeweils die eigene Position, auch im Vollbild und im Theater-Modus. Diese Schaltfläche setzt sie wieder an den unteren Rand des Players."
   },
   "pdfOverflow": {
     "message": "$COUNT$ Stellen passten nicht auf die Seite. Öffnen Sie die Markierung, um die Übersetzung zu lesen.",
@@ -1643,10 +1600,7 @@
     "message": "Die E-Mail-Übersetzung benötigt die Berechtigung, auf die E-Mail-Website zuzugreifen."
   },
   "settingsGmailBanner": {
-    "message": "Übersetzung von Gmail-Nachrichten anbieten"
-  },
-  "settingsGmailBannerHelp": {
-    "message": "Wenn dies eingeschaltet ist, zeigt eine geöffnete Gmail-Nachricht in einer anderen Sprache einen kleinen Hinweis über dem Text. Übersetzt wird erst nach einem Klick. Sakutto benötigt Zugriff auf mail.google.com; erlaube ihn im Popup oder in der Website-Liste."
+    "message": "Gmail- und Outlook-Nachrichten übersetzen"
   },
   "gmailBannerTranslated": {
     "message": "Übersetzt: $SOURCE$ → $TARGET$",
@@ -1695,12 +1649,6 @@
   "settingsGmailNeverLangs": {
     "message": "Diese Sprachen nie übersetzen"
   },
-  "settingsGmailNoAutoLangs": {
-    "message": "Es sind keine Sprachen festgelegt, die immer übersetzt werden."
-  },
-  "settingsGmailNoNeverLangs": {
-    "message": "Es sind keine Sprachen festgelegt, die nie übersetzt werden."
-  },
   "settingsGmailClearLangs": {
     "message": "Leeren"
   },
@@ -1708,10 +1656,10 @@
     "message": "Entfernen"
   },
   "allSitesSetting": {
-    "message": "Sakutto einsatzbereit machen, sobald eine Seite geöffnet wird (empfohlen)"
+    "message": "Sakutto auf allen Websites aktivieren (empfohlen)"
   },
   "allSitesSettingHelp": {
-    "message": "Sakutto beginnt mit den schwächsten Berechtigungen, die möglich sind. Solange dies ausgeschaltet ist, funktionieren die Schaltfläche zur Auswahlübersetzung und die Tastenkürzel auf einer Seite erst, nachdem Sie dort einmal das Sakutto-Symbol, das Rechtsklickmenü oder ein Tastenkürzel verwendet haben. Für ein reibungsloseres Erlebnis empfehlen wir, dies einzuschalten. Erlauben Sie einmal den Zugriff auf alle Seiten, dann funktioniert Sakutto auf jeder Seite direkt nach dem Öffnen. Die Übersetzung der YouTube-Untertitel und der Hinweis für die E-Mail-Übersetzung funktionieren ebenfalls, ohne für jede Seite einzeln zu fragen. Die Übersetzung erfolgt weiterhin nur auf Ihrem Gerät, und Sie können den Zugriff jederzeit widerrufen, indem Sie dies ausschalten."
+    "message": "Wenn aktiviert, funktioniert die Auswahlübersetzung auf jeder Seite sofort nach dem Öffnen"
   },
   "allSitesPermissionDenied": {
     "message": "Der Zugriff auf alle Seiten wurde nicht erteilt, daher bleibt dies ausgeschaltet."
@@ -1743,16 +1691,8 @@
     "description": "Label for the high-accuracy PP-OCR tier."
   },
   "ocrModelsHeading": {
-    "message": "OCR auf dem Gerät",
+    "message": "Texterkennung (OCR)",
     "description": "Heading for PP-OCR model management."
-  },
-  "ocrModelsDescription": {
-    "message": "PP-OCRv6 erkennt Text in gescannten PDFs und Bildern auf diesem Gerät. Bei Auswahl einer Stufe werden der Detektor und das Erkennungsmodell dieser Stufe heruntergeladen.",
-    "description": "Explanation of OCR tiers and downloads."
-  },
-  "ocrTierSwitchHint": {
-    "message": "Beim Wechseln der Stufe werden die ausgewählten Modelle heruntergeladen. Andere Stufen bleiben auf diesem Gerät, bis Sie sie löschen.",
-    "description": "Explains tier switching and old model cleanup."
   },
   "onboardingOcrNote": {
     "message": "Außerdem werden die Standard-OCR-Modelle ($SIZE$) für gescannte PDFs und Bilder auf dieses Gerät heruntergeladen.",
@@ -1868,5 +1808,71 @@
   "onboardingOcrReady": {
     "message": "OCR-Modell: bereits auf diesem Gerät",
     "description": "OCR line of the onboarding download status, shown when the OCR model is already stored."
+  },
+  "privacyNetworkHeading": {
+    "message": "Netzwerkverbindungen und Datenziele"
+  },
+  "modelSharedFolderHeading": {
+    "message": "Funktionsweise des freigegebenen Ordners"
+  },
+  "optionsNavLabel": {
+    "message": "Inhalt"
+  },
+  "optionsNavTranslate": {
+    "message": "Übersetzung"
+  },
+  "optionsNavSites": {
+    "message": "Websites"
+  },
+  "optionsNavCompose": {
+    "message": "Übersetzung in Textfeldern"
+  },
+  "optionsNavMail": {
+    "message": "E-Mail"
+  },
+  "optionsNavCaptions": {
+    "message": "Videountertitel"
+  },
+  "optionsNavAbout": {
+    "message": "Über Sakutto"
+  },
+  "siteRuleAutoLabel": {
+    "message": "Automatisch übersetzen"
+  },
+  "cacheLabel": {
+    "message": "Übersetzungs-Cache"
+  },
+  "videoCaptionsPositionLabel": {
+    "message": "Untertitelposition"
+  },
+  "optionsNavMedia": {
+    "message": "E-Mail und Video"
+  },
+  "optionsShortcutKeys": {
+    "message": "Tastenbelegung"
+  },
+  "optionsModelMissing": {
+    "message": "Laden Sie ein Modell herunter, um mit dem Übersetzen zu beginnen"
+  },
+  "optionsOpenModels": {
+    "message": "Modell herunterladen"
+  },
+  "optionsFolderHint": {
+    "message": "Wählen Sie in Chrome bei Nachfrage „Bei jedem Besuch zulassen“\nWählen Sie in Edge „Ask every time I access“ (danach wird automatisch zugelassen)"
+  },
+  "optionsNavTyped": {
+    "message": "Text übersetzen"
+  },
+  "optionsOnboardingLabel": {
+    "message": "Erste Schritte"
+  },
+  "optionsPopupPreviewKicker": {
+    "message": "Übersetzung"
+  },
+  "optionsPopupPreviewBody": {
+    "message": "Dies ist eine Vorschau des Übersetzungs-Pop-ups."
+  },
+  "optionsOpen": {
+    "message": "Öffnen"
   }
 }

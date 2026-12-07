@@ -584,11 +584,12 @@ describe('shared folder activation and recovery', () => {
     expect(source('engine/offscreen/host.ts')).toContain('copyPresentModelsToBrowser');
   });
 
-  it('uses one storage choice component in onboarding and settings', () => {
+  it('offers the storage choice as cards in onboarding and as a dropdown in settings', () => {
     expect(storageChoice).toContain('data-store-recommended');
     expect(storageChoice).toContain('SharedFolderBenefits');
     expect(onboarding).toContain('<ModelStorageChoice');
-    expect(folderSettings).toMatch(/\{#if pickerAvailable\}[\s\S]*<ModelStorageChoice/);
+    expect(folderSettings).toMatch(/\{#if pickerAvailable\}[\s\S]*<select\s+id="model-storage"/);
+    expect(folderSettings).toContain('<SharedFolderBenefits');
   });
 
   it('explains browser-only storage when Chromium has no folder picker', () => {
@@ -654,7 +655,6 @@ describe('shared folder activation and recovery', () => {
     expect(folderSettings).not.toMatch(
       /\{:else if showFirefoxImportUi\}[\s\S]*<ModelStorageChoice/,
     );
-    expect(folderSettings).not.toMatch(/\{:else if showFirefoxImportUi\}[\s\S]*modelStorageIntro/);
     expect(folderSettings).not.toContain('firefoxNotes');
     expect(onboarding).toContain('modelStorageCopyFolder');
   });

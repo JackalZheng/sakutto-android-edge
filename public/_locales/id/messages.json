@@ -11,9 +11,6 @@
     "message": "LLM lokal menerjemahkan halaman di perangkat Anda. Gratis, tanpa akun.",
     "description": "Extension description."
   },
-  "settingsLabel": {
-    "message": "Pengaturan"
-  },
   "targetLanguageLabel": {
     "message": "Terjemahkan ke"
   },
@@ -27,7 +24,7 @@
     "message": "Biasa (だ・である)"
   },
   "displayLabel": {
-    "message": "Gaya baca"
+    "message": "Teks asli"
   },
   "displayReplace": {
     "message": "Ganti asli"
@@ -134,19 +131,13 @@
     "message": "Belum ada laporan WebGPU."
   },
   "paceLabel": {
-    "message": "Terjemahan di muka"
+    "message": "Terjemahan sebelum digulir"
   },
   "paceFast": {
     "message": "Lihat lebih jauh ke depan"
   },
   "paceQuality": {
     "message": "Terlihat terlebih dahulu"
-  },
-  "paceHelp": {
-    "message": "Menerjemahkan paragraf tepat sebelum muncul di layar. \"Lihat lebih jauh ke depan\" meng-prefetch lebih banyak teks di bawah lipatan, sehingga teksnya sudah siap saat Anda menggulir. Untuk bahasa yang didukung PLaMo, setiap baris berasal dari PLaMo; draf Chrome tidak pernah digunakan."
-  },
-  "paceHelpFirefox": {
-    "message": "Menerjemahkan paragraf tepat sebelum muncul di layar. \"Lihat lebih jauh ke depan\" meng-prefetch lebih banyak teks di bawah lipatan, sehingga teksnya sudah siap saat Anda menggulir. Untuk bahasa yang didukung PLaMo, setiap baris berasal dari PLaMo."
   },
   "pageRate": {
     "message": "$TOKENS$ tok/s · $SEGMENTS$ seg/s",
@@ -165,17 +156,11 @@
   "unofficialNotice": {
     "message": "Tidak resmi. Tidak berafiliasi dengan Preferred Networks. Dibangun dengan PLaMo."
   },
-  "optionsTitle": {
-    "message": "Pengaturan"
-  },
-  "optionsLead": {
-    "message": "Pilih cara kerja penerjemahan, kendalikan model, dan atur perilaku per situs. Perubahan tersimpan secara otomatis."
-  },
   "privacyHeading": {
     "message": "Privasi"
   },
   "privacyBody": {
-    "message": "Secara bawaan, ekstensi ini tidak mengirimkan teks halaman ke server terjemahan. Tidak ada telemetry."
+    "message": "Secara default, konten halaman dan data penggunaan tidak dikirim ke server luar mana pun"
   },
   "privacyDestinations": {
     "message": "Permintaan dari ekstensi itu sendiri adalah pengunduhan model. Model tersebut dimulai dari huggingface.co dan mengikuti pengalihan Hugging Face ke CDN-nya. Teks halaman tidak disertakan. Chrome mengunduh paket bahasanya sendiri."
@@ -191,9 +176,6 @@
   },
   "licensesHeading": {
     "message": "Lisensi"
-  },
-  "licensesBody": {
-    "message": "Lisensi PLaMo Community lengkap dan lisensi MIT untuk ekstensi ini disertakan bersama dengan ekstensi tersebut."
   },
   "licensePlaMoJa": {
     "message": "Lisensi Komunitas PLaMo (Bahasa Jepang)"
@@ -401,23 +383,11 @@
   "displayNowReplace": {
     "message": "Tampilan pengganti aktif untuk situs ini."
   },
-  "optionsDefaultHint": {
-    "message": "Ini adalah pengaturan bawaan. Situs yang Anda terjemahkan dapat mempertahankan bahasa dan gaya baca tersendiri."
-  },
-  "optionsSiteLive": {
-    "message": "Bahasa dan gaya baca di sini mengikuti situs tersebut. Pengaturan di atas digunakan ketika situs tidak memiliki pilihan sendiri."
-  },
   "alwaysTranslateSite": {
     "message": "Selalu terjemahkan situs ini"
   },
   "shortcutHeading": {
     "message": "Pintasan papan kekunci"
-  },
-  "shortcutHelp": {
-    "message": "Hapus centang pada perintah untuk menonaktifkannya di Sakutto. “Ubah pintasan” membuka editor pintasan Chrome. Tombol yang ditetapkan browser tetap berfungsi bahkan saat kolom teks sedang fokus. Jika perintah berstatus “Belum diatur”, buka editor dan tetapkan tombol."
-  },
-  "shortcutHelpFirefox": {
-    "message": "Hapus centang pada perintah untuk menonaktifkannya di Sakutto. “Ubah pintasan” membuka editor bawaan Firefox. Tombol yang ditetapkan di sana berfungsi bahkan saat kolom teks sedang fokus. Saat pemasangan atau pembaruan, Firefox memulihkan tombol untuk perintah kosong yang belum pernah ditetapkan jika memungkinkan; tombol yang Anda hapus tetap terhapus."
   },
   "shortcutChange": {
     "message": "Ubah pintasan"
@@ -632,6 +602,12 @@
   "modelHeading": {
     "message": "Model"
   },
+  "translationModelsHeading": {
+    "message": "Terjemahan"
+  },
+  "modelStorageHeading": {
+    "message": "Penyimpanan"
+  },
   "modelStandard": {
     "message": "Standar (0,8B)"
   },
@@ -682,9 +658,6 @@
   },
   "modelStorageCopyFolder": {
     "message": "Salin dari folder bersama"
-  },
-  "modelStorageIntro": {
-    "message": "Pilih tempat penyimpanan model. Model yang sudah ada dipindahkan sesuai pilihan."
   },
   "modelStorageFilesNote": {
     "message": "Model terjemahan PLaMo (GGUF) dan model OCR (ONNX) keduanya disimpan di sini. File OCR masuk ke subfolder ocr-*; tanpa folder bersama, keduanya tetap di browser ini.",
@@ -825,7 +798,7 @@
     "message": "Glosarium"
   },
   "glossaryHelp": {
-    "message": "Tulis satu pasangan “sumber, terjemahan” per baris. Pilih situs untuk menggunakan daftar tersebut hanya di sana."
+    "message": "Tulis satu pasangan “sumber,terjemahan” per baris"
   },
   "glossaryGlobal": {
     "message": "Semua situs"
@@ -855,7 +828,7 @@
     "message": "Hapus"
   },
   "noSiteRules": {
-    "message": "Belum ada pengaturan per situs."
+    "message": "Situs yang Anda tambahkan muncul di sini"
   },
   "siteHostLabel": {
     "message": "Nama host"
@@ -898,9 +871,6 @@
   },
   "tierCpu4": {
     "message": "CPU (4 thread)"
-  },
-  "tierHelp": {
-    "message": "Secara otomatis memilih mode yang sesuai untuk PC ini."
   },
   "slowDeviceHint": {
     "message": "PLaMo lambat di PC ini. Setiap paragrafa muncul saat model menyelesaikannya."
@@ -1172,9 +1142,6 @@
       }
     }
   },
-  "composeHelp": {
-    "message": "Saat kotak pesan berfokus, tombol あA (atau pintasan) menampilkan pratinjau terjemahan. Draf Jepang ke bahasa Inggris (atau bahasa sasaran di atas); yang lain memakai sasaran itu. Tidak ada yang diganti sampai Anda memilih Ganti."
-  },
   "composeTitle": {
     "message": "Terjemahan draf"
   },
@@ -1222,28 +1189,51 @@
     }
   },
   "composeIconSetting": {
-    "message": "Tampilkan tombol あA pada kotak pesan"
+    "message": "Tampilkan tombol terjemah di kotak teks"
   },
-  "composeIconSettingHelp": {
-    "message": "Pintasan dan menu klik kanan tetap bekerja jika tombol disembunyikan."
+  "composeHowToWatch": {
+    "message": "Lihat cara kerjanya"
+  },
+  "composeIconDialogTitle": {
+    "message": "Aktifkan di semua situs"
+  },
+  "composeIconDialogOnHeading": {
+    "message": "Jika aktif"
+  },
+  "composeIconDialogOnItems": {
+    "message": "Tombol terjemah muncul begitu Anda memilih kotak teks\nTombol terjemah pilihan muncul begitu Anda memilih teks\nMenambahkan situs ke terjemahan otomatis tidak perlu izin per situs"
+  },
+  "composeIconDialogOffHeading": {
+    "message": "Jika tetap nonaktif"
+  },
+  "composeIconDialogOffItems": {
+    "message": "Di setiap halaman yang dibuka, Anda perlu memulainya dengan pintasan atau menu klik kanan"
+  },
+  "composeIconDialogNote": {
+    "message": "Browser Anda akan meminta akses ke semua situs."
+  },
+  "composeIconDialogEnable": {
+    "message": "Aktifkan"
+  },
+  "composeIconDialogCancel": {
+    "message": "Batal"
   },
   "composeTargetSetting": {
-    "message": "Bahasa tujuan saat menulis"
+    "message": "Terjemahkan tulisan Anda ke"
   },
   "composeTargetAuto": {
-    "message": "Otomatis (draf Jepang ke bahasa lain dalam pasangan; selain itu ke bahasa halaman)"
-  },
-  "composeTargetSettingHelp": {
-    "message": "Bahasa terakhir yang dipilih di pratinjau diingat di sini."
+    "message": "Otomatis ($PAIR$)",
+    "placeholders": {
+      "pair": {
+        "content": "$1"
+      }
+    }
   },
   "composeTargetLabel": {
     "message": "Tujuan"
   },
   "composeInstantSetting": {
-    "message": "Terjemahkan dan ganti dengan satu pintasan"
-  },
-  "composeInstantSettingHelp": {
-    "message": "Tanpa pratinjau: satu pintasan menerjemahkan draf dan menggantinya. Urungkan tetap tersedia."
+    "message": "Ganti tanpa pratinjau"
   },
   "composeNeedSetup": {
     "message": "PLaMo belum siap. Buka penyiapan untuk menyetujui lisensi dan mengunduh model."
@@ -1286,10 +1276,7 @@
     "message": "Otomatis"
   },
   "composePlacementSetting": {
-    "message": "Posisi bilah terjemahan saat menulis"
-  },
-  "composePlacementSettingHelp": {
-    "message": "Bawaan untuk setiap situs. Seret gagang ⋮⋮ pada bilah untuk menaruhnya di mana saja di halaman ini. Menu ⋯ juga dapat menimpa ini hanya untuk situs itu."
+    "message": "Posisi bilah terjemahan"
   },
   "composePlacementAbove": {
     "message": "Di atas kotak pesan"
@@ -1341,9 +1328,6 @@
   },
   "engineSourceLocalServer": {
     "message": "Server lokal (eksperimental)"
-  },
-  "engineSourceHelp": {
-    "message": "Default adalah mesin bawaan di perangkat ini."
   },
   "localServerUrlLabel": {
     "message": "URL server"
@@ -1467,9 +1451,6 @@
   "videoCaptionsSetting": {
     "message": "Terjemahkan teks video"
   },
-  "videoCaptionsSettingHelp": {
-    "message": "Jika aktif, video YouTube (termasuk siaran langsung) dan X yang sudah punya teks diterjemahkan di perangkat saat diputar. Chrome meminta akses ke situs itu saat Anda mengaktifkan pengaturan. Video tanpa teks tidak menampilkan apa pun. Jika suatu baris tidak bisa diterjemahkan andal, teks asli tetap ditampilkan."
-  },
   "videoCaptionsDisplayLabel": {
     "message": "Tampilan teks"
   },
@@ -1478,9 +1459,6 @@
   },
   "videoCaptionsReplace": {
     "message": "Hanya teks terjemahan"
-  },
-  "videoCaptionsDisplayHelp": {
-    "message": "Menyimpan baris asli memudahkan belajar dan menangkap terjemahan yang buruk."
   },
   "videoCaptionsLabel": {
     "message": "Teks terjemahan"
@@ -1498,67 +1476,49 @@
     "message": "Akses ke YouTube dan X tidak diberikan."
   },
   "videoCaptionsShowOriginalSetting": {
-    "message": "Tampilkan baris asli"
+    "message": "Tampilkan juga teks video asli"
   },
   "videoCaptionsOriginalToggleSetting": {
-    "message": "Tampilkan tombol sembunyikan asli di pemutar"
-  },
-  "videoCaptionsOriginalToggleHelp": {
-    "message": "Jika dimatikan, tombol tidak muncul di video. Anda tetap dapat mengganti asli dan terjemahan dari halaman ini."
+    "message": "Tampilkan tombol teks video asli di pemutar"
   },
   "videoCaptionsSizeLabel": {
     "message": "Ukuran subtitle"
   },
-  "videoCaptionsSizeHelp": {
-    "message": "Ukuran mengikuti pemutar, termasuk layar penuh dan teater. Seret penggeser untuk pratinjau."
-  },
   "translationPopupSizeLabel": {
     "message": "Ukuran teks popup terjemahan"
-  },
-  "translationPopupSizeHelp": {
-    "message": "Mengubah ukuran teks di popup terjemahan saat mengarahkan kursor, memilih teks, dan menulis. Subtitle video memiliki pengaturan ukuran tersendiri."
   },
   "translationRevealLabel": {
     "message": "Cara terjemahan halaman ditampilkan"
   },
-  "translationRevealHelp": {
-    "message": "Opsi per kalimat adalah bawaan: menampilkan setiap kalimat segera setelah diterjemahkan sambil menjaga tinggi blok sampai akhir. Paragraf yang memakan waktu lama ditampilkan saat diterjemahkan, dan pada tampilan bilingual baris terjemahan bertambah kalimat demi kalimat. Opsi penggantian mempertahankan teks asli paragraf sampai terjemahannya selesai, lalu menggantinya dengan satu gerakan singkat, sehingga halaman tidak melompat saat diterjemahkan."
-  },
   "translationRevealSmooth": {
-    "message": "Ganti setiap paragraf setelah selesai"
+    "message": "Per paragraf"
   },
   "translationRevealSentence": {
-    "message": "Tampilkan setiap kalimat segera setelah diterjemahkan"
+    "message": "Per kalimat"
   },
   "translationRevealStream": {
-    "message": "Tampilkan teks saat diterjemahkan (seperti sebelumnya)"
+    "message": "Saat tersedia"
   },
   "plainTextLineBreaksLabel": {
-    "message": "Jeda baris pada terjemahan"
-  },
-  "plainTextLineBreaksHelp": {
-    "message": "Dokumen yang ditempel, teks OCR, dan kutipan buku sering terputus di tengah kalimat. Saat menerjemahkan, pemutusan itu disambung; hanya akhir kalimat, judul, dan baris kosong yang muncul sebagai ganti baris di hasil terjemahan. Opsi terakhir juga menandai setiap ganti baris di kotak teks asal (tanda ↵ untuk putus di tengah kalimat) agar bisa ditemukan dan diperbaiki sebelum menerjemahkan. Terjemahan halaman tidak berubah."
+    "message": "Jeda baris pada teks yang ditempel"
   },
   "plainTextLineBreaksNone": {
-    "message": "Tanpa jeda tambahan (default)"
+    "message": "Tanpa jeda baris"
   },
   "plainTextLineBreaksKeep": {
     "message": "Jeda antarparagraf"
   },
   "plainTextLineBreaksBlank": {
-    "message": "Dua ganti baris pada setiap ganti baris teks asal (baris kosong)"
+    "message": "Baris kosong antarparagraf"
   },
   "plainTextLineBreaksWider": {
-    "message": "Ganti baris per paragraf di terjemahan, plus tanda ganti baris di kotak teks asal"
+    "message": "Jeda antarparagraf dan tandai jeda baris"
   },
   "typedSourceBreakLegend": {
     "message": "↵ menandai ganti baris di tengah kalimat; garis tipis menandai ganti baris yang dipertahankan dalam terjemahan."
   },
   "videoCaptionsCustomSitesLabel": {
-    "message": "Situs subtitle kustom"
-  },
-  "videoCaptionsCustomSitesHelp": {
-    "message": "Tambahkan domain yang bukan YouTube atau X. Terjemahan hanya berfungsi jika situs menampilkan subtitle sebagai trek video HTML5, WebVTT, atau elemen subtitle yang terlihat. Situs yang menggambar subtitle hanya sebagai grafis kustom tidak didukung. Akses ke domain itu diminta saat Anda menambahkannya."
+    "message": "Situs video lainnya"
   },
   "videoCaptionsCustomHostPlaceholder": {
     "message": "example.com"
@@ -1580,9 +1540,6 @@
   },
   "videoCaptionsPositionReset": {
     "message": "Atur ulang posisi"
-  },
-  "videoCaptionsPositionHelp": {
-    "message": "Tekan lama teks terjemahan untuk memindahkannya. YouTube dan X masing-masing mengingat posisinya, termasuk layar penuh dan mode teater. Tombol ini mengembalikannya ke bagian bawah pemutar."
   },
   "pdfOverflow": {
     "message": "$COUNT$ bagian tidak muat di halaman. Buka penanda untuk membaca terjemahan.",
@@ -1639,10 +1596,7 @@
     "message": "Terjemahan email memerlukan izin untuk mengakses situs email."
   },
   "settingsGmailBanner": {
-    "message": "Tawarkan terjemahan pesan Gmail"
-  },
-  "settingsGmailBannerHelp": {
-    "message": "Saat aktif, pesan Gmail yang dibuka dan ditulis dalam bahasa lain menampilkan spanduk kecil di atas isinya. Pesan hanya diterjemahkan setelah Anda mengklik. Sakutto memerlukan akses ke mail.google.com; berikan dari popup atau daftar situs."
+    "message": "Terjemahkan pesan Gmail dan Outlook"
   },
   "gmailBannerTranslated": {
     "message": "Diterjemahkan: $SOURCE$ → $TARGET$",
@@ -1691,12 +1645,6 @@
   "settingsGmailNeverLangs": {
     "message": "Jangan pernah terjemahkan bahasa ini"
   },
-  "settingsGmailNoAutoLangs": {
-    "message": "Belum ada bahasa yang selalu diterjemahkan."
-  },
-  "settingsGmailNoNeverLangs": {
-    "message": "Belum ada bahasa yang tidak pernah diterjemahkan."
-  },
   "settingsGmailClearLangs": {
     "message": "Hapus semua"
   },
@@ -1704,10 +1652,10 @@
     "message": "Hapus"
   },
   "allSitesSetting": {
-    "message": "Buat Sakutto siap digunakan begitu halaman dibuka (disarankan)"
+    "message": "Aktifkan Sakutto untuk semua situs (disarankan)"
   },
   "allSitesSettingHelp": {
-    "message": "Sakutto memulai dengan izin yang seminimal mungkin, jadi selama opsi ini mati, tombol terjemahan pilihan dan pintasan di halaman hanya berfungsi setelah Anda memakai ikon Sakutto, menu klik kanan, atau pintasan keyboard di halaman itu sekali. Agar pengalaman lebih lancar, kami sarankan menyalakannya. Izinkan akses ke semua situs sekali saja dan Sakutto langsung berfungsi di setiap halaman begitu dibuka. Penerjemahan teks video YouTube dan banner terjemahan email juga bisa dipakai tanpa harus memberi izin untuk tiap situs. Penerjemahan tetap hanya terjadi di perangkat Anda, dan Anda bisa mencabut akses itu kapan saja dengan mematikan opsi ini."
+    "message": "Jika aktif, terjemahan pilihan langsung berfungsi di setiap halaman begitu dibuka"
   },
   "allSitesPermissionDenied": {
     "message": "Akses ke semua situs tidak diberikan, jadi pengaturan ini tetap mati."
@@ -1739,16 +1687,8 @@
     "description": "Label for the high-accuracy PP-OCR tier."
   },
   "ocrModelsHeading": {
-    "message": "OCR di perangkat",
+    "message": "Pengenalan teks (OCR)",
     "description": "Heading for PP-OCR model management."
-  },
-  "ocrModelsDescription": {
-    "message": "PP-OCRv6 mengenali teks dalam PDFs pindaian dan gambar di perangkat ini. Memilih tingkat akan mengunduh detektor dan pengenalnya.",
-    "description": "Explanation of OCR tiers and downloads."
-  },
-  "ocrTierSwitchHint": {
-    "message": "Beralih tingkat akan mengunduh model yang dipilih. Tingkat lain tetap berada di perangkat ini sampai Anda menghapusnya.",
-    "description": "Explains tier switching and old model cleanup."
   },
   "onboardingOcrNote": {
     "message": "Juga mengunduh model OCR standar di perangkat ($SIZE$) untuk PDFs pindaian dan gambar.",
@@ -1868,5 +1808,71 @@
   "onboardingOcrReady": {
     "message": "Model OCR: sudah diunduh di perangkat ini",
     "description": "OCR line of the onboarding download status, shown when the OCR model is already stored."
+  },
+  "privacyNetworkHeading": {
+    "message": "Koneksi jaringan dan tujuan data"
+  },
+  "modelSharedFolderHeading": {
+    "message": "Cara kerja folder bersama"
+  },
+  "optionsNavLabel": {
+    "message": "Daftar isi"
+  },
+  "optionsNavTranslate": {
+    "message": "Terjemahan"
+  },
+  "optionsNavSites": {
+    "message": "Situs"
+  },
+  "optionsNavCompose": {
+    "message": "Terjemahan kotak teks"
+  },
+  "optionsNavMail": {
+    "message": "Email"
+  },
+  "optionsNavCaptions": {
+    "message": "Teks video"
+  },
+  "optionsNavAbout": {
+    "message": "Tentang Sakutto"
+  },
+  "siteRuleAutoLabel": {
+    "message": "Terjemahkan otomatis"
+  },
+  "cacheLabel": {
+    "message": "Cache terjemahan"
+  },
+  "videoCaptionsPositionLabel": {
+    "message": "Posisi teks video"
+  },
+  "optionsNavMedia": {
+    "message": "Email dan video"
+  },
+  "optionsShortcutKeys": {
+    "message": "Penetapan tombol"
+  },
+  "optionsModelMissing": {
+    "message": "Unduh model untuk mulai menerjemahkan"
+  },
+  "optionsOpenModels": {
+    "message": "Unduh model"
+  },
+  "optionsFolderHint": {
+    "message": "Saat diminta, pilih “Izinkan pada setiap kunjungan” di Chrome\nDi Edge, pilih “Ask every time I access” (selanjutnya diizinkan secara otomatis)"
+  },
+  "optionsNavTyped": {
+    "message": "Terjemahkan teks"
+  },
+  "optionsOnboardingLabel": {
+    "message": "Memulai"
+  },
+  "optionsPopupPreviewKicker": {
+    "message": "Terjemahan"
+  },
+  "optionsPopupPreviewBody": {
+    "message": "Ini adalah pratinjau popup terjemahan."
+  },
+  "optionsOpen": {
+    "message": "Buka"
   }
 }

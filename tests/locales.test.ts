@@ -375,12 +375,7 @@ describe('locale messages', () => {
   });
 
   it('keeps Firefox-facing copy free of Chrome-only claims', () => {
-    const firefoxKeys = [
-      'paceHelpFirefox',
-      'privacyDestinationsFirefox',
-      'onboardingBridgeNoteFirefox',
-      'shortcutHelpFirefox',
-    ];
+    const firefoxKeys = ['privacyDestinationsFirefox', 'onboardingBridgeNoteFirefox'];
     for (const key of firefoxKeys) {
       expect(en[key]?.message, key).not.toMatch(/Chrome/i);
       expect(ja[key]?.message, key).not.toMatch(/Chrome|Google/);
@@ -609,7 +604,6 @@ describe('locale messages', () => {
     // appear is copy for a document converter this build does not have (Word, PowerPoint,
     // a dictionary).
     const scannedPdfKeys = new Set([
-      'ocrModelsDescription',
       'onboardingOcrNote',
       'ocrDownloadRequired',
       'ocrDownloadInline',

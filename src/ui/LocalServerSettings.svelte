@@ -199,9 +199,11 @@
 </script>
 
 <div class="engine-choice">
-  <span class="label" id="engine-source-label">{t('engineSourceLabel')}</span>
-  <div class="segments" role="radiogroup" aria-labelledby="engine-source-label">
-    <label class:on={!local}>
+  <div class="setting stack">
+    <span class="setting-label" id="engine-source-label">{t('engineSourceLabel')}</span>
+  </div>
+  <div class="radio-list" role="radiogroup" aria-labelledby="engine-source-label">
+    <label class="radio-row">
       <input
         bind:this={builtinRadio}
         type="radio"
@@ -212,7 +214,7 @@
       />
       <span>{t('engineSourceInBrowser')}</span>
     </label>
-    <label class:on={local}>
+    <label class="radio-row">
       <input
         bind:this={localRadio}
         type="radio"
@@ -226,10 +228,12 @@
           chooseSource('local-server');
         }}
       />
-      <span>{t('engineSourceLocalServer')}</span>
+      <span class="setting-text">
+        <span class="setting-label">{t('engineSourceLocalServer')}</span>
+        <span class="setting-desc">{t('privacyBodyLocalServer')}</span>
+      </span>
     </label>
   </div>
-  <p class="help">{t('engineSourceHelp')}</p>
 
   {#if confirmOpen}
     <div class="confirm" role="dialog" aria-labelledby="local-experimental-title">
@@ -385,7 +389,11 @@
 </div>
 
 <style>
-  .engine-choice,
+  .engine-choice {
+    display: grid;
+    min-width: 0;
+  }
+
   .card,
   .field,
   .confirm {
@@ -396,51 +404,11 @@
 
   .card {
     gap: var(--space-3);
-    margin-top: var(--space-2);
+    margin: 0 20px 12px;
     padding: var(--space-4);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-md);
+    border: 1px solid var(--opt-control-border, var(--border));
+    border-radius: 8px;
     background: var(--surface-muted);
-  }
-
-  .label {
-    color: var(--muted);
-    font-size: 11px;
-    font-weight: 600;
-  }
-
-  .segments {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    overflow: hidden;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
-    background: var(--surface);
-  }
-
-  .segments label {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 36px;
-    padding: 6px 10px;
-    text-align: center;
-    cursor: pointer;
-  }
-
-  .segments label + label {
-    border-left: 1px solid var(--border);
-  }
-
-  .segments label.on {
-    background: var(--accent);
-    color: var(--accent-contrast);
-    font-weight: 700;
-  }
-
-  .segments input {
-    margin: 0 8px 0 0;
-    accent-color: currentColor;
   }
 
   .help {
@@ -475,9 +443,9 @@
   .field input {
     width: 100%;
     min-width: 0;
-    padding: 7px 9px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
+    padding: 7px 10px;
+    border: 1px solid var(--opt-control-border, var(--border));
+    border-radius: 8px;
     background: var(--surface);
     color: var(--text);
   }
@@ -528,10 +496,10 @@
   }
 
   .confirm {
-    margin-top: var(--space-2);
+    margin: var(--space-2) 20px 12px;
     padding: var(--space-3);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-md);
+    border: 1px solid var(--opt-control-border, var(--border));
+    border-radius: 8px;
     background: var(--surface);
   }
 
@@ -542,5 +510,9 @@
 
   .error {
     margin: 0;
+  }
+
+  .local-server > .error {
+    margin: 0 20px 12px;
   }
 </style>

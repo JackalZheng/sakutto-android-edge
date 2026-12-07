@@ -131,7 +131,9 @@ export async function chooseEmptySharedFolder(page: Page, folderName = 'e2e-empt
       }
     ).showDirectoryPicker = async () => chosen;
   }, folderName);
-  await page.getByRole('radio', { name: 'Shared folder' }).check();
+  await page
+    .getByRole('combobox', { name: 'Where to save the model' })
+    .selectOption({ label: 'Shared folder' });
   await expect
     .poll(async () => readSharedFolder(page), { timeout: 30_000 })
     .toMatchObject({ configured: true });
@@ -140,7 +142,9 @@ export async function chooseEmptySharedFolder(page: Page, folderName = 'e2e-empt
 export async function chooseSharedFolder(page: Page): Promise<void> {
   await plantLicenseConsent(page);
   await plantVerifiedSharedModel(page);
-  await page.getByRole('radio', { name: 'Shared folder' }).check();
+  await page
+    .getByRole('combobox', { name: 'Where to save the model' })
+    .selectOption({ label: 'Shared folder' });
   await expect
     .poll(async () => readSharedFolder(page), { timeout: 30_000 })
     .toMatchObject({ configured: true, permission: 'granted' });

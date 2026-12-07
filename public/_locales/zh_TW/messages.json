@@ -11,9 +11,6 @@
     "message": "本地 LLM 可翻譯您裝置上的頁面。免費，無需帳號。",
     "description": "Extension description."
   },
-  "settingsLabel": {
-    "message": "設定"
-  },
   "targetLanguageLabel": {
     "message": "轉換為"
   },
@@ -27,7 +24,7 @@
     "message": "常體 (だ・である)"
   },
   "displayLabel": {
-    "message": "閱讀風格"
+    "message": "原文的處理"
   },
   "displayReplace": {
     "message": "替換原件"
@@ -134,19 +131,13 @@
     "message": "尚無 WebGPU 報告。"
   },
   "paceLabel": {
-    "message": "預判"
+    "message": "捲動前預先翻譯"
   },
   "paceFast": {
     "message": "展望更遠的未來"
   },
   "paceQuality": {
     "message": "可見第一"
-  },
-  "paceHelp": {
-    "message": "在段落捲動至視覺化之前會先翻譯。「展望更遠的未來」會在頁面下方預載更多內容，因此當您捲動時，文本就已準備就緒。對於 PLaMo 支援的語言，每一行均來自 PLaMo；Chrome 的草案絕不會被使用。"
-  },
-  "paceHelpFirefox": {
-    "message": "在段落捲動至視覺化之前會先翻譯。「展望更遠的未來」會在頁面下方預載更多內容，因此當您捲動時，文本就已準備就緒。對於 PLaMo 支援的語言，每一行均來自 PLaMo。"
   },
   "pageRate": {
     "message": "$TOKENS$ tok/s · $SEGMENTS$ seg/s",
@@ -165,17 +156,11 @@
   "unofficialNotice": {
     "message": "非官方。與 Preferred Networks 無關。由 PLaMo 開發。"
   },
-  "optionsTitle": {
-    "message": "設定"
-  },
-  "optionsLead": {
-    "message": "選擇翻譯運作方式、管理模型並設定每個站點的行為。變更將自動儲存。"
-  },
   "privacyHeading": {
     "message": "隱私"
   },
   "privacyBody": {
-    "message": "預設情況下，此擴充功能不會將頁面文字傳送至翻譯伺服器。不提供遙測。"
+    "message": "根據預設，網頁內容和使用情況資料不會傳送到任何外部伺服器"
   },
   "privacyDestinations": {
     "message": "該擴充功能本身的需求是模型下載。它從 huggingface.co 開始，隨後依循 Hugging Face 轉向其 CDN。頁面文字不包含在內。Chrome 則自行下載其語言包。"
@@ -191,9 +176,6 @@
   },
   "licensesHeading": {
     "message": "授權"
-  },
-  "licensesBody": {
-    "message": "完整的 PLaMo Community License 以及此擴充功能的 MIT 授權條款均隨附於該擴充功能中。"
   },
   "licensePlaMoJa": {
     "message": "PLaMo 社群授權 (日文)"
@@ -401,23 +383,11 @@
   "displayNowReplace": {
     "message": "本網站已開啟替換視圖。"
   },
-  "optionsDefaultHint": {
-    "message": "這些是預設值。您翻譯的網站可以保留其自身的語言與閱讀風格。"
-  },
-  "optionsSiteLive": {
-    "message": "此處的語言與閱讀風格遵循網站規範。若網站沒有自行選擇的設定，則採用上述設定。"
-  },
   "alwaysTranslateSite": {
     "message": "一律翻譯此網站"
   },
   "shortcutHeading": {
     "message": "鍵盤快速鍵"
-  },
-  "shortcutHelp": {
-    "message": "取消勾選命令即可在 Sakutto 中將其關閉。「變更快速鍵」會開啟 Chrome 的快速鍵編輯器。瀏覽器指定的按鍵即使在文字輸入框取得焦點時也能使用。如果命令顯示為「未設定」，請開啟編輯器並指定按鍵。"
-  },
-  "shortcutHelpFirefox": {
-    "message": "取消勾選命令即可在 Sakutto 中將其關閉。「變更快速鍵」會開啟 Firefox 內建的編輯器。在那裡指定的按鍵即使在文字輸入框取得焦點時也能使用。安裝或更新時，Firefox 會盡可能為從未指定過按鍵的空命令還原按鍵；你清除的按鍵會保持清除狀態。"
   },
   "shortcutChange": {
     "message": "變更快速鍵"
@@ -632,6 +602,12 @@
   "modelHeading": {
     "message": "模型"
   },
+  "translationModelsHeading": {
+    "message": "翻譯"
+  },
+  "modelStorageHeading": {
+    "message": "儲存"
+  },
   "modelStandard": {
     "message": "標準 (0.8B)"
   },
@@ -682,9 +658,6 @@
   },
   "modelStorageCopyFolder": {
     "message": "從共享資料夾複製"
-  },
-  "modelStorageIntro": {
-    "message": "選擇模型的儲存位置。現有模型會隨選擇移動。"
   },
   "modelStorageFilesNote": {
     "message": "PLaMo 翻譯模型（GGUF）與端點 OCR 模型（ONNX）都會儲存在這裡。OCR 檔案放在 ocr-* 子資料夾中；若未選擇共用資料夾，兩者都會留在這個瀏覽器內。",
@@ -825,7 +798,7 @@
     "message": "術語表"
   },
   "glossaryHelp": {
-    "message": "每行寫一組「來源、翻譯」組合。選擇一個網站，僅在該網站使用此清單。"
+    "message": "每行輸入一組「原文,譯文」"
   },
   "glossaryGlobal": {
     "message": "所有網站"
@@ -855,7 +828,7 @@
     "message": "移除"
   },
   "noSiteRules": {
-    "message": "尚未設定每個網站的設定。"
+    "message": "新增的網站會顯示在這裡"
   },
   "siteHostLabel": {
     "message": "主機名稱"
@@ -898,9 +871,6 @@
   },
   "tierCpu4": {
     "message": "CPU (4 執行緒)"
-  },
-  "tierHelp": {
-    "message": "自動選擇適合此電腦的模式。"
   },
   "slowDeviceHint": {
     "message": "這台電腦上的 PLaMo 速度很慢。每一段文字都會以模型完成時的形式顯示。"
@@ -1172,9 +1142,6 @@
       }
     }
   },
-  "composeHelp": {
-    "message": "訊息框處於焦點時，あA 按鈕（或快捷鍵）會預覽正在輸入內容的譯文。日文草稿譯成英文（或上方所選目標語言）；其他草稿使用該目標語言。在選擇「取代」之前不會改動正文。"
-  },
   "composeTitle": {
     "message": "輸入中的翻譯"
   },
@@ -1222,28 +1189,51 @@
     }
   },
   "composeIconSetting": {
-    "message": "在訊息框上顯示 あA 按鈕"
+    "message": "在輸入框中顯示翻譯按鈕"
   },
-  "composeIconSettingHelp": {
-    "message": "隱藏按鈕後，快捷鍵和右鍵選單仍然可用。"
+  "composeHowToWatch": {
+    "message": "觀看使用方式"
+  },
+  "composeIconDialogTitle": {
+    "message": "在所有網站上啟用"
+  },
+  "composeIconDialogOnHeading": {
+    "message": "開啟後"
+  },
+  "composeIconDialogOnItems": {
+    "message": "選取輸入框即會出現翻譯按鈕\n選取文字即會出現選取翻譯按鈕\n將網站加入自動翻譯時不需逐一網站授權"
+  },
+  "composeIconDialogOffHeading": {
+    "message": "維持關閉時"
+  },
+  "composeIconDialogOffItems": {
+    "message": "每次開啟頁面都需要用快速鍵或右鍵選單呼叫"
+  },
+  "composeIconDialogNote": {
+    "message": "瀏覽器會要求存取所有網站的權限。"
+  },
+  "composeIconDialogEnable": {
+    "message": "啟用"
+  },
+  "composeIconDialogCancel": {
+    "message": "取消"
   },
   "composeTargetSetting": {
-    "message": "輸入時翻譯的目標語言"
+    "message": "所寫內容的翻譯語言"
   },
   "composeTargetAuto": {
-    "message": "自動（日語草稿譯成語言對的另一側，其餘譯成頁面目標語言）"
-  },
-  "composeTargetSettingHelp": {
-    "message": "在預覽中選擇的語言會記在這裡。"
+    "message": "自動（$PAIR$）",
+    "placeholders": {
+      "pair": {
+        "content": "$1"
+      }
+    }
   },
   "composeTargetLabel": {
     "message": "目標"
   },
   "composeInstantSetting": {
-    "message": "按一次快捷鍵即翻譯並取代"
-  },
-  "composeInstantSettingHelp": {
-    "message": "不顯示預覽：按一次快捷鍵翻譯草稿並取代。仍可復原。"
+    "message": "不預覽直接取代"
   },
   "composeNeedSetup": {
     "message": "PLaMo 尚未就緒。請開啟設定以同意授權並下載模型。"
@@ -1286,10 +1276,7 @@
     "message": "自動"
   },
   "composePlacementSetting": {
-    "message": "輸入時翻譯列位置"
-  },
-  "composePlacementSettingHelp": {
-    "message": "所有網站的預設值。拖曳列左側的 ⋮⋮ 即可在本頁任意位置停放。⋯ 選單也可以只覆蓋目前網站。"
+    "message": "翻譯列位置"
   },
   "composePlacementAbove": {
     "message": "輸入框上方"
@@ -1341,9 +1328,6 @@
   },
   "engineSourceLocalServer": {
     "message": "本機伺服器（實驗性）"
-  },
-  "engineSourceHelp": {
-    "message": "預設是此裝置上的內建引擎。"
   },
   "localServerUrlLabel": {
     "message": "伺服器 URL"
@@ -1467,9 +1451,6 @@
   "videoCaptionsSetting": {
     "message": "翻譯影片字幕"
   },
-  "videoCaptionsSettingHelp": {
-    "message": "開啟後，會在裝置上即時翻譯已有字幕的 YouTube（含直播）與 X 影片。打開此設定時，Chrome 會要求存取這些網站。沒有字幕的影片不會顯示任何內容。無法可靠翻譯的一行會保留原文。"
-  },
   "videoCaptionsDisplayLabel": {
     "message": "字幕顯示"
   },
@@ -1478,9 +1459,6 @@
   },
   "videoCaptionsReplace": {
     "message": "只顯示譯文"
-  },
-  "videoCaptionsDisplayHelp": {
-    "message": "保留原文便於學習，也更容易發現誤譯。"
   },
   "videoCaptionsLabel": {
     "message": "翻譯字幕"
@@ -1498,67 +1476,49 @@
     "message": "未獲准存取 YouTube 和 X。"
   },
   "videoCaptionsShowOriginalSetting": {
-    "message": "顯示原文行"
+    "message": "同時顯示原字幕"
   },
   "videoCaptionsOriginalToggleSetting": {
-    "message": "在播放器上顯示「隱藏原文」按鈕"
-  },
-  "videoCaptionsOriginalToggleHelp": {
-    "message": "關閉後按鈕不會出現在影片上。仍可在此頁面切換原文與譯文。"
+    "message": "在播放器上顯示原字幕按鈕"
   },
   "videoCaptionsSizeLabel": {
     "message": "字幕大小"
   },
-  "videoCaptionsSizeHelp": {
-    "message": "大小會隨播放器變化，包括全螢幕與劇院模式。拖曳滑桿可預覽。"
-  },
   "translationPopupSizeLabel": {
     "message": "翻譯彈窗文字大小"
-  },
-  "translationPopupSizeHelp": {
-    "message": "調整懸停、選取和撰寫翻譯彈窗中的文字大小。影片字幕使用個別的字幕大小設定。"
   },
   "translationRevealLabel": {
     "message": "頁面譯文的顯示方式"
   },
-  "translationRevealHelp": {
-    "message": "按句選項為預設選項：每句翻譯完成後立即顯示，並在結束前保持該段高度不變。耗時較長的段落會邊翻譯邊顯示，雙語顯示時譯文行會隨每句譯文逐漸加長。段落替換選項會保留段落原文，直到譯文完成，再以一個簡短的動畫一次替換，翻譯過程中頁面不會跳動。"
-  },
   "translationRevealSmooth": {
-    "message": "段落翻譯完成後一次替換"
+    "message": "逐段"
   },
   "translationRevealSentence": {
-    "message": "每句翻譯完成後立即顯示"
+    "message": "逐句"
   },
   "translationRevealStream": {
-    "message": "邊翻譯邊顯示（與以往相同）"
+    "message": "邊譯邊顯示"
   },
   "plainTextLineBreaksLabel": {
-    "message": "譯文中的換行"
-  },
-  "plainTextLineBreaksHelp": {
-    "message": "貼上的文件、OCR 文字與書籍摘錄常在句子中間斷行。翻譯時會把這些斷行接起來，只有句尾、標題與空行會作為換行反映在譯文中。最後一個選項還會在文字輸入框標出每一處換行（句子中間的換行顯示為 ↵），方便你在翻譯前發現並修正。網頁翻譯不受影響。"
+    "message": "貼上文字的換行"
   },
   "plainTextLineBreaksNone": {
-    "message": "不額外換行（預設）"
+    "message": "不換行"
   },
   "plainTextLineBreaksKeep": {
     "message": "段落之間換行"
   },
   "plainTextLineBreaksBlank": {
-    "message": "在原文換行的位置，譯文換行兩次（插入空行）"
+    "message": "段落之間空一行"
   },
   "plainTextLineBreaksWider": {
-    "message": "譯文按段落換行，並在輸入框中標出原文換行"
+    "message": "段落之間換行並標出換行處"
   },
   "typedSourceBreakLegend": {
     "message": "↵ 表示句子中間的換行；細線表示譯文中保留的換行。"
   },
   "videoCaptionsCustomSitesLabel": {
-    "message": "自訂字幕網站"
-  },
-  "videoCaptionsCustomSitesHelp": {
-    "message": "新增 YouTube 或 X 以外的網域。僅當網站以 HTML5 影片軌道、WebVTT 或可見字幕元素提供字幕時才會翻譯。只用自訂圖形繪製字幕的網站不受支援。新增時會要求該網域的存取權限。"
+    "message": "其他影片網站"
   },
   "videoCaptionsCustomHostPlaceholder": {
     "message": "example.com"
@@ -1580,9 +1540,6 @@
   },
   "videoCaptionsPositionReset": {
     "message": "重設位置"
-  },
-  "videoCaptionsPositionHelp": {
-    "message": "長按譯文字幕即可在播放器內拖曳。YouTube 與 X 會分別記住位置，全螢幕與劇院模式也會保持。此按鈕會把字幕放回播放器底部。"
   },
   "pdfOverflow": {
     "message": "有 $COUNT$ 處無法排進頁面。打開標記即可閱讀譯文。",
@@ -1639,10 +1596,7 @@
     "message": "郵件翻譯需要存取郵件網站的權限。"
   },
   "settingsGmailBanner": {
-    "message": "為 Gmail 郵件提供翻譯"
-  },
-  "settingsGmailBannerHelp": {
-    "message": "開啟後，打開以其他語言撰寫的 Gmail 郵件時，內文上方會顯示一個小提示。只有點擊後才會翻譯郵件。Sakutto 需要存取 mail.google.com 的權限；請在彈出視窗或網站清單中授予。"
+    "message": "翻譯 Gmail 和 Outlook 郵件"
   },
   "gmailBannerTranslated": {
     "message": "已翻譯：$SOURCE$ → $TARGET$",
@@ -1691,12 +1645,6 @@
   "settingsGmailNeverLangs": {
     "message": "一律不翻譯這些語言"
   },
-  "settingsGmailNoAutoLangs": {
-    "message": "尚未設定一律翻譯的語言。"
-  },
-  "settingsGmailNoNeverLangs": {
-    "message": "尚未設定一律不翻譯的語言。"
-  },
   "settingsGmailClearLangs": {
     "message": "清除全部"
   },
@@ -1704,10 +1652,10 @@
     "message": "移除"
   },
   "allSitesSetting": {
-    "message": "讓 Sakutto 在頁面開啟後立即可用（建議）"
+    "message": "在所有網站上啟用 Sakutto（建議）"
   },
   "allSitesSettingHelp": {
-    "message": "Sakutto 起初只保留盡可能弱的權限，因此此開關關閉時，每個網頁都要先用過一次 Sakutto 圖示、右鍵選單或鍵盤快速鍵，劃詞翻譯按鈕和頁面內快速鍵才會生效。想要更順暢的體驗，建議開啟。只需允許一次對所有網站的存取，任何頁面一開啟就能立即使用。YouTube 字幕翻譯和郵件翻譯提示條也無須逐個網站個別授權即可使用。翻譯仍只在裝置上進行，隨時關閉此開關即可撤銷該存取。"
+    "message": "開啟後，任何頁面開啟即可使用選取文字翻譯"
   },
   "allSitesPermissionDenied": {
     "message": "未授予所有網站的存取權，此設定維持關閉。"
@@ -1739,16 +1687,8 @@
     "description": "Label for the high-accuracy PP-OCR tier."
   },
   "ocrModelsHeading": {
-    "message": "裝置端 OCR",
+    "message": "文字辨識（OCR）",
     "description": "Heading for PP-OCR model management."
-  },
-  "ocrModelsDescription": {
-    "message": "PP-OCRv6 會在此裝置上辨識掃描版 PDFs 和圖片中的文字。選擇級別會下載相應的偵測模型和辨識模型。",
-    "description": "Explanation of OCR tiers and downloads."
-  },
-  "ocrTierSwitchHint": {
-    "message": "切換級別會下載所選模型。其他級別的模型會保留在此裝置上，直到你將其刪除。",
-    "description": "Explains tier switching and old model cleanup."
   },
   "onboardingOcrNote": {
     "message": "還會下載用於掃描版 PDFs 和圖片的標準裝置端 OCR 模型（$SIZE$）。",
@@ -1868,5 +1808,71 @@
   "onboardingOcrReady": {
     "message": "OCR 模型：已在此裝置上下載",
     "description": "OCR line of the onboarding download status, shown when the OCR model is already stored."
+  },
+  "privacyNetworkHeading": {
+    "message": "網路連線與資料去向"
+  },
+  "modelSharedFolderHeading": {
+    "message": "共用資料夾的運作方式"
+  },
+  "optionsNavLabel": {
+    "message": "目錄"
+  },
+  "optionsNavTranslate": {
+    "message": "翻譯"
+  },
+  "optionsNavSites": {
+    "message": "網站"
+  },
+  "optionsNavCompose": {
+    "message": "輸入框翻譯"
+  },
+  "optionsNavMail": {
+    "message": "郵件"
+  },
+  "optionsNavCaptions": {
+    "message": "影片字幕"
+  },
+  "optionsNavAbout": {
+    "message": "關於 Sakutto"
+  },
+  "siteRuleAutoLabel": {
+    "message": "自動翻譯"
+  },
+  "cacheLabel": {
+    "message": "翻譯快取"
+  },
+  "videoCaptionsPositionLabel": {
+    "message": "字幕位置"
+  },
+  "optionsNavMedia": {
+    "message": "郵件和影片"
+  },
+  "optionsShortcutKeys": {
+    "message": "按鍵指派"
+  },
+  "optionsModelMissing": {
+    "message": "下載模型即可開始翻譯"
+  },
+  "optionsOpenModels": {
+    "message": "下載模型"
+  },
+  "optionsFolderHint": {
+    "message": "出現詢問時，請在 Chrome 中選擇「每次造訪都允許」\n在 Edge 中，請選擇「Ask every time I access」（之後會自動允許）"
+  },
+  "optionsNavTyped": {
+    "message": "文字翻譯"
+  },
+  "optionsOnboardingLabel": {
+    "message": "入門指南"
+  },
+  "optionsPopupPreviewKicker": {
+    "message": "翻譯"
+  },
+  "optionsPopupPreviewBody": {
+    "message": "這是翻譯彈出視窗的預覽。"
+  },
+  "optionsOpen": {
+    "message": "開啟"
   }
 }

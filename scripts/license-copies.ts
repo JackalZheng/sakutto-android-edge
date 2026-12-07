@@ -21,6 +21,7 @@ export const LICENSE_FILE_COPIES = [
   'PaddleOCR-Apache-2.0.txt',
   'pdf-lib-ThirdPartyNotices.txt',
   'MPLUS1p-OFL.txt',
+  'lucide-LICENSE.txt',
 ] as const;
 
 const UTF8_BOM = Buffer.from([0xef, 0xbb, 0xbf]);
