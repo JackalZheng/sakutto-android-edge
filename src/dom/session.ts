@@ -476,6 +476,8 @@ export class PageSession {
   private eagerOnce = true;
   /** The first visible heading of a run has already been given its immediate solo request. */
   private visibleHeadingStarted = false;
+  /** The first visible non-heading prose block of a run has already started on its own. */
+  private visibleProseStarted = false;
   private lastRateAt = 0;
   private tokenCountAt = 0;
   private throughputSamples: ThroughputSample[] = [];
@@ -951,6 +953,7 @@ export class PageSession {
     this.pageController = new AbortController();
     this.eagerOnce = true;
     this.visibleHeadingStarted = false;
+    this.visibleProseStarted = false;
     this.lastRateAt = 0;
     this.rememberSourceLanguage();
     this.alignTargetLanguage();
@@ -1962,10 +1965,26 @@ export class PageSession {
     const firstTokens = estimateTokens(first.source);
     const immediateHeading =
       first.heading && first.band === 'visible' && !this.visibleHeadingStarted;
+    const immediateProse =
+      first.role === 'page' &&
+      first.band === 'visible' &&
+      first.kind === 'prose' &&
+      !first.heading &&
+      !this.visibleProseStarted;
     const packableHeading =
-      first.heading && !immediateHeading && firstTokens <= PACK_SEGMENT_TOKENS;
-    if (first.role === 'selection' || first.solo || eager || (first.heading && !packableHeading)) {
+      first.heading &&
+      !immediateHeading &&
+      this.visibleProseStarted &&
+      firstTokens <= PACK_SEGMENT_TOKENS;
+    if (
+      first.role === 'selection' ||
+      first.solo ||
+      eager ||
+      immediateProse ||
+      (first.heading && !packableHeading)
+    ) {
       if (immediateHeading) this.visibleHeadingStarted = true;
+      if (immediateProse) this.visibleProseStarted = true;
       return batch;
     }
     if (firstTokens > PACK_SEGMENT_TOKENS) return batch;
@@ -1982,7 +2001,21 @@ export class PageSession {
       // Only the first visible heading starts alone. Later visible headings can join
       // short neighbours; each block remains its own segment in the request, so the
       // translation contract and the answer splitting do not change.
-      if (next.heading && next.band === 'visible' && !this.visibleHeadingStarted) break;
+      if (
+        next.heading &&
+        next.band === 'visible' &&
+        (!this.visibleHeadingStarted || !this.visibleProseStarted)
+      ) {
+        break;
+      }
+      if (
+        next.band === 'visible' &&
+        next.kind === 'prose' &&
+        !next.heading &&
+        !this.visibleProseStarted
+      ) {
+        break;
+      }
       if ((first.band === 'visible') !== (next.band === 'visible')) break;
       if (peeked.priority > firstPriority + PACK_PRIORITY_SLACK) break;
       const added = estimateTokens(next.source);
@@ -2003,6 +2036,9 @@ export class PageSession {
 
     if (batch.some((item) => item.heading && item.band === 'visible')) {
       this.visibleHeadingStarted = true;
+    }
+    if (batch.some((item) => item.band === 'visible' && item.kind === 'prose' && !item.heading)) {
+      this.visibleProseStarted = true;
     }
     return batch;
   }

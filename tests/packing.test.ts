@@ -448,6 +448,39 @@ describe('short card packing', () => {
     expect(blocks.length).toBeGreaterThanOrEqual(38);
     for (const block of blocks) expect(block.textContent).toContain('訳:');
   });
+  it('starts the first visible prose block alone before packing later visible headings', async () => {
+    document.documentElement.lang = 'en';
+    document.body.innerHTML = `
+      <h1>Notes from the lab</h1>
+      <p class="lede">Short reports on measurement, tooling, and research practice.</p>
+      ${Array.from(
+        { length: 6 },
+        (_, index) => `
+          <article>
+            <h2>Card heading ${String(index)}</h2>
+            <p>A short summary for card ${String(index)} with enough words to read as prose.</p>
+            <p class="meta">${String(index + 1)} min read</p>
+          </article>
+        `,
+      ).join('')}
+    `;
+    for (const element of document.querySelectorAll('h1, h2, p')) {
+      element.getBoundingClientRect = () => new DOMRect(0, 0, 300, 24);
+    }
+    const sizes: number[] = [];
+    const requests: string[][] = [];
+    const session = start(document, recorder(sizes, requests));
+
+    await session.translate();
+    await session.whenIdle();
+
+    expect(requests[0]).toEqual(['Notes from the lab']);
+    expect(requests[1]).toEqual(['Short reports on measurement, tooling, and research practice.']);
+    expect(requests.slice(2).some((segments) => segments.length > 1)).toBe(true);
+    for (const block of document.querySelectorAll('h1, h2, article p, .lede')) {
+      expect(block.textContent).toContain('訳:');
+    }
+  });
 });
 
 describe('progress reporting', () => {

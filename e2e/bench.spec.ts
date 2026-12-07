@@ -77,6 +77,14 @@ test.describe('page bench', () => {
     const cards = result.records.find((record) => record.page === 'many-cards');
     expect(cards?.metrics.engineWork.batches).toBeLessThanOrEqual(12);
     expect(cards?.metrics.engineWork.batches).toBeGreaterThan(0);
+    const cardTrace = cards?.trace?.perf ?? [];
+    const lede = cardTrace.find((block) => block.benchId === 'lede');
+    const firstCardHeading = cardTrace.find((block) => block.benchId === 'c1-h');
+    const firstCardBody = cardTrace.find((block) => block.benchId === 'c1-p');
+    // The lede is the first visible prose block and must start outside the card-heading
+    // pack. Once it has started, the card heading and body share one packed request.
+    expect(firstCardHeading?.requestMs).not.toBe(lede?.requestMs);
+    expect(firstCardBody?.requestMs).toBe(firstCardHeading?.requestMs);
     const mixed = result.records.find((record) => record.page === 'mixed-ui');
     expect(mixed?.metrics.engineWork.batches).toBeLessThanOrEqual(12);
     expect(mixed?.metrics.engineWork.batches).toBeGreaterThan(0);
