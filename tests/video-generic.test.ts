@@ -16,6 +16,15 @@ describe('generic caption DOM', () => {
     expect(readGenericCaptionDom(document)).toBe('The north window sells tickets.');
   });
 
+  it('prefers the first neighbour caption when it is a short spoken token like Off', () => {
+    document.body.innerHTML = `
+      <video></video>
+      <div class="captions">Off</div>
+      <div class="subtitles">a red train waits at platform two.</div>
+    `;
+    expect(readGenericCaptionDom(document)).toBe('Off');
+  });
+
   it('drops target-language text so Japanese cannot leak into the source', () => {
     document.body.innerHTML = `
       <div class="caption">北側窓口では予約不要の切符を売っています。</div>
@@ -156,6 +165,18 @@ describe('generic caption DOM', () => {
       </div>
     `;
     expect(readGenericCaptionDom(document)).toBe('The station opens at dawn.');
+  });
+
+  it('drops a heading-only subtitle wrapper beside its settings trigger when speech is empty', () => {
+    document.body.innerHTML = `
+      <div id="player">
+        <video></video>
+        <div class="subtitle-options"><h3 class="subtitles-heading">Subtitles</h3></div>
+        <button aria-haspopup="menu">Settings</button>
+        <div class="captions"></div>
+      </div>
+    `;
+    expect(readGenericCaptionDom(document)).toBe('');
   });
 
   it('keeps a short spoken caption next to a lazy settings heading', () => {

@@ -199,10 +199,19 @@ function captionRootDocument(root: ParentNode): Document | null {
 
 function captionCandidateRank(node: Element, boundary: ParentNode | null): number {
   const outsidePlayer = boundary && !(boundary as Node).contains(node) ? 1 : 0;
-  const menuLabel = captionTextIsMenuLabel(captionTextWithoutChrome(node));
-  // A menu label can tie with the spoken line in document order before the settings
-  // panel is mounted, so let a real caption line win that tie.
-  return outsidePlayer * 2 + Number(captionNodeHasMenuPanel(node)) + Number(menuLabel);
+  const text = captionTextWithoutChrome(node);
+  const menuLabelWithSettings =
+    captionTextIsMenuLabel(text) && captionNodeHasSettingsUiEvidence(node);
+  // Demote menu-label chrome only when settings UI is nearby; bare "Off" keeps document order.
+  return outsidePlayer * 2 + Number(captionNodeHasMenuPanel(node)) + Number(menuLabelWithSettings);
+}
+
+/** Settings button, wrapper, or menu panel ties a menu-label node to subtitle chrome. */
+function captionNodeHasSettingsUiEvidence(node: Element): boolean {
+  if (captionNodeHasMenuPanel(node)) return true;
+  if (node.closest(CAPTION_SETTINGS_WRAPPER_SELECTOR)) return true;
+  if (node.querySelector(CAPTION_SETTINGS_TRIGGER_SELECTOR)) return true;
+  return node.parentElement?.querySelector(CAPTION_SETTINGS_TRIGGER_SELECTOR) !== null;
 }
 
 /**
@@ -243,7 +252,13 @@ function captionNodeIsSettingsOnly(node: Element): boolean {
   }
   const nearbyTrigger =
     node.parentElement?.querySelector(CAPTION_SETTINGS_TRIGGER_SELECTOR) ?? null;
-  if (nearbyTrigger && captionNodeLooksLikeSettingsLabel(node)) return true;
+  if (nearbyTrigger) {
+    if (captionNodeLooksLikeSettingsLabel(node)) return true;
+    // Heading-only wrappers (e.g. `.subtitle-options`) sit beside the trigger, not inside it.
+    if (captionNodeHasSettingsLabel(node) && !captionTextElements(node).includes(node)) {
+      return true;
+    }
+  }
   // A heading inside the settings wrapper is still a menu label, not a spoken caption.
   let wrapper = node.parentElement?.closest(CAPTION_NODE_SELECTOR) ?? null;
   while (wrapper) {
