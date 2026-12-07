@@ -179,11 +179,15 @@ interface ExtensionHarness {
   close: () => Promise<void>;
 }
 
-function launchArgs(extension: string): string[] {
+function launchArgs(extension: string, mode: BenchMode): string[] {
+  // Linux/NVIDIA needs Dawn's Vulkan path, its NVIDIA f16 toggle, and a non-headless
+  // launch; otherwise Chromium falls back to SwiftShader / lacks shader-f16 and live
+  // benches silently measure CPU WASM (same flags as scripts/bench/pdf-run.ts).
+  const linuxLiveGpu = process.platform === 'linux' && mode === 'live';
   return [
     `--disable-extensions-except=${extension}`,
     `--load-extension=${extension}`,
-    '--headless=new',
+    ...(linuxLiveGpu ? [] : ['--headless=new']),
     '--disable-background-networking',
     '--disable-component-update',
     '--disable-sync',
@@ -194,6 +198,14 @@ function launchArgs(extension: string): string[] {
     // blur which engine a number describes.
     '--disable-features=Translate,TranslateUI,DisableLoadExtensionCommandLineSwitch',
     '--enable-precise-memory-info',
+    ...(linuxLiveGpu
+      ? [
+          '--enable-unsafe-webgpu',
+          '--enable-features=Vulkan,VulkanFromANGLE,DefaultANGLEVulkan',
+          '--enable-dawn-features=vulkan_enable_f16_on_nvidia',
+          '--ignore-gpu-blocklist',
+        ]
+      : []),
   ];
 }
 
@@ -261,7 +273,7 @@ async function openHarness(
       headless: false,
       locale: 'en-US',
       viewport: VIEWPORT,
-      args: launchArgs(extension),
+      args: launchArgs(extension, mode),
     });
     context.setDefaultTimeout(180_000);
     context.setDefaultNavigationTimeout(60_000);
