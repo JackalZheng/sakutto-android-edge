@@ -43,7 +43,12 @@ import {
   revealTrackCues,
 } from './html5';
 import { hostMatchesCaptionCustom } from './custom-hosts';
-import { CAPTION_CHROME_SELECTOR, maskGenericCaptionDom, readGenericCaptionDom } from './generic';
+import {
+  CAPTION_CHROME_RESTORE_SELECTOR,
+  CAPTION_MENU_PANEL_RESTORE_SELECTOR,
+  maskGenericCaptionDom,
+  readGenericCaptionDom,
+} from './generic';
 import {
   CAPTION_ORIGINAL_TOGGLE,
   CAPTION_OVERLAY_HOST,
@@ -196,8 +201,12 @@ video::-webkit-media-text-track-background,
 [data-sakutto-native-caption] {
   visibility: hidden !important;
 }
-[data-sakutto-native-caption] :is(${CAPTION_CHROME_SELECTOR}) {
+[data-sakutto-native-caption] :is(${CAPTION_CHROME_RESTORE_SELECTOR}) {
   visibility: visible !important;
+}
+[data-sakutto-native-caption] :is(${CAPTION_MENU_PANEL_RESTORE_SELECTOR}),
+[data-sakutto-native-caption] :is(${CAPTION_MENU_PANEL_RESTORE_SELECTOR}) * {
+  visibility: hidden !important;
 }
 `;
 
@@ -1955,7 +1964,10 @@ export class VideoCaptionSession {
       return '';
     }
     if (!this.allowsGenericDom()) return '';
-    const generic = readGenericCaptionDom(this.doc, { targetLanguage: this.prefs.targetLanguage });
+    const generic = readGenericCaptionDom(this.doc, {
+      targetLanguage: this.prefs.targetLanguage,
+      video: this.video,
+    });
     // The site can replace its caption node for the same line. Re-mark on every read so a
     // fresh node cannot reappear next to the overlay while this line is still painted.
     if (generic.length > 0 && this.overlayShowingCaption()) {

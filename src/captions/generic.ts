@@ -9,13 +9,17 @@ const CAPTION_NODE_SELECTOR = [
   '[data-testid*="subtitle" i]',
 ].join(',');
 
-const CAPTION_MENU_SELECTOR = [
+const CAPTION_MENU_PANEL_SELECTOR = [
   '[role~="menu"]',
   '[role~="menubar"]',
+  '[role~="listbox"]',
+].join(',');
+
+const CAPTION_MENU_SELECTOR = [
+  CAPTION_MENU_PANEL_SELECTOR,
   '[role~="menuitem"]',
   '[role~="menuitemcheckbox"]',
   '[role~="menuitemradio"]',
-  '[role~="listbox"]',
   '[aria-haspopup]:not([aria-haspopup="false" i])',
 ].join(',');
 
@@ -28,6 +32,18 @@ export const CAPTION_CHROME_SELECTOR = [
   'nav',
   CAPTION_MENU_SELECTOR,
 ].join(',');
+
+/**
+ * Chrome restored inside a masked native caption line. Only the settings trigger stays
+ * usable; menu/listbox panels and their items stay hidden with the caption text.
+ */
+export const CAPTION_CHROME_RESTORE_SELECTOR = [
+  'button',
+  '[aria-haspopup]:not([aria-haspopup="false" i])',
+].join(',');
+
+/** Closed menu/listbox panels that must not be revealed by the restore rule. */
+export const CAPTION_MENU_PANEL_RESTORE_SELECTOR = CAPTION_MENU_PANEL_SELECTOR;
 
 /** Words that appear on subtitle menus rather than in a spoken caption line. */
 const CAPTION_MENU_LABEL_TOKENS = new Set([
@@ -63,10 +79,10 @@ const CAPTION_MENU_LABEL_TOKENS = new Set([
  */
 export function readGenericCaptionDom(
   root: ParentNode,
-  options: { targetLanguage?: string } = {},
+  options: { targetLanguage?: string; video?: HTMLVideoElement | null } = {},
 ): string {
   const target = options.targetLanguage ?? '';
-  const candidates = queryReadableCaptionNodes(root)
+  const candidates = queryReadableCaptionNodes(root, options.video ?? null)
     .map((node) => stripTargetLanguageFromCaption(captionTextWithoutChrome(node), target))
     .map((text) => text.trim())
     .filter((text) => text.length > 0 && !captionTextIsTargetLanguage(text, target));
@@ -129,12 +145,33 @@ function captionCandidateNodes(root: ParentNode): Element[] {
  * Read candidates keep a caption container that also holds the settings control. The
  * menu labels are removed below so the container's own text stays the source line.
  * A wrapper whose remaining text is just menu labels is a settings panel, not a caption,
- * so skip it and rank containers without menu chrome first.
+ * so skip it and rank captions inside the player above page-level copy.
  */
-function queryReadableCaptionNodes(root: ParentNode): Element[] {
+function queryReadableCaptionNodes(root: ParentNode, video: HTMLVideoElement | null): Element[] {
+  const boundary = genericCaptionReadRoot(root, video);
   return captionCandidateNodes(root)
     .filter((node) => hasCaptionText(node) && !captionNodeIsSettingsOnly(node))
-    .sort((a, b) => Number(captionNodeHasMenuChrome(a)) - Number(captionNodeHasMenuChrome(b)));
+    .sort((a, b) => captionCandidateRank(a, boundary) - captionCandidateRank(b, boundary));
+}
+
+function genericCaptionReadRoot(
+  root: ParentNode,
+  video: HTMLVideoElement | null,
+): ParentNode | null {
+  const doc = captionRootDocument(root);
+  const target = video ?? (root.querySelector('video') as HTMLVideoElement | null);
+  if (!doc || !target) return null;
+  return genericCaptionMaskRoot(doc, target);
+}
+
+function captionRootDocument(root: ParentNode): Document | null {
+  if ('nodeType' in root && root.nodeType === 9) return root as Document;
+  return 'ownerDocument' in root ? ((root as Node).ownerDocument ?? null) : null;
+}
+
+function captionCandidateRank(node: Element, boundary: ParentNode | null): number {
+  const outsidePlayer = boundary && !(boundary as Node).contains(node) ? 1 : 0;
+  return outsidePlayer * 2 + Number(captionNodeHasMenuPanel(node));
 }
 
 /**
@@ -152,18 +189,21 @@ function hasCaptionText(node: Element): boolean {
   return length >= 2 && length <= 240;
 }
 
-function captionNodeHasMenuChrome(node: Element): boolean {
-  return node.querySelector(CAPTION_MENU_SELECTOR) !== null;
+function captionNodeHasMenuPanel(node: Element): boolean {
+  return node.querySelector(CAPTION_MENU_PANEL_SELECTOR) !== null;
 }
 
-/** A settings wrapper whose only readable text is menu labels such as "Subtitles" or "CC". */
+/**
+ * A settings wrapper whose only readable text is menu labels such as "Subtitles" or "CC".
+ * A settings button next to the caption is not enough to drop a short spoken line ("Off").
+ */
 function captionNodeIsSettingsOnly(node: Element): boolean {
   if (!captionTextIsMenuLabel(captionTextWithoutChrome(node))) return false;
-  if (captionNodeHasMenuChrome(node)) return true;
+  if (captionNodeHasMenuPanel(node)) return true;
   // A heading inside the settings wrapper is still a menu label, not a spoken caption.
   let wrapper = node.parentElement?.closest(CAPTION_NODE_SELECTOR) ?? null;
   while (wrapper) {
-    if (captionNodeHasMenuChrome(wrapper)) return true;
+    if (captionNodeHasMenuPanel(wrapper)) return true;
     wrapper = wrapper.parentElement?.closest(CAPTION_NODE_SELECTOR) ?? null;
   }
   return false;

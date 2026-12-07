@@ -49,6 +49,16 @@ describe('generic caption DOM', () => {
     expect(container.hasAttribute('data-sakutto-native-caption')).toBe(false);
   });
 
+  it('reads a short spoken caption when a settings button shares its container', () => {
+    document.body.innerHTML = `
+      <div id="player">
+        <video></video>
+        <div class="captions">Off<button aria-label="Settings" aria-haspopup="menu">…</button></div>
+      </div>
+    `;
+    expect(readGenericCaptionDom(document)).toBe('Off');
+  });
+
   it('leaves subtitle settings chrome inside the player unmasked', () => {
     document.body.innerHTML = `
       <div id="player">

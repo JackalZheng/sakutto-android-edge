@@ -1015,12 +1015,16 @@ The station opens at dawn.
     expect(hide).toContain('[data-sakutto-native-caption]');
     const nativeWithSettings = doc.createElement('div');
     nativeWithSettings.setAttribute('data-sakutto-native-caption', '');
-    nativeWithSettings.innerHTML = 'The station opens at dawn.<button>Settings</button>';
+    nativeWithSettings.innerHTML =
+      'The station opens at dawn.<button>Settings</button><ul role="menu" style="visibility: hidden"><li role="menuitem">Subtitles</li></ul>';
     doc.body.append(nativeWithSettings);
+    const settingsMenu = nativeWithSettings.querySelector('[role="menu"]');
     expect(view.getComputedStyle(nativeWithSettings).visibility).toBe('hidden');
     expect(view.getComputedStyle(nativeWithSettings.querySelector('button')!).visibility).toBe(
       'visible',
     );
+    expect(settingsMenu?.hasAttribute('data-sakutto-native-caption')).toBe(false);
+    expect(view.getComputedStyle(settingsMenu!).visibility).toBe('hidden');
     nativeWithSettings.remove();
     session.stop();
     view.close();
@@ -1139,7 +1143,7 @@ The station opens at dawn.
       <div id="player">
         <div class="video-shell">
           <video id="player-video"></video>
-          <div class="captions-display">The station opens at dawn.</div>
+          <div class="captions-display">The station opens at dawn.<button aria-haspopup="menu">Settings</button><ul role="menu" style="visibility: hidden"><li role="menuitem">Subtitles</li></ul></div>
         </div>
         <div class="captions-display">駅は夜明けに開きます。</div>
       </div>
@@ -1172,6 +1176,10 @@ The station opens at dawn.
     ]);
     expect(doc.querySelectorAll('sakutto-captions')).toHaveLength(1);
     expect(doc.querySelectorAll('[data-sakutto-native-caption]')).toHaveLength(2);
+    const settings = nativeCaptions[0]?.querySelector('button');
+    const menu = nativeCaptions[0]?.querySelector('[role="menu"]');
+    expect(settings?.hasAttribute('data-sakutto-native-caption')).toBe(false);
+    expect(menu?.hasAttribute('data-sakutto-native-caption')).toBe(false);
     expect(doc.querySelector('article .caption')?.hasAttribute('data-sakutto-native-caption')).toBe(
       false,
     );
