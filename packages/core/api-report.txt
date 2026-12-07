@@ -25,20 +25,39 @@ export declare class TranslationCache {
     private readonly maxEntries;
     private readonly now;
     private readonly refreshOnHit;
-    private readonly pendingUses;
-    private flushTimer;
+    private readonly l1;
+    private readonly writeBehind;
     private putsSincePrune;
     constructor(store: TranslationCacheStore, options?: TranslationCacheOptions);
     get(key: string): Promise<{
         text: string;
         engine: EngineKind;
     } | undefined>;
+    getMany(keys: readonly string[]): Promise<Map<string, {
+        text: string;
+        engine: EngineKind;
+    }>>;
     put(key: string, text: string, engine: EngineKind): Promise<void>;
-    /** Writes the accumulated last-used timestamps in one batch and trims the store. */
+    putMany(entries: readonly {
+        key: string;
+        text: string;
+        engine: EngineKind;
+    }[]): Promise<void>;
+    /** Flushes pending writes, then removes the least recently used rows beyond the limit. */
     prune(): Promise<void>;
     clear(): Promise<void>;
     flush(): Promise<void>;
-    private scheduleFlush;
+    private writeEntries;
+    private readStore;
+    private readL1;
+    private promoteL1;
+    private writeL1;
+    private trimL1;
+    private queueWrite;
+    private scheduleWriteTimer;
+    private scheduleMicrotaskFlush;
+    private cancelWriteTimer;
+    private flushWrites;
 }
 ```
 
@@ -97,9 +116,14 @@ export interface CachedTranslation {
     createdAt: number;
     lastUsedAt: number;
 }
+export interface CachedTranslationEntry extends CachedTranslation {
+    key: string;
+}
 export interface TranslationCacheStore {
     get(key: string): Promise<CachedTranslation | undefined>;
+    getMany?(keys: readonly string[]): Promise<Map<string, CachedTranslation>>;
     put(key: string, value: CachedTranslation): Promise<void>;
+    putMany?(entries: readonly CachedTranslationEntry[]): Promise<void>;
     /** Removes the least recently used rows until at most `maxEntries` remain. */
     prune(maxEntries: number): Promise<number>;
     clear(): Promise<void>;
@@ -109,7 +133,9 @@ export declare const TRANSLATION_CACHE_STORE_NAME = "translations";
 export declare class MemoryTranslationCacheStore implements TranslationCacheStore {
     private readonly entries;
     get(key: string): Promise<CachedTranslation | undefined>;
+    getMany(keys: readonly string[]): Promise<Map<string, CachedTranslation>>;
     put(key: string, value: CachedTranslation): Promise<void>;
+    putMany(entries: readonly CachedTranslationEntry[]): Promise<void>;
     clear(): Promise<void>;
     prune(maxEntries: number): Promise<number>;
     get size(): number;
@@ -119,7 +145,9 @@ export declare class IndexedDbTranslationCacheStore implements TranslationCacheS
     private constructor();
     static open(factory?: IDBFactory, name?: string): Promise<IndexedDbTranslationCacheStore>;
     get(key: string): Promise<CachedTranslation | undefined>;
+    getMany(keys: readonly string[]): Promise<Map<string, CachedTranslation>>;
     put(key: string, value: CachedTranslation): Promise<void>;
+    putMany(entries: readonly CachedTranslationEntry[]): Promise<void>;
     clear(): Promise<void>;
     prune(maxEntries: number): Promise<number>;
 }

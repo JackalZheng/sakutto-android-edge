@@ -20,6 +20,7 @@ it('does not restore cleared SDK cache entries after a hit', async () => {
     });
 
     await translator.translateText('Hello');
+    await vi.advanceTimersByTimeAsync(3000);
     expect(store.size).toBe(1);
     await translator.translateText('Hello');
     await store.clear();

@@ -1,5 +1,5 @@
 import type { EngineKind } from '../types';
-import type { CachedTranslation, TranslationCacheStore } from './store';
+import type { CachedTranslation, CachedTranslationEntry, TranslationCacheStore } from './store';
 
 export interface TranslationCacheOptions {
   maxEntries?: number;
@@ -8,15 +8,31 @@ export interface TranslationCacheOptions {
 }
 
 const DEFAULT_MAX_ENTRIES = 5000;
-const FLUSH_DELAY_MS = 2000;
+const L1_MAX_ENTRIES = 2000;
+const WRITE_BEHIND_DELAY_MS = 100;
+const WRITE_BEHIND_BATCH_SIZE = 32;
 const PRUNE_EVERY_PUTS = 100;
+
+interface WriteBehindState {
+  pendingWrites: Map<string, CachedTranslation>;
+  timer: ReturnType<typeof setTimeout> | null;
+  flushScheduled: boolean;
+  chain: Promise<void>;
+  generation: number;
+}
 
 export class TranslationCache {
   private readonly maxEntries: number;
   private readonly now: () => number;
   private readonly refreshOnHit: boolean;
-  private readonly pendingUses = new Map<string, CachedTranslation>();
-  private flushTimer: ReturnType<typeof setTimeout> | null = null;
+  private readonly l1 = new Map<string, CachedTranslation>();
+  private readonly writeBehind: WriteBehindState = {
+    pendingWrites: new Map(),
+    timer: null,
+    flushScheduled: false,
+    chain: Promise.resolve(),
+    generation: 0,
+  };
   private putsSincePrune = 0;
 
   constructor(
@@ -29,75 +45,225 @@ export class TranslationCache {
   }
 
   async get(key: string): Promise<{ text: string; engine: EngineKind } | undefined> {
-    try {
-      const hit = await this.store.get(key);
-      if (!hit) return undefined;
+    return (await this.getMany([key])).get(key);
+  }
 
-      if (this.refreshOnHit) {
-        this.pendingUses.set(key, { ...hit, lastUsedAt: this.now() });
-        this.scheduleFlush();
+  async getMany(
+    keys: readonly string[],
+  ): Promise<Map<string, { text: string; engine: EngineKind }>> {
+    const hits = new Map<string, CachedTranslation>();
+    const misses: string[] = [];
+    const seen = new Set<string>();
+
+    for (const key of keys) {
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const hit = this.readL1(key);
+      if (hit) {
+        hits.set(key, hit);
+      } else {
+        misses.push(key);
       }
-      return { text: hit.text, engine: hit.engine };
-    } catch {
-      return undefined;
     }
+
+    if (misses.length > 0) {
+      const readGeneration = this.writeBehind.generation;
+      const stored = await this.readStore(misses);
+      for (const [key, hit] of stored) {
+        const current = this.readL1(key);
+        if (current) {
+          hits.set(key, current);
+        } else if (readGeneration === this.writeBehind.generation) {
+          hits.set(key, this.promoteL1(key, hit));
+        } else {
+          hits.set(key, { ...hit });
+        }
+      }
+    }
+
+    const result = new Map<string, { text: string; engine: EngineKind }>();
+    for (const key of keys) {
+      if (result.has(key)) continue;
+      const hit = hits.get(key);
+      if (hit) result.set(key, { text: hit.text, engine: hit.engine });
+    }
+    return result;
   }
 
   async put(key: string, text: string, engine: EngineKind): Promise<void> {
-    const timestamp = this.now();
-    try {
-      await this.store.put(key, { text, engine, createdAt: timestamp, lastUsedAt: timestamp });
-      this.pendingUses.delete(key);
-      this.putsSincePrune += 1;
-      if (this.putsSincePrune >= PRUNE_EVERY_PUTS) await this.prune();
-    } catch {
-      // The cache is an optimization; failures must not affect translation.
-    }
+    this.writeEntries([{ key, text, engine }]);
   }
 
-  /** Writes the accumulated last-used timestamps in one batch and trims the store. */
+  async putMany(
+    entries: readonly { key: string; text: string; engine: EngineKind }[],
+  ): Promise<void> {
+    this.writeEntries(entries);
+  }
+
+  /** Flushes pending writes, then removes the least recently used rows beyond the limit. */
   async prune(): Promise<void> {
     this.putsSincePrune = 0;
     try {
       await this.flush();
       await this.store.prune(this.maxEntries);
+      this.trimL1(Math.min(this.maxEntries, L1_MAX_ENTRIES));
     } catch {
-      // Same as above.
+      // The cache is an optimization; failures must not affect translation.
     }
   }
 
   async clear(): Promise<void> {
-    if (this.flushTimer) {
-      clearTimeout(this.flushTimer);
-      this.flushTimer = null;
-    }
-    this.pendingUses.clear();
+    this.writeBehind.generation += 1;
+    this.cancelWriteTimer();
+    this.l1.clear();
+    this.writeBehind.pendingWrites.clear();
     this.putsSincePrune = 0;
-    await this.store.clear();
+
+    const operation = this.writeBehind.chain.then(() => this.store.clear());
+    this.writeBehind.chain = operation.catch(() => undefined);
+    await operation;
   }
 
   async flush(): Promise<void> {
-    if (this.flushTimer) {
-      clearTimeout(this.flushTimer);
-      this.flushTimer = null;
-    }
+    await this.flushWrites();
+    await this.writeBehind.chain;
+  }
 
-    const entries = [...this.pendingUses];
-    this.pendingUses.clear();
-    for (const [key, value] of entries) {
-      try {
-        await this.store.put(key, value);
-      } catch {
-        // Same as above.
+  private writeEntries(
+    entries: readonly { key: string; text: string; engine: EngineKind }[],
+  ): void {
+    for (const { key, text, engine } of entries) {
+      const timestamp = this.now();
+      const value: CachedTranslation = {
+        text,
+        engine,
+        createdAt: timestamp,
+        lastUsedAt: timestamp,
+      };
+      this.writeL1(key, value);
+      this.queueWrite(key, value);
+      this.putsSincePrune += 1;
+    }
+    if (this.putsSincePrune >= PRUNE_EVERY_PUTS) void this.prune();
+  }
+
+  private async readStore(keys: readonly string[]): Promise<Map<string, CachedTranslation>> {
+    const result = new Map<string, CachedTranslation>();
+    try {
+      if (this.store.getMany) {
+        return await this.store.getMany(keys);
       }
+      await Promise.all(
+        keys.map(async (key) => {
+          try {
+            const hit = await this.store.get(key);
+            if (hit) result.set(key, hit);
+          } catch {
+            // A cache miss must not affect translation.
+          }
+        }),
+      );
+    } catch {
+      // Same as above.
+    }
+    return result;
+  }
+
+  private readL1(key: string): CachedTranslation | undefined {
+    const hit = this.l1.get(key);
+    if (!hit) return undefined;
+
+    this.l1.delete(key);
+    hit.lastUsedAt = this.now();
+    this.l1.set(key, hit);
+    if (this.refreshOnHit) this.queueWrite(key, hit);
+    return { ...hit };
+  }
+
+  private promoteL1(key: string, stored: CachedTranslation): CachedTranslation {
+    const value = { ...stored, lastUsedAt: this.now() };
+    this.writeL1(key, value);
+    if (this.refreshOnHit) this.queueWrite(key, value);
+    return { ...value };
+  }
+
+  private writeL1(key: string, value: CachedTranslation): void {
+    this.l1.delete(key);
+    this.l1.set(key, { ...value });
+    this.trimL1(L1_MAX_ENTRIES);
+  }
+
+  private trimL1(maxEntries: number): void {
+    while (this.l1.size > maxEntries) {
+      const oldest = this.l1.keys().next();
+      if (oldest.done) break;
+      this.l1.delete(oldest.value);
     }
   }
 
-  private scheduleFlush(): void {
-    if (this.flushTimer) return;
-    this.flushTimer = setTimeout(() => {
-      this.flushTimer = null;
-      void this.flush();
-    }, FLUSH_DELAY_MS);
+  private queueWrite(key: string, value: CachedTranslation): void {
+    this.writeBehind.pendingWrites.set(key, { ...value });
+    if (this.writeBehind.pendingWrites.size >= WRITE_BEHIND_BATCH_SIZE) {
+      this.scheduleMicrotaskFlush();
+    } else {
+      this.scheduleWriteTimer();
+    }
+  }
+
+  private scheduleWriteTimer(): void {
+    if (this.writeBehind.timer) return;
+    this.writeBehind.timer = setTimeout(() => {
+      this.writeBehind.timer = null;
+      void this.flushWrites();
+    }, WRITE_BEHIND_DELAY_MS);
+  }
+
+  private scheduleMicrotaskFlush(): void {
+    if (this.writeBehind.flushScheduled) return;
+    this.writeBehind.flushScheduled = true;
+    queueMicrotask(() => {
+      this.writeBehind.flushScheduled = false;
+      void this.flushWrites();
+    });
+  }
+
+  private cancelWriteTimer(): void {
+    if (!this.writeBehind.timer) return;
+    clearTimeout(this.writeBehind.timer);
+    this.writeBehind.timer = null;
+  }
+
+  private flushWrites(): Promise<void> {
+    this.cancelWriteTimer();
+
+    const generation = this.writeBehind.generation;
+    const entries: CachedTranslationEntry[] = [...this.writeBehind.pendingWrites].map(
+      ([key, value]) => ({
+        key,
+        ...value,
+      }),
+    );
+    this.writeBehind.pendingWrites.clear();
+    if (entries.length === 0) return this.writeBehind.chain;
+
+    const operation = this.writeBehind.chain.then(async () => {
+      if (generation !== this.writeBehind.generation) return;
+      try {
+        if (this.store.putMany) {
+          await this.store.putMany(entries);
+        } else {
+          await Promise.all(
+            entries.map((entry) => {
+              const { key, ...value } = entry;
+              return this.store.put(key, value);
+            }),
+          );
+        }
+      } catch {
+        // The cache is an optimization; persistence failures must not affect translation.
+      }
+    });
+    this.writeBehind.chain = operation;
+    return operation;
   }
 }
