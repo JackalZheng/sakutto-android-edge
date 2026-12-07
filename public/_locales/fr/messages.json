@@ -1490,6 +1490,15 @@
   "settingsPageBar": {
     "message": "Afficher la barre de traduction de la page"
   },
+  "settingsPageBarDescription": {
+    "message": "Lorsque cette option est désactivée, les messages normaux de progression et de fin restent masqués. Les erreurs nécessitant une action apparaissent toujours."
+  },
+  "pageBarHide": {
+    "message": "Masquer la barre de traduction de la page"
+  },
+  "pageBarHidden": {
+    "message": "Barre de traduction de la page masquée. Vous pouvez la réactiver dans les paramètres."
+  },
   "translationRevealLabel": {
     "message": "Affichage des traductions de la page"
   },

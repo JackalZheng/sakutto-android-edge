@@ -1494,6 +1494,15 @@
   "settingsPageBar": {
     "message": "Übersetzungsleiste für Seiten anzeigen"
   },
+  "settingsPageBarDescription": {
+    "message": "Wenn deaktiviert, bleiben normale Fortschritts- und Abschlussmeldungen ausgeblendet. Fehler, die Aufmerksamkeit erfordern, erscheinen weiterhin."
+  },
+  "pageBarHide": {
+    "message": "Übersetzungsleiste für Seiten ausblenden"
+  },
+  "pageBarHidden": {
+    "message": "Übersetzungsleiste für Seiten ausgeblendet. Sie kann in den Einstellungen wieder aktiviert werden."
+  },
   "translationRevealLabel": {
     "message": "Darstellung der Seitenübersetzung"
   },

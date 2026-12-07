@@ -166,6 +166,33 @@ test.describe('in-page translation', () => {
     }
   });
 
+  test('shows the sample page bar again when the setting is turned back on', async () => {
+    await resetExtensionStorage(extension.worker, { targetLanguage: 'en' });
+    const page = await extension.context.newPage();
+    try {
+      await page.goto(`chrome-extension://${extension.extensionId}/sample.html?to=en`);
+      await waitTranslated(page);
+
+      const bar = page.locator('sakutto-bar');
+      await expect(bar).toBeVisible();
+      await bar.locator('.close').click();
+      await expect(bar).toBeHidden();
+
+      const options = await extension.context.newPage();
+      try {
+        await options.goto(`chrome-extension://${extension.extensionId}/options.html#s-translate`);
+        const toggle = options.locator('[data-sakutto="page-bar-switch"]');
+        await expect(toggle).not.toBeChecked();
+        await toggle.check();
+      } finally {
+        await options.close();
+      }
+      await expect(bar).toBeVisible();
+    } finally {
+      await page.close();
+    }
+  });
+
   test('coalesces ten identical blocks into one engine request', async () => {
     const page = await openFixture('/duplicates.html');
     try {

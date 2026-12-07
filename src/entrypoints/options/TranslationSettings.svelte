@@ -97,6 +97,7 @@
   <label class="setting" data-sakutto="page-bar">
     <span class="setting-text">
       <span class="setting-label">{t('settingsPageBar')}</span>
+      <span class="setting-desc">{t('settingsPageBarDescription')}</span>
     </span>
     <input
       class="switch"

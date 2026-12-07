@@ -1498,6 +1498,15 @@
   "settingsPageBar": {
     "message": "Show the page translation bar"
   },
+  "settingsPageBarDescription": {
+    "message": "When off, normal progress and completion messages stay hidden. Errors that need attention still appear."
+  },
+  "pageBarHide": {
+    "message": "Hide the page translation bar"
+  },
+  "pageBarHidden": {
+    "message": "Page translation bar hidden. You can turn it back on in Settings."
+  },
   "translationRevealLabel": {
     "message": "How page translations appear"
   },

@@ -1490,6 +1490,15 @@
   "settingsPageBar": {
     "message": "Mostrar a barra de tradução da página"
   },
+  "settingsPageBarDescription": {
+    "message": "Quando desativado, as mensagens normais de progresso e conclusão ficam ocultas. Erros que exigem atenção ainda aparecem."
+  },
+  "pageBarHide": {
+    "message": "Ocultar a barra de tradução da página"
+  },
+  "pageBarHidden": {
+    "message": "Barra de tradução da página ocultada. Você pode reativá-la nas Configurações."
+  },
   "translationRevealLabel": {
     "message": "Como as traduções da página aparecem"
   },

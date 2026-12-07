@@ -336,6 +336,8 @@ function overlayLabels(): OverlayLabels {
     selectionCopied: t('selectionCopied'),
     selectionCopyFailed: t('selectionCopyFailed'),
     close: t('close'),
+    barHide: t('pageBarHide'),
+    barHidden: t('pageBarHidden'),
     bilingualOn: t('displayNowBilingual'),
     replaceOn: t('displayNowReplace'),
     barLabel: t('pageProgressLabel'),

@@ -1490,6 +1490,15 @@
   "settingsPageBar": {
     "message": "Mostra la barra di traduzione della pagina"
   },
+  "settingsPageBarDescription": {
+    "message": "Se disattivato, i normali messaggi di avanzamento e completamento restano nascosti. Gli errori che richiedono attenzione continuano a essere mostrati."
+  },
+  "pageBarHide": {
+    "message": "Nascondi la barra di traduzione della pagina"
+  },
+  "pageBarHidden": {
+    "message": "Barra di traduzione della pagina nascosta. Puoi riattivarla nelle Impostazioni."
+  },
   "translationRevealLabel": {
     "message": "Come appaiono le traduzioni della pagina"
   },

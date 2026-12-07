@@ -40,6 +40,8 @@ const labels = {
   selectionCopied: 'コピーしました',
   selectionCopyFailed: 'コピーできませんでした。訳文を選んでコピーしてください。',
   close: '閉じる',
+  barHide: 'ページ翻訳バーを隠す',
+  barHidden: 'ページ翻訳バーを隠しました。設定で再表示できます。',
   bilingualOn: 'このサイトの表示を対訳にしました。',
   replaceOn: 'このサイトの表示を置換にしました。',
   barLabel: '翻訳の進み具合',
@@ -4823,8 +4825,8 @@ describe('page session', () => {
 
     const close = uiShadow(bar)?.querySelector<HTMLButtonElement>('.close');
     expect(close).toBeInstanceOf(HTMLButtonElement);
-    expect(close?.getAttribute('aria-label')).toBe(labels.close);
-    expect(close?.title).toBe(labels.close);
+    expect(close?.getAttribute('aria-label')).toBe(labels.barHide);
+    expect(close?.title).toBe(labels.barHide);
 
     // A synthetic click from page script cannot dismiss the extension's own bar.
     close?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
@@ -4837,6 +4839,7 @@ describe('page session', () => {
     expect(bar.style.display).toBe('none');
     expect(document.documentElement.style.paddingTop).toBe('');
     expect(dismissals).toBe(1);
+    expect(document.querySelector('sakutto-status')?.textContent).toBe(labels.barHidden);
 
     // The same run keeps painting after the dismissal; neither its progress nor the
     // final state may bring the bar back.
@@ -4918,6 +4921,7 @@ describe('page session', () => {
     if (!bar) throw new Error('missing bar');
     expect(bar.hidden).toBe(false);
     expect(uiShadow(bar)?.textContent).toContain(labels.engineFailed);
+    expect(uiShadow(bar)?.querySelector<HTMLButtonElement>('.close')?.hidden).toBe(true);
     expect(document.documentElement.style.paddingTop).toBe('40px');
   });
 
@@ -4946,6 +4950,7 @@ describe('page session', () => {
     const bar = document.querySelector<HTMLElement>('sakutto-bar');
     expect(bar?.hidden).toBe(false);
     expect(uiShadow(bar)?.textContent).toContain('翻訳できない箇所が 1 件残っています。');
+    expect(uiShadow(bar)?.querySelector<HTMLButtonElement>('.close')?.hidden).toBe(true);
   });
 });
 

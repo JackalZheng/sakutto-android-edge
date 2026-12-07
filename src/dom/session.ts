@@ -3636,6 +3636,7 @@ export class PageSession {
   private dismissBar(): void {
     this.prefs = { ...this.prefs, showPageBar: false };
     this.overlay.hideBar();
+    this.overlay.showStatus(this.labels.barHidden);
     void this.onBarDismiss?.();
   }
 
@@ -3800,7 +3801,8 @@ export class PageSession {
     } else {
       delete root.dataset.sakuttoRate;
     }
-    if (this.prefs.showPageBar === false && !this.barRequired(view)) {
+    const required = this.barRequired(view);
+    if (this.prefs.showPageBar === false && !required) {
       this.overlay.hideBar();
       return;
     }
@@ -3809,6 +3811,7 @@ export class PageSession {
       original: this.labels.barOriginal,
       always: view.auto === 'always' ? this.labels.barAlwaysOn : this.labels.barAlways,
       alwaysEnabled: view.auto !== 'always',
+      closable: !required,
     });
   }
 
