@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { classifyChanges } from '../scripts/ci-changed';
+import { classifyChanges, classifyNameStatus, parseNameStatus } from '../scripts/ci-changed';
 import { normalizeEol } from './support/eol';
 
 describe('CI change scope', () => {
@@ -92,5 +92,55 @@ describe('CI change scope', () => {
       code: true,
       bundle: false,
     });
+  });
+
+  it('requires a new changeset when package files change', () => {
+    expect(
+      classifyNameStatus(parseNameStatus(['M\tpackages/core/src/index.ts'])).needsChangeset,
+    ).toBe(true);
+  });
+
+  it('accepts a newly added changeset for package changes', () => {
+    expect(
+      classifyNameStatus(
+        parseNameStatus(['M\tpackages/core/src/index.ts', 'A\t.changeset/calm-pandas-smile.md']),
+      ).needsChangeset,
+    ).toBe(false);
+  });
+
+  it('does not count the changeset README, config, or an existing changeset', () => {
+    expect(
+      classifyNameStatus(
+        parseNameStatus([
+          'M\tpackages/core/src/index.ts',
+          'A\t.changeset/README.md',
+          'M\t.changeset/config.json',
+          'M\t.changeset/existing.md',
+        ]),
+      ).needsChangeset,
+    ).toBe(true);
+  });
+
+  it('does not require a changeset outside packages', () => {
+    expect(
+      classifyNameStatus(parseNameStatus(['M\tsrc/entrypoints/background.ts'])).needsChangeset,
+    ).toBe(false);
+  });
+
+  it('uses the new path of a renamed package file', () => {
+    expect(parseNameStatus(['R100\tpackages/core/src/old.ts\tpackages/core/src/new.ts'])).toEqual([
+      { status: 'R100', path: 'packages/core/src/new.ts' },
+    ]);
+  });
+
+  it('wires the changeset requirement into pull request CI', () => {
+    const workflow = normalizeEol(
+      readFileSync(new URL('../.github/workflows/ci.yml', import.meta.url), 'utf8'),
+    );
+    expect(workflow).toContain('git diff --name-status "$BASE_SHA" HEAD');
+    expect(workflow).toContain('node scripts/ci-changed.ts --name-status --stdin');
+    expect(workflow).toContain(
+      "github.event_name == 'pull_request' && steps.scope.outputs.changeset == 'true'",
+    );
   });
 });

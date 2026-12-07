@@ -18,6 +18,17 @@ export interface ChangeScope {
   bundle: boolean;
 }
 
+export interface ChangedFile {
+  status: string;
+  path: string;
+}
+
+export interface ChangesetScope extends ChangeScope {
+  needsChangeset: boolean;
+}
+
+const CHANGESET_IGNORED = new Set(['.changeset/README.md', '.changeset/config.json']);
+
 function isBundleInput(file: string): boolean {
   return (
     file.startsWith('scripts/wllama/') ||
@@ -43,7 +54,32 @@ export function classifyChanges(files: readonly string[]): ChangeScope {
   return { wllama, code, bundle };
 }
 
-function filesFrom(args: readonly string[]): string[] {
+function isChangesetFile(path: string): boolean {
+  return path.startsWith('.changeset/') && path.endsWith('.md') && !CHANGESET_IGNORED.has(path);
+}
+
+export function parseNameStatus(lines: readonly string[]): ChangedFile[] {
+  return lines
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0)
+    .map((line) => {
+      const [status, ...paths] = line.split('\t');
+      const path = paths.at(-1) ?? '';
+      if (status === undefined || path === '') {
+        throw new Error(`invalid --name-status line: ${line}`);
+      }
+      return { status, path };
+    });
+}
+
+export function classifyNameStatus(files: readonly ChangedFile[]): ChangesetScope {
+  const scope = classifyChanges(files.map((file) => file.path));
+  const changesLibrary = files.some((file) => file.path.startsWith('packages/'));
+  const addsChangeset = files.some((file) => file.status === 'A' && isChangesetFile(file.path));
+  return { ...scope, needsChangeset: changesLibrary && !addsChangeset };
+}
+
+function linesFrom(args: readonly string[]): string[] {
   if (args[0] === '--stdin') {
     return readFileSync(0, 'utf8')
       .split('\n')
@@ -60,6 +96,16 @@ function isDirectRun(): boolean {
 }
 
 if (isDirectRun()) {
-  const scope = classifyChanges(filesFrom(process.argv.slice(2)));
-  process.stdout.write(`wllama=${scope.wllama}\ncode=${scope.code}\nbundle=${scope.bundle}\n`);
+  const args = process.argv.slice(2);
+  const nameStatus = args[0] === '--name-status';
+  const lines = linesFrom(nameStatus ? args.slice(1) : args);
+  if (nameStatus) {
+    const scope = classifyNameStatus(parseNameStatus(lines));
+    process.stdout.write(
+      `wllama=${scope.wllama}\ncode=${scope.code}\nbundle=${scope.bundle}\nchangeset=${scope.needsChangeset}\n`,
+    );
+  } else {
+    const scope = classifyChanges(lines);
+    process.stdout.write(`wllama=${scope.wllama}\ncode=${scope.code}\nbundle=${scope.bundle}\n`);
+  }
 }
