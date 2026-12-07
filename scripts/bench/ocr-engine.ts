@@ -141,7 +141,11 @@ function makeRunner(det: ort.InferenceSession, rec: ort.InferenceSession): OcrRu
     },
     recognize: async (input) => {
       const output = await run(rec, input);
-      if (output.dims.length !== 3 || output.dims[0] !== 1 || output.dims[2] !== 18710) {
+      if (
+        output.dims.length !== 3 ||
+        output.dims[0] !== input.dims[0] ||
+        output.dims[2] !== 18710
+      ) {
         throw new Error('Unexpected recognizer output: [' + output.dims.join(',') + ']');
       }
       return output;

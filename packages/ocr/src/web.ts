@@ -138,7 +138,7 @@ function makeRunner(ort: OrtModule, det: OrtSession, rec: OrtSession): OcrRunner
       throwIfOcrAborted(signal);
       if (
         output.dims.length !== 3 ||
-        output.dims[0] !== 1 ||
+        output.dims[0] !== input.dims[0] ||
         output.dims[2] !== OCR_CHARSET.classes
       ) {
         throw new Error(`Unexpected recognizer output shape [${output.dims.join(',')}]`);
