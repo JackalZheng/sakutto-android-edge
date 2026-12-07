@@ -330,6 +330,13 @@ input[type='range']:focus-visible::-moz-range-thumb {
   color: var(--opt-muted);
 }
 
+.link-row-trailing {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
 .inline-link {
   color: var(--accent-strong);
   font-weight: 400;

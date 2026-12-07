@@ -1886,5 +1886,22 @@
   },
   "optionsOpen": {
     "message": "打开"
+  },
+  "developerHeading": {
+    "message": "开发者"
+  },
+  "developerFeedbackHeading": {
+    "message": "反馈"
+  },
+  "developerFeedbackIssue": {
+    "message": "GitHub Issue"
+  },
+  "developerFeedbackNote": {
+    "message": "如需报告问题或提出建议，欢迎通过 $ISSUE$、X 私信，或发布关于 Sakutto 的帖子联系我们。",
+    "placeholders": {
+      "issue": {
+        "content": "$1"
+      }
+    }
   }
 }

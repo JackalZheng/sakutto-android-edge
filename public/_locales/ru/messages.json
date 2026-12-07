@@ -1886,5 +1886,22 @@
   },
   "optionsOpen": {
     "message": "Открыть"
+  },
+  "developerHeading": {
+    "message": "Разработчик"
+  },
+  "developerFeedbackHeading": {
+    "message": "Обратная связь"
+  },
+  "developerFeedbackIssue": {
+    "message": "GitHub Issue"
+  },
+  "developerFeedbackNote": {
+    "message": "Ошибки и пожелания можно присылать через $ISSUE$, в личные сообщения в X или в публикации о Sakutto в X.",
+    "placeholders": {
+      "issue": {
+        "content": "$1"
+      }
+    }
   }
 }

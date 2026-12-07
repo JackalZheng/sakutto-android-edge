@@ -1886,5 +1886,22 @@
   },
   "optionsOpen": {
     "message": "Mở"
+  },
+  "developerHeading": {
+    "message": "Nhà phát triển"
+  },
+  "developerFeedbackHeading": {
+    "message": "Phản hồi"
+  },
+  "developerFeedbackIssue": {
+    "message": "GitHub Issue"
+  },
+  "developerFeedbackNote": {
+    "message": "Để báo lỗi hoặc gửi yêu cầu, hãy thoải mái mở một $ISSUE$, gửi DM trên X, hoặc đăng bài về Sakutto trên X.",
+    "placeholders": {
+      "issue": {
+        "content": "$1"
+      }
+    }
   }
 }

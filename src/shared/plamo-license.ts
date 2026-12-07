@@ -8,9 +8,13 @@ export const PLAMO_OFFICIAL_LINKS = {
   licenseEn: 'https://plamo.preferredai.jp/info/plamo-community-license-en',
 } as const;
 
-/** The extension's own pages: the privacy policy and the source repository. */
+/** The extension's own pages and public contact links. */
 export const PROJECT_LINKS = {
   privacy: 'https://jammaru.com/sakutto/privacy/',
   source: 'https://github.com/jammaru/sakutto',
+  issues: 'https://github.com/jammaru/sakutto/issues',
+  developerX: 'https://x.com/jammaru_lab',
   localServerDocs: 'https://github.com/jammaru/sakutto/blob/main/docs/design/mlx-backend.md',
 } as const;
+
+export const DEVELOPER_X_HANDLE = '@jammaru_lab';
