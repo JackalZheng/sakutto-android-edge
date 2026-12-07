@@ -1495,6 +1495,9 @@
   "translationPopupSizeLabel": {
     "message": "翻訳ポップアップの文字サイズ"
   },
+  "settingsPageBar": {
+    "message": "ページ翻訳バーを表示"
+  },
   "translationRevealLabel": {
     "message": "訳文の表示方法"
   },

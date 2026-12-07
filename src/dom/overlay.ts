@@ -664,6 +664,8 @@ export class PageOverlay {
   private readonly barText: HTMLElement;
   private readonly barOriginal: HTMLButtonElement;
   private readonly barAlways: HTMLButtonElement;
+  private readonly barClose: HTMLButtonElement;
+  private onBarClose: () => void = () => undefined;
   private readonly folderEnableHost: HTMLElement;
   private readonly folderEnableShadow: ShadowRoot;
   private readonly folderEnableHint: HTMLElement;
@@ -869,7 +871,19 @@ export class PageOverlay {
       event.stopPropagation();
       this.onAlways();
     });
-    actions.append(this.barOriginal, this.barAlways);
+    this.barClose = doc.createElement('button');
+    this.barClose.type = 'button';
+    this.barClose.className = 'close';
+    this.barClose.textContent = '×';
+    this.barClose.setAttribute('aria-label', this.labels.close);
+    this.barClose.title = this.labels.close;
+    this.barClose.addEventListener('click', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      if (!event.isTrusted) return;
+      this.onBarClose();
+    });
+    actions.append(this.barOriginal, this.barAlways, this.barClose);
     row.append(this.barText, actions);
     shadow.append(style, row);
     doc.documentElement.append(this.bar);
@@ -929,6 +943,10 @@ export class PageOverlay {
     this.onAlways = actions.onAlways;
   }
 
+  setOnBarClose(handler: () => void): void {
+    this.onBarClose = handler;
+  }
+
   setOnClose(handler: () => void): void {
     this.onClose = handler;
   }
@@ -949,6 +967,8 @@ export class PageOverlay {
     this.popKicker.textContent = labels.selectionTitle;
     this.popCard.setAttribute('aria-label', labels.selectionTitle);
     this.popButton.textContent = labels.close;
+    this.barClose.setAttribute('aria-label', labels.close);
+    this.barClose.title = labels.close;
     this.resetCopyFeedback();
     this.iconButton.setAttribute('aria-label', labels.selectionIcon);
     this.iconButton.title = labels.selectionIcon;

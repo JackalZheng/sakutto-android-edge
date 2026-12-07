@@ -1487,6 +1487,9 @@
   "translationPopupSizeLabel": {
     "message": "Taille du texte des fenêtres de traduction"
   },
+  "settingsPageBar": {
+    "message": "Afficher la barre de traduction de la page"
+  },
   "translationRevealLabel": {
     "message": "Affichage des traductions de la page"
   },

@@ -1487,6 +1487,9 @@
   "translationPopupSizeLabel": {
     "message": "ขนาดตัวอักษรของป๊อปอัปแปล"
   },
+  "settingsPageBar": {
+    "message": "แสดงแถบแปลหน้าเว็บ"
+  },
   "translationRevealLabel": {
     "message": "วิธีแสดงคำแปลของหน้าเว็บ"
   },

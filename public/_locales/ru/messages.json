@@ -1487,6 +1487,9 @@
   "translationPopupSizeLabel": {
     "message": "Размер текста во всплывающих окнах перевода"
   },
+  "settingsPageBar": {
+    "message": "Показывать панель перевода страницы"
+  },
   "translationRevealLabel": {
     "message": "Как появляется перевод страницы"
   },

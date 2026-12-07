@@ -1487,6 +1487,9 @@
   "translationPopupSizeLabel": {
     "message": "Cỡ chữ trong cửa sổ dịch"
   },
+  "settingsPageBar": {
+    "message": "Hiển thị thanh dịch trang"
+  },
   "translationRevealLabel": {
     "message": "Cách hiển thị bản dịch của trang"
   },

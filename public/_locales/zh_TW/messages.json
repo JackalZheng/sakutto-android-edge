@@ -1487,6 +1487,9 @@
   "translationPopupSizeLabel": {
     "message": "翻譯彈窗文字大小"
   },
+  "settingsPageBar": {
+    "message": "顯示頁面翻譯列"
+  },
   "translationRevealLabel": {
     "message": "頁面譯文的顯示方式"
   },

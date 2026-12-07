@@ -7,7 +7,7 @@ import { isTargetLanguage } from '@/shared/languages';
 import { FOLDER_PERMISSION_ERROR } from '@/engine/model/folder-permission';
 import { sharedFolderNeedsUserAction } from '@/shared/engine-status';
 import { isModelProgressMessage, requestEngineStatus } from '@/shared/messages';
-import { loadSettings } from '@/shared/storage';
+import { loadSettings, saveSettings } from '@/shared/storage';
 import { translateViaBackground } from '@/shared/translation-client';
 
 function overlayLabels(): OverlayLabels {
@@ -71,6 +71,9 @@ const session = new PageSession(document, {
     { host: 'sample', auto: 'ask' },
     'sample',
   ),
+  onBarDismiss: () => {
+    void saveSettings({ showPageBar: false });
+  },
 });
 
 browser.runtime.onMessage.addListener((message) => {

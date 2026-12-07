@@ -1487,6 +1487,9 @@
   "translationPopupSizeLabel": {
     "message": "翻译弹窗文字大小"
   },
+  "settingsPageBar": {
+    "message": "显示页面翻译栏"
+  },
   "translationRevealLabel": {
     "message": "页面译文的显示方式"
   },

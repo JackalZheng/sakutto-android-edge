@@ -94,6 +94,21 @@
     </div>
   </div>
 
+  <label class="setting" data-sakutto="page-bar">
+    <span class="setting-text">
+      <span class="setting-label">{t('settingsPageBar')}</span>
+    </span>
+    <input
+      class="switch"
+      type="checkbox"
+      role="switch"
+      data-sakutto="page-bar-switch"
+      checked={settings.showPageBar}
+      onchange={(event) =>
+        onChange({ showPageBar: (event.currentTarget as HTMLInputElement).checked })}
+    />
+  </label>
+
   <div class="setting">
     <div class="setting-text">
       <label class="setting-label" for="sakutto-pace">{t('paceLabel')}</label>

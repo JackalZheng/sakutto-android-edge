@@ -1487,6 +1487,9 @@
   "translationPopupSizeLabel": {
     "message": "Ukuran teks popup terjemahan"
   },
+  "settingsPageBar": {
+    "message": "Tampilkan bilah terjemahan halaman"
+  },
   "translationRevealLabel": {
     "message": "Cara terjemahan halaman ditampilkan"
   },

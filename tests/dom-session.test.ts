@@ -23,7 +23,7 @@ import {
 } from '@/dom/session';
 import { CAPTION_PLAYHEAD_PRIORITY } from '@/captions/engine';
 import { CaptionOverlay } from '@/captions/overlay';
-import { abortError, modelChangedError } from '@sakutto/core/engine/errors';
+import { EngineError, abortError, modelChangedError } from '@sakutto/core/engine/errors';
 import { JobScheduler } from '@sakutto/core/engine/queue/scheduler';
 import type { TranslateOptions } from '@sakutto/core/engine/types';
 
@@ -51,6 +51,8 @@ const labels = {
   barOriginal: '原文に戻す',
   barAlways: 'このサイトを常に翻訳します',
   barAlwaysOn: 'このサイトは常に翻訳します。',
+  engineFailed:
+    'ローカルサーバーでは翻訳できませんでした。設定を開いてください。原文のままにしています。',
 };
 
 function preferences(overrides: Partial<SessionPreferences> = {}): SessionPreferences {
@@ -121,6 +123,7 @@ function start(
   engine: PageEngine,
   overrides: Partial<SessionPreferences> = {},
   onPopupWidth?: (widthEm: number) => void,
+  onBarDismiss?: () => void,
 ): PageSession {
   const session = new PageSession(doc, {
     engine,
@@ -129,6 +132,7 @@ function start(
     scheduleFrame: (callback) => callback(),
     debounceMs: 20,
     ...(onPopupWidth ? { onPopupWidth } : {}),
+    ...(onBarDismiss ? { onBarDismiss } : {}),
   });
   sessions.push(session);
   return session;
@@ -4780,6 +4784,168 @@ describe('page session', () => {
     expect(document.querySelector('sakutto-bar') instanceof HTMLElement).toBe(true);
     expect((document.querySelector('sakutto-bar') as HTMLElement).hidden).toBe(true);
     expect(document.documentElement.style.paddingTop).toBe('');
+  });
+
+  it('closes the page bar and remembers the choice for later runs', async () => {
+    document.documentElement.lang = 'en';
+    document.body.innerHTML = '<p>Hello world</p>';
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let dismissals = 0;
+    const session = start(
+      document,
+      engineOf(async function* (segments) {
+        for (const segment of segments) {
+          yield { id: segment.id, textDelta: '訳', engine: 'plamo' as const };
+        }
+        await gate;
+        for (const segment of segments) {
+          yield { id: segment.id, final: `訳:${segment.text}`, engine: 'plamo' as const };
+        }
+      }),
+      {},
+      undefined,
+      () => {
+        dismissals += 1;
+      },
+    );
+
+    const running = session.translate();
+    const bar = document.querySelector<HTMLElement>('sakutto-bar');
+    if (!bar) throw new Error('missing bar');
+    await vi.waitFor(() => {
+      expect(session.state().pending).toBeGreaterThan(0);
+      expect(bar.hidden).toBe(false);
+    });
+    expect(document.documentElement.style.paddingTop).toBe('40px');
+
+    const close = uiShadow(bar)?.querySelector<HTMLButtonElement>('.close');
+    expect(close).toBeInstanceOf(HTMLButtonElement);
+    expect(close?.getAttribute('aria-label')).toBe(labels.close);
+    expect(close?.title).toBe(labels.close);
+
+    // A synthetic click from page script cannot dismiss the extension's own bar.
+    close?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(bar.hidden).toBe(false);
+
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true });
+    Object.defineProperty(click, 'isTrusted', { value: true });
+    close?.dispatchEvent(click);
+    expect(bar.hidden).toBe(true);
+    expect(bar.style.display).toBe('none');
+    expect(document.documentElement.style.paddingTop).toBe('');
+    expect(dismissals).toBe(1);
+
+    // The same run keeps painting after the dismissal; neither its progress nor the
+    // final state may bring the bar back.
+    release();
+    await running;
+    await session.whenIdle();
+    expect(document.body.textContent).toContain('訳:Hello world');
+    expect(bar.hidden).toBe(true);
+    expect(document.documentElement.style.paddingTop).toBe('');
+
+    // A later run on this page keeps the saved choice instead of re-enabling the bar.
+    session.restore();
+    await session.translate();
+    await session.whenIdle();
+    expect(bar.hidden).toBe(true);
+    expect(document.documentElement.style.paddingTop).toBe('');
+  });
+
+  it('suppresses normal progress on a page where the bar is turned off', async () => {
+    document.documentElement.lang = 'en';
+    document.body.innerHTML = '<p>Hello world</p>';
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const session = start(
+      document,
+      engineOf(async function* (segments) {
+        for (const segment of segments) {
+          yield { id: segment.id, textDelta: '訳', engine: 'plamo' as const };
+        }
+        await gate;
+        for (const segment of segments) {
+          yield { id: segment.id, final: `訳:${segment.text}`, engine: 'plamo' as const };
+        }
+      }),
+      { showPageBar: false },
+    );
+
+    const running = session.translate();
+    const bar = document.querySelector<HTMLElement>('sakutto-bar');
+    if (!bar) throw new Error('missing bar');
+    await vi.waitFor(() => {
+      expect(session.state().pending).toBeGreaterThan(0);
+    });
+    expect(bar.hidden).toBe(true);
+    expect(document.documentElement.style.paddingTop).toBe('');
+
+    release();
+    await running;
+    await session.whenIdle();
+    expect(bar.hidden).toBe(true);
+    expect(document.documentElement.style.paddingTop).toBe('');
+
+    // Turning the switch back on brings the finished bar back without a new run.
+    session.setPreferences(preferences({ showPageBar: true }));
+    expect(bar.hidden).toBe(false);
+    expect(document.documentElement.style.paddingTop).toBe('40px');
+  });
+
+  it('still shows engine errors when the normal bar is turned off', async () => {
+    document.documentElement.lang = 'en';
+    document.body.innerHTML = '<p>Hello world</p>';
+    const session = start(
+      document,
+      {
+        async *translate() {
+          throw new EngineError('server-unavailable', 'The local server is down.');
+          yield { id: 'unused', final: '', engine: 'plamo' as const };
+        },
+      },
+      { showPageBar: false, engineSource: 'local-server' },
+    );
+
+    await session.translate();
+    await session.whenIdle();
+
+    const bar = document.querySelector<HTMLElement>('sakutto-bar');
+    if (!bar) throw new Error('missing bar');
+    expect(bar.hidden).toBe(false);
+    expect(uiShadow(bar)?.textContent).toContain(labels.engineFailed);
+    expect(document.documentElement.style.paddingTop).toBe('40px');
+  });
+
+  it('still shows a partial result that needs attention when the bar is turned off', async () => {
+    document.documentElement.lang = 'en';
+    document.body.innerHTML = `
+      <p id="ok">Readable sentence</p>
+      <p id="odd">This paragraph never translates</p>
+    `;
+    const session = start(
+      document,
+      engineOf(async function* (segments) {
+        for (const segment of segments) {
+          if (segment.text.includes('never translates')) throw new Error('model failed');
+          yield { id: segment.id, final: `訳:${segment.text}`, engine: 'plamo' as const };
+        }
+      }),
+      { showPageBar: false },
+    );
+
+    await session.translate();
+    await session.whenIdle();
+
+    expect(session.state().pending).toBe(0);
+    expect(session.state().skipped).toBe(1);
+    const bar = document.querySelector<HTMLElement>('sakutto-bar');
+    expect(bar?.hidden).toBe(false);
+    expect(uiShadow(bar)?.textContent).toContain('翻訳できない箇所が 1 件残っています。');
   });
 });
 

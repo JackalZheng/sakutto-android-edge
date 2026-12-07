@@ -1487,6 +1487,9 @@
   "translationPopupSizeLabel": {
     "message": "번역 팝업 글자 크기"
   },
+  "settingsPageBar": {
+    "message": "페이지 번역 표시줄 표시"
+  },
   "translationRevealLabel": {
     "message": "페이지 번역문 표시 방식"
   },
