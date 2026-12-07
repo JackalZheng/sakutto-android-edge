@@ -58,6 +58,18 @@ export const BENCH_PAGES: readonly BenchPage[] = [
     stresses:
       'Blocks that mount after first paint, then a pushState link. Isolates rescanning, the mutation observer and whether late blocks reuse a warm runtime. Declares a 3 s settle window so the late blocks count toward completion.',
   },
+  {
+    name: 'table-and-links',
+    file: 'table-and-links.html',
+    stresses:
+      'A 40-row service directory table with inline code/links and repeated short labels (Docs, API, Status). Isolates batch packing, placeholder overhead, and single-word label quality.',
+  },
+  {
+    name: 'huge-1200-blocks',
+    file: 'huge-1200-blocks.html',
+    stresses:
+      'A 100-section synthetic manual with over 1,200 blocks. Isolates viewport-first prioritization, DOM scan slicing, scroll-jump cancellation, and long-document memory stability.',
+  },
 ];
 
 export const BENCH_PAGE_NAMES: readonly string[] = BENCH_PAGES.map((page) => page.name);
