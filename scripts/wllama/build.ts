@@ -113,6 +113,10 @@ const PATCH_MARKERS: ReadonlyArray<readonly [string, string]> = [
     'llama.cpp/tools/server/server-context.cpp',
     'task->is_stateless() || !task->params.cache_prompt',
   ],
+  [
+    'llama.cpp/tools/server/server-context.cpp',
+    'slot.mem.seq_cp(best_other->id, slot.id, 0, best_common);',
+  ],
   ['llama.cpp/src/llama-vocab.cpp', 'std::unordered_map<std::string, piece_info> pieces;'],
   ['llama.cpp/src/llama-vocab.cpp', 'std::vector<std::array<int32_t, 4>> table_;'],
   ['cpp/wllama-context.h', 'safe_json_to_str(data_json)'],

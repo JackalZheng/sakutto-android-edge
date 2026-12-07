@@ -863,6 +863,40 @@ local emsdk 4.0.20 and the flags of the Docker recipe.
 - Firefox, and any GPU other than this one. The change is in the CPU-side code that hands a
   result to JavaScript.
 
+## Shared prompt prefixes in unified KV
+
+`0019-webgpu-shared-prefix-kv.patch` changes `llama.cpp/tools/server/server-context.cpp`.
+
+Multi-slot translation sends the same PFML3 header in every request. Patch 0005 turns the
+server prompt cache off because restoring it reads KV cells back from WebGPU, so without this
+patch every slot evaluated that header again.
+
+### What the patch changes
+
+- When a completion slot starts without reusable state, it scans the other active completion
+  slots for the longest common token prefix that is already present in the unified KV cache.
+  Multimodal prompts, decision tasks, aLoRA invocations, shared child prompts, empty donors,
+  and donor memory whose positions do not start at zero are excluded.
+- The longest match of at least four tokens is shared with `seq_cp`. In a unified KV cache the
+  source and destination sequences use the same stream, so this updates cell metadata only:
+  there is no GPU-to-CPU readback, no KV data copy, and no extra VRAM.
+- The copied length is capped one token before the end of the new prompt, so every slot still
+  evaluates at least one token and produces its own prompt logits.
+
+### Measurements (2026-12-07)
+
+T4 WebGPU, the real 0.8B model, sixteen slots, three samples per fixture. Median full-page
+time fell by 5.7% on `long-article` (6625 ms to 6250 ms), 12.4% on `many-cards` (3225 ms to
+2825 ms), 10.5% on `model-card-sidebar` (2625 ms to 2350 ms), and 8.5% on `mixed-ui`
+(2050 ms to 1875 ms). The other four fixtures were between 1.0% faster and 0.5% slower. All
+eight fixtures translated every block with consistent output. Pages with a user context or a
+glossary share a longer prefix and benefit more.
+
+### What was not measured
+
+- Firefox, the CPU tier, non-NVIDIA GPUs, and output equality beyond the fixture comparison
+  above. The mechanism does not change the tokens or the attention arithmetic.
+
 ## Compatibility builds
 
 `needCompat()` (missing JSPI or memory64) selects the compat files automatically. The compat build
