@@ -4,7 +4,7 @@ import { MAX_OCR_DIMENSION, MAX_OCR_PIXELS } from '@/engine/offscreen/protocol';
 import type { ExportTextLine } from '@/pdf/export';
 import { renderPage, type PdfPage } from '@/pdf/extract';
 import { paintedScriptLines, scriptLineNodes, wrapScriptRuns } from '@/pdf/inline-script';
-import { rasterizeStage } from '@/pdf/raster-export';
+import { paintedSourceEdges, rasterizeStage } from '@/pdf/raster-export';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -17,6 +17,7 @@ describe('rasterizeStage translation layers', () => {
     const cover = document.createElement('div');
     cover.className = 'sakutto-cover';
     cover.style.cssText = 'left:5px;top:10px;width:90px;height:36px';
+    paintedSourceEdges.set(cover, [{ x: 95, y: 12, width: 2, height: 8 }]);
     stage.append(cover);
 
     const runs = wrapScriptRuns(
@@ -48,6 +49,8 @@ describe('rasterizeStage translation layers', () => {
       fontBoundingBoxDescent: 2,
     }));
     const draw = vi.fn<(text: string, x: number, y: number, font: string) => void>();
+    const rect = vi.fn();
+    const fillRect = vi.fn();
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
       get font() {
         return font;
@@ -59,10 +62,10 @@ describe('rasterizeStage translation layers', () => {
       restore: vi.fn(),
       translate: vi.fn(),
       beginPath: vi.fn(),
-      rect: vi.fn(),
+      rect,
       clip: vi.fn(),
       drawImage: vi.fn(),
-      fillRect: vi.fn(),
+      fillRect,
       measureText: measure,
       fillText: (text: string, x: number, y: number) => draw(text, x, y, font),
     } as unknown as CanvasRenderingContext2D);
@@ -78,6 +81,16 @@ describe('rasterizeStage translation layers', () => {
       onTextLine: record,
     });
 
+    expect(fillRect.mock.calls).toEqual([
+      [0, 0, 100, 100],
+      [0, 0, 90, 36],
+      [95, 12, 2, 8],
+    ]);
+    expect(rect.mock.calls).toEqual([
+      [0, 0, 100, 100],
+      [0, 0, 90, 36],
+      [0, 0, 90, 36],
+    ]);
     expect(draw.mock.calls).toEqual([
       ['X', 0, 9, 'normal 400 10.000px sans-serif'],
       ['i, j', 5, 10.8, 'normal 400 7.000px sans-serif'],

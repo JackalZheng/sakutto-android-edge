@@ -7,6 +7,7 @@ import {
   type ReaderLabels,
 } from '@/pdf/reader';
 import type { PdfDocument, PdfPage } from '@/pdf/extract';
+import { paintedSourceEdges } from '@/pdf/raster-export';
 import type { PdfEngine } from '@/pdf/session';
 import { ocrPageTimeoutMs } from '@/engine/offscreen/protocol';
 import type { OcrResult } from '@sakutto/ocr/types';
@@ -1577,6 +1578,93 @@ describe('PdfReader viewport observer', () => {
     expect(original.width).toBeGreaterThan(0);
 
     reader.destroy();
+  });
+
+  it('places source edge strips at the same coordinates used by PDF export', async () => {
+    vi.stubGlobal('IntersectionObserver', FakeIntersectionObserver);
+    vi.stubGlobal('ResizeObserver', FakeResizeObserver);
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      setTransform: () => undefined,
+      fillRect: () => undefined,
+      measureText: (text: string) => ({ width: text.length * 6 }),
+    } as unknown as CanvasRenderingContext2D);
+    const page: PdfPage = {
+      ...fakePage({ count: 0 }),
+      getViewport: ({ scale }) => ({
+        width: 612 * scale,
+        height: 792 * scale,
+        transform: [scale, 0, 0, -scale, 0, 792 * scale],
+      }),
+      getTextContent: async () => ({
+        items: [
+          ['Left column prose extends a little past the cutoff.', 79.2, 620, 224.04],
+          ['The following sentence continues at the same width.', 79.2, 608, 224.04],
+          ['Right column prose begins well inside its column.', 322, 620, 218],
+          ['The second line of the right column ends here.', 322, 608, 218],
+        ].map(([str, x, y, width]) => ({
+          str: String(str),
+          transform: [10, 0, 0, 10, Number(x), Number(y)],
+          width: Number(width),
+          height: 10,
+          fontName: 'F1',
+        })),
+        styles: {},
+      }),
+    };
+    const root = document.createElement('div');
+    Object.defineProperty(root, 'clientWidth', { value: 750 });
+    document.body.append(root);
+    const reader = new PdfReader(root, [{ index: 0, width: 612, height: 792 }], {
+      document: {
+        numPages: 1,
+        getPage: async () => page,
+        getMetadata: async () => null,
+        destroy: async () => undefined,
+      },
+      engine: {
+        async *translate(segments) {
+          for (const segment of segments) yield { id: segment.id, final: '翻訳された段落です。' };
+        },
+      },
+      labels,
+      targetLanguage: 'ja',
+      form: 'plain',
+      ops: {},
+      onProgress: () => undefined,
+    });
+    try {
+      reader.start();
+      const host = pageHost(root, 0);
+      intersect(host, 20);
+      await vi.waitFor(() => {
+        expect(host.querySelectorAll('.sakutto-cover[data-state="done"]')).toHaveLength(2);
+      });
+      const [left, right] = host.querySelectorAll<HTMLElement>('.sakutto-cover');
+      const background = left?.previousElementSibling;
+      if (!left || !right || !(background instanceof HTMLElement)) {
+        throw new Error('expected covers for both columns');
+      }
+      expect(background.className).toBe('sakutto-cover-background');
+      const strips = [...background.querySelectorAll<HTMLElement>('div')];
+      const patches = paintedSourceEdges.get(left);
+      expect(strips).toHaveLength(2);
+      expect(patches).toHaveLength(2);
+      for (const [index, strip] of strips.entries()) {
+        const patch = patches?.[index];
+        expect(
+          Number.parseFloat(background.style.left) + Number.parseFloat(strip.style.left),
+        ).toBeCloseTo(patch?.x ?? NaN, 2);
+        expect(
+          Number.parseFloat(background.style.top) + Number.parseFloat(strip.style.top),
+        ).toBeCloseTo(patch?.y ?? NaN, 2);
+        expect(Number.parseFloat(strip.style.width)).toBeCloseTo(patch?.width ?? NaN, 2);
+        expect(Number.parseFloat(strip.style.height)).toBeCloseTo(patch?.height ?? NaN, 2);
+      }
+      expect(paintedSourceEdges.has(right)).toBe(false);
+    } finally {
+      reader.destroy();
+      vi.restoreAllMocks();
+    }
   });
 
   it('paints an L-shaped polygon clip-path and inline spacer around a floated badge image', async () => {

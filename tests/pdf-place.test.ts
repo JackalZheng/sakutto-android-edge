@@ -22,6 +22,7 @@ import {
   gutterSliverOverlap,
   placePage,
   resolveOverlaps,
+  sourceEdgePatches,
   verticalCut,
   wrapWidth,
   type PlacedBlock,
@@ -52,6 +53,62 @@ function place(
 }
 
 describe('placePage', () => {
+  it('covers a narrow strip of source ink beyond the left column cap', () => {
+    const pageWidth = 612;
+    const line = lineFrom([piece('The source runs just beyond the cap.', 79.2, 210, 224.04)]);
+    const block: LayoutBlock = {
+      box: line.box,
+      room: line.box,
+      lines: [line],
+      text: line.text,
+      role: 'prose',
+      fontSize: 10,
+      lineHeight: 1.2,
+      align: 'left',
+      bold: false,
+      italic: false,
+      column: 0,
+      advance: line.box.width,
+      writing: 0,
+    };
+    const fit = {
+      fits: true as const,
+      width: 224.04,
+      fontSize: 10,
+      lineHeight: 12,
+      lines: ['翻訳された段落です。'],
+      height: 12,
+      grown: false,
+    };
+    const layout = {
+      ...layoutPage([], undefined, { width: pageWidth }),
+      blocks: [block],
+    };
+    const drawn = drawnBox(block, fit, fit.width, pageWidth);
+    const paint = coverPaintLayout(block, fit.width, drawn, DEFAULT_PAINT_SCALE, pageWidth);
+    expect(paint.x + paint.width).toBeCloseTo(301.88);
+    const [patch] = sourceEdgePatches(block, paint, drawn, layout);
+    expect(patch?.x).toBeCloseTo(301.38);
+    expect(patch?.width).toBeCloseTo(2.36);
+
+    const nextBox = { ...line.box, x: 303.8, width: 60 };
+    const next = { ...block, box: nextBox, column: 1 as const };
+    const withNeighbour = { ...layout, blocks: [block, next] };
+    const [limited] = sourceEdgePatches(block, paint, drawn, withNeighbour);
+    expect(limited?.width).toBeCloseTo(1.92);
+
+    const below = { ...line.box, y: line.box.y + line.box.height + 1 };
+    const [trimmed] = sourceEdgePatches(block, paint, drawn, {
+      ...layout,
+      obstacles: [below],
+    });
+    expect(trimmed?.width).toBeCloseTo(2.36);
+    expect(trimmed && trimmed.y + trimmed.height).toBeCloseTo(below.y - 0.5);
+
+    const figure = { ...nextBox, x: 301.9 };
+    expect(sourceEdgePatches(block, paint, drawn, { ...layout, obstacles: [figure] })).toEqual([]);
+  });
+
   it('fits a two-column page without overlapping boxes', () => {
     const lines = groupLines([
       piece('left top line that fills the column of the page with prose', 40, 100, 240),
