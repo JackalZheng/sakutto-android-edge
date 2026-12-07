@@ -67,10 +67,7 @@ const FOREGROUND_END = 22;
  * still small enough that the reader is waiting for most of the work the hold protects.
  */
 const SMALL_FOREGROUND = 8;
-/**
- * While the foreground is kept apart, other jobs may fill what it left of the first four
- * starts. Once foreground work ends, the slot it used may be handed on as well.
- */
+/** While the foreground is kept apart, other jobs only fill what it left of the first four starts. */
 const HELD_STARTS = 4;
 
 function isForeground(job: Pick<SchedulerJob, 'priority' | 'preempt'>): boolean {
@@ -90,8 +87,6 @@ export class JobScheduler {
   private stageTimer: ReturnType<typeof setTimeout> | null = null;
   /** Jobs and distinct foreground bodies started since the scheduler was idle. */
   private started = 0;
-  private foregroundStarts = 0;
-  private foregroundFinished = 0;
   private readonly foregroundBodies = new Set<object>();
   private holding = true;
 
@@ -211,9 +206,9 @@ export class JobScheduler {
       if (this.foregroundBodies.size > 0) this.holding = false;
       return true;
     }
-    // A slot the foreground never used may be filled inside the first four starts. A slot
-    // a foreground job leaves may be filled too, without opening the rest of the batch.
-    return this.backgroundRunning() < this.backgroundAllowance();
+    // Counting starts, not running jobs: a slot the foreground never used may be filled,
+    // but not one that a finished foreground job has just left.
+    return this.started < HELD_STARTS;
   }
 
   private foregroundRunning(): number {
@@ -224,18 +219,6 @@ export class JobScheduler {
     return count;
   }
 
-  private backgroundRunning(): number {
-    let count = 0;
-    for (const entry of this.active) {
-      if (!isForeground(entry.job)) count += 1;
-    }
-    return count;
-  }
-
-  private backgroundAllowance(): number {
-    return Math.max(0, HELD_STARTS - this.foregroundStarts) + this.foregroundFinished;
-  }
-
   private staging(): boolean {
     return this.stage < START_WIDTHS.length;
   }
@@ -244,7 +227,6 @@ export class JobScheduler {
     if (this.started === 0) this.armStageTimer();
     this.started += 1;
     if (!isForeground(entry.job)) return;
-    this.foregroundStarts += 1;
     // A body split into pieces is still one reader wait. Without an identity, retain the
     // scheduler's original behavior and count each job as a separate body.
     for (const body of entry.job.foregroundBodies ?? [entry]) this.foregroundBodies.add(body);
@@ -294,7 +276,6 @@ export class JobScheduler {
     } catch {
       // Jobs report their own failures; the scheduler only tracks slots.
     } finally {
-      if (isForeground(entry.job)) this.foregroundFinished += 1;
       this.active.delete(entry);
       entry.state = 'finished';
       this.running -= 1;
@@ -310,8 +291,6 @@ export class JobScheduler {
     this.clearStageTimer();
     this.stage = 0;
     this.started = 0;
-    this.foregroundStarts = 0;
-    this.foregroundFinished = 0;
     this.foregroundBodies.clear();
     this.holding = true;
     const waiters = this.idleWaiters;

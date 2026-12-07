@@ -55,7 +55,7 @@ describe('JobScheduler foreground hold', () => {
   });
 
   it.each([6, 7, 8])(
-    'keeps %i foreground bodies ahead of 20 background jobs and reuses slots as they finish',
+    'keeps %i foreground bodies ahead of 20 background jobs until they finish',
     async (foregroundCount) => {
       const scheduler = new JobScheduler(16, 'staged');
       const jobs = heldJobs(scheduler);
@@ -78,12 +78,12 @@ describe('JobScheduler foreground hold', () => {
       expect(backgroundStarted()).toEqual([]);
 
       await jobs.end('foreground-0');
-      expect(backgroundStarted()).toHaveLength(1);
-      expect(scheduler.runningCount).toBe(foregroundCount);
+      expect(backgroundStarted()).toEqual([]);
+      expect(scheduler.runningCount).toBe(foregroundCount - 1);
 
       await jobs.end('foreground-1');
-      expect(backgroundStarted()).toHaveLength(2);
-      expect(scheduler.runningCount).toBe(foregroundCount);
+      expect(backgroundStarted()).toEqual([]);
+      expect(scheduler.runningCount).toBe(foregroundCount - 2);
 
       await jobs.end(...foregroundNames.slice(2));
       expect(backgroundStarted()).toHaveLength(16);

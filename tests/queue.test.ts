@@ -426,7 +426,7 @@ describe('JobScheduler in staged mode', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it('hands small first-screen slots to the page as each foreground job finishes', async () => {
+  it('finishes a small first screen before the rest of the page starts', async () => {
     const scheduler = new JobScheduler(16, 'staged');
     const jobs = heldJobs(scheduler);
     for (let index = 0; index < 4; index += 1) jobs.add(`screen-${index}`, SCREEN_PROSE);
@@ -439,8 +439,7 @@ describe('JobScheduler in staged mode', () => {
     expect(jobs.started).toEqual(['screen-0', 'screen-1', 'screen-2', 'screen-3', 'screen-4']);
 
     await jobs.end('screen-0', 'screen-1', 'screen-2', 'screen-3');
-    expect(jobs.started).toHaveLength(9);
-    expect(jobs.started.slice(5)).toEqual(['near-0', 'near-1', 'near-2', 'near-3']);
+    expect(jobs.started).toHaveLength(5);
 
     await jobs.end('screen-4');
     expect(scheduler.runningCount).toBe(7);
@@ -448,7 +447,7 @@ describe('JobScheduler in staged mode', () => {
     await jobs.endAll();
   });
 
-  it('fills the first four starts a small first screen left, then hands on slots it frees', async () => {
+  it('fills the first four starts a small first screen left, but not a slot it frees', async () => {
     const scheduler = new JobScheduler(16, 'staged');
     const jobs = heldJobs(scheduler);
     for (let index = 0; index < 3; index += 1) jobs.add(`screen-${index}`, SCREEN_PROSE);
@@ -459,8 +458,7 @@ describe('JobScheduler in staged mode', () => {
     expect(jobs.started).toEqual(['screen-0', 'screen-1', 'screen-2', 'near-0']);
 
     await jobs.end('screen-0');
-    expect(jobs.started).toHaveLength(5);
-    expect(jobs.started.at(-1)).toBe('near-1');
+    expect(jobs.started).toHaveLength(4);
 
     await jobs.end('screen-1', 'screen-2');
     expect(jobs.started).toEqual([
@@ -505,8 +503,7 @@ describe('JobScheduler in staged mode', () => {
     expect(jobs.started).toEqual(['focus-0', 'focus-1', 'pdf-0', 'pdf-1']);
 
     await jobs.end('focus-1');
-    expect(jobs.started).toHaveLength(5);
-    expect(jobs.started.at(-1)).toBe('pdf-2');
+    expect(jobs.started).toHaveLength(4);
     await jobs.end('focus-0');
     expect(jobs.started).toHaveLength(8);
     await jobs.endAll();
