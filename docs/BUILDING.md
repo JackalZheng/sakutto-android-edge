@@ -888,7 +888,7 @@ patch every slot evaluated that header again.
 T4 WebGPU, the real 0.8B model, sixteen slots, three samples per fixture. Median full-page
 time fell by 5.7% on `long-article` (6625 ms to 6250 ms), 12.4% on `many-cards` (3225 ms to
 2825 ms), 10.5% on `model-card-sidebar` (2625 ms to 2350 ms), and 8.5% on `mixed-ui`
-(2050 ms to 1875 ms). The other four fixtures were between 1.0% faster and 0.5% slower. All
+(2050 ms to 1875 ms). The other four fixtures ranged from 2.8% faster to 0.5% slower. All
 eight fixtures translated every block with consistent output. Pages with a user context or a
 glossary share a longer prefix and benefit more.
 
