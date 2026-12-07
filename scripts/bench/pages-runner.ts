@@ -384,7 +384,8 @@ async function measurePage(input: {
   await page.setViewportSize(VIEWPORT);
   try {
     await page.goto(`${input.origin}/${fixture.file}`, { waitUntil: 'load' });
-    const timeoutMs = input.mode === 'mock' ? MOCK_TIMEOUT_MS : PAGE_TIMEOUT_MS;
+    const timeoutMs =
+      input.mode === 'mock' ? (fixture.mockTimeoutMs ?? MOCK_TIMEOUT_MS) : PAGE_TIMEOUT_MS;
     await installPageRecorder(page, timeoutMs);
     if (input.mode === 'mock') await installMockPace(page);
     await startPageRecorder(page);
