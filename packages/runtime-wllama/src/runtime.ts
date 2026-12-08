@@ -65,6 +65,86 @@ export type GpuEvidence = 'engaged' | 'missing' | 'unknown';
 
 let lastWebGpuLines: string[] = [];
 
+const WEBGPU_PROBE_CACHE_KEY = 'sakutto:webgpu-probe-cache-v2';
+const WEBGPU_PROBE_TOKEN_RE = /ggml_webgpu:\s*probe_cache_token=(v1:[^\s]+)/u;
+/** Re-verify WebGPU probe periodically so driver updates cannot stay stale indefinitely. */
+export const WEBGPU_PROBE_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+export interface LoadWllamaRuntimeOptions {
+  /** Adapter identity fingerprint (vendor/architecture/device/description) for probe cache scoping. */
+  readonly adapterKey?: string;
+  /** Clock override for testing TTL expiry. */
+  readonly now?: () => number;
+}
+
+function probeCacheEnvKey(): string {
+  const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
+  return ua;
+}
+
+function readCachedWebGpuProbe(adapterKey: string, now: number): string | null {
+  try {
+    if (typeof localStorage === 'undefined') return null;
+    const raw = localStorage.getItem(WEBGPU_PROBE_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as {
+      token?: unknown;
+      ua?: unknown;
+      adapterKey?: unknown;
+      savedAt?: unknown;
+    };
+    const savedAt = typeof parsed.savedAt === 'number' ? parsed.savedAt : Number.NaN;
+    const fresh =
+      Number.isFinite(savedAt) && now >= savedAt && now - savedAt < WEBGPU_PROBE_CACHE_TTL_MS;
+    if (
+      fresh &&
+      typeof parsed.token === 'string' &&
+      parsed.token.startsWith('v1:') &&
+      parsed.ua === probeCacheEnvKey() &&
+      (typeof parsed.adapterKey === 'string' ? parsed.adapterKey : '') === adapterKey
+    ) {
+      return parsed.token;
+    }
+  } catch {
+    // Storage unavailable in restricted or test contexts.
+  }
+  return null;
+}
+
+function saveCachedWebGpuProbe(lines: readonly string[], adapterKey: string, now: number): void {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    for (const line of lines) {
+      const match = WEBGPU_PROBE_TOKEN_RE.exec(line);
+      if (match?.[1]) {
+        localStorage.setItem(
+          WEBGPU_PROBE_CACHE_KEY,
+          JSON.stringify({ token: match[1], ua: probeCacheEnvKey(), adapterKey, savedAt: now }),
+        );
+        return;
+      }
+    }
+  } catch {
+    // Ignore storage write errors.
+  }
+}
+
+export function clearCachedWebGpuProbe(): void {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.removeItem(WEBGPU_PROBE_CACHE_KEY);
+    }
+  } catch {
+    // Ignore storage removal errors.
+  }
+  try {
+    delete (globalThis as { __SAKUTTO_WEBGPU_CACHED_PROBE__?: string })
+      .__SAKUTTO_WEBGPU_CACHED_PROBE__;
+  } catch {
+    // Ignore non-configurable global.
+  }
+}
+
 /** llama.cpp WebGPU lines from the most recent model load. Used by the settings diagnostic. */
 export function lastWebGpuLoadLog(): readonly string[] {
   return lastWebGpuLines;
@@ -196,7 +276,10 @@ export async function loadWllamaRuntime(
   file: Blob,
   selection: BackendSelection,
   createWllama: (config: WllamaConfig) => Promise<Wllama>,
+  options: LoadWllamaRuntimeOptions = {},
 ): Promise<LlamaRuntime> {
+  const adapterKey = options.adapterKey ?? '';
+  const now = options.now ?? Date.now;
   const loadTimeout =
     selection.backend === 'webgpu'
       ? createProgressTimeout({
@@ -216,6 +299,17 @@ export async function loadWllamaRuntime(
   }
 
   lastWebGpuLines = [];
+  const gProbe = globalThis as {
+    __SAKUTTO_WEBGPU_DEBUG__?: unknown;
+    __SAKUTTO_WEBGPU_CACHED_PROBE__?: string;
+  };
+  if (selection.backend === 'webgpu' && !gProbe.__SAKUTTO_WEBGPU_DEBUG__) {
+    const cachedToken = readCachedWebGpuProbe(adapterKey, now());
+    if (cachedToken) gProbe.__SAKUTTO_WEBGPU_CACHED_PROBE__ = cachedToken;
+    else delete gProbe.__SAKUTTO_WEBGPU_CACHED_PROBE__;
+  } else {
+    delete gProbe.__SAKUTTO_WEBGPU_CACHED_PROBE__;
+  }
   try {
     await loadModelWithTimeout(
       wllama.loadModel([file], {
@@ -262,6 +356,7 @@ export async function loadWllamaRuntime(
     loadTimeout?.stop();
     log.stop();
     lastWebGpuLines = log.lines.slice();
+    if (selection.backend === 'webgpu') clearCachedWebGpuProbe();
     await wllama.exit().catch(() => undefined);
     if (isEngineError(error) && error.code === 'gpu-unavailable') throw error;
     throw new EngineError('model-load-failed', 'The translation model could not be loaded.', {
@@ -274,6 +369,7 @@ export async function loadWllamaRuntime(
   lastWebGpuLines = log.lines.slice();
 
   if (selection.backend === 'webgpu' && gpuEvidence(log.lines) === 'missing') {
+    clearCachedWebGpuProbe();
     await wllama.exit().catch(() => undefined);
     const detail = gpuFailureExcerpt(log.lines);
     throw new EngineError(
@@ -281,6 +377,9 @@ export async function loadWllamaRuntime(
       'WebGPU was requested but llama.cpp did not place the model on a GPU.',
       detail ? { detail } : undefined,
     );
+  }
+  if (selection.backend === 'webgpu' && !gProbe.__SAKUTTO_WEBGPU_DEBUG__) {
+    saveCachedWebGpuProbe(log.lines, adapterKey, now());
   }
 
   const gate = new CompletionGate(selection.nParallel);
@@ -324,6 +423,7 @@ export async function loadWllamaRuntime(
               cache_prompt: selection.nParallel === 1,
               stop: [...TRANSLATION_STOP_TOKENS],
               stream: true,
+              abortSignal: request.signal,
               onData: (chunk) => {
                 const choice = chunk.choices?.[0];
                 const reason = choice?.finish_reason;
@@ -339,6 +439,7 @@ export async function loadWllamaRuntime(
         } catch (error) {
           if (isAbortError(error) || request.signal.aborted) throw abortError();
           if (selection.backend === 'webgpu' && isRuntimeDead(error)) {
+            clearCachedWebGpuProbe();
             reportLoss(error);
             throw new EngineError('gpu-lost', 'The GPU stopped working.', { cause: error });
           }

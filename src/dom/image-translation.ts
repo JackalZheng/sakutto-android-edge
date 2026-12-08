@@ -15,7 +15,11 @@ import {
   ocrRecognitionTimeoutMs,
   type OcrImagePayload,
 } from '@/engine/offscreen/protocol';
-import { requestOcrDownload, requestOcrRecognizeDetailed } from '@/shared/messages';
+import {
+  requestEngineWarm,
+  requestOcrDownload,
+  requestOcrRecognizeDetailed,
+} from '@/shared/messages';
 import { loadSettings, saveSettings } from '@/shared/storage';
 import {
   normalizeTranslationPopupWidth,
@@ -385,6 +389,7 @@ export class ImageTranslationController {
     document.documentElement.append(host);
     this.paintPending();
     this.startViewportListening();
+    if (!__SAKUTTO_FAKE_ENGINE__) void requestEngineWarm();
     this.reposition();
 
     try {

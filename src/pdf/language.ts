@@ -1,4 +1,4 @@
-import { canonicalLanguage } from '@/shared/languages';
+import { canonicalLanguage, isPlamoOnlyTarget } from '@/shared/languages';
 import { contradictsScript, inferLanguage } from '@/dom/detect';
 import type { LayoutBlock } from './layout';
 import { joinPieces } from './lines';
@@ -314,6 +314,8 @@ export function translationStaysInSourceLanguage(
   if (!hasTranslatableProse(trimmedSrc)) return false;
   const [from, to] = echoTextPair(trimmedSrc, trimmedOut);
   if (to.length === 0 || sameOrSharedOpening(from, to)) return true;
+  // Easy Japanese stays in Japanese script; only an unchanged echo should be rejected.
+  if (isPlamoOnlyTarget(target)) return false;
   const canonicalTarget = canonicalLanguage(target);
   if (isLatinScriptTarget(canonicalTarget)) return false;
   const outLang = pdfBlockLanguage(to);

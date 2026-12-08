@@ -174,13 +174,17 @@ export class OcrRuntime {
         loadDictionary(dictionaryText, signal),
       ]);
       throwIfOcrAborted(signal);
-      const detBytes = new Uint8Array(await detBlob.arrayBuffer());
-      const recBytes = new Uint8Array(await recBlob.arrayBuffer());
+      const [detBuf, recBuf, hasWebGpu] = await Promise.all([
+        detBlob.arrayBuffer(),
+        recBlob.arrayBuffer(),
+        backend === 'auto' ? supportsWebGpu() : Promise.resolve(false),
+      ]);
+      const detBytes = new Uint8Array(detBuf);
+      const recBytes = new Uint8Array(recBuf);
       throwIfOcrAborted(signal);
       // WebGPU is opportunistic: a missing adapter, a failed session or an unsupported kernel
       // all fall through to the proven WASM sessions.
-      const providers: readonly OrtProvider[] =
-        backend === 'auto' && (await supportsWebGpu()) ? ['webgpu', 'wasm'] : ['wasm'];
+      const providers: readonly OrtProvider[] = hasWebGpu ? ['webgpu', 'wasm'] : ['wasm'];
       let lastError: unknown;
       for (const provider of providers) {
         let det: OrtSession | null = null;
@@ -192,9 +196,15 @@ export class OcrRuntime {
             executionProviders: provider === 'webgpu' ? ['webgpu', 'wasm'] : ['wasm'],
             graphOptimizationLevel: 'all',
           };
-          det = await ort.InferenceSession.create(detBytes, options);
-          throwIfOcrAborted(signal);
-          rec = await ort.InferenceSession.create(recBytes, options);
+          const [detRes, recRes] = await Promise.allSettled([
+            ort.InferenceSession.create(detBytes, options),
+            ort.InferenceSession.create(recBytes, options),
+          ]);
+          if (detRes.status === 'fulfilled') det = detRes.value;
+          if (recRes.status === 'fulfilled') rec = recRes.value;
+          if (detRes.status === 'rejected') throw detRes.reason;
+          if (recRes.status === 'rejected') throw recRes.reason;
+          if (!det || !rec) throw new Error('OCR session creation failed');
           throwIfOcrAborted(signal);
           const pipeline = new OcrPipeline({
             runner: makeRunner(ort, det, rec),

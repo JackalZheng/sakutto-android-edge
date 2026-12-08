@@ -195,6 +195,8 @@ export interface OverlayLabels {
   barOriginal: string;
   barAlways: string;
   barAlwaysOn: string;
+  /** Shown immediately when page translation begins so the user sees instant feedback. */
+  translating?: string;
   /** Shown when a local-server request fails; original page text stays. */
   engineFailed?: string;
   /** Shown when the active model was deleted while the page was translating. */
@@ -1082,6 +1084,14 @@ export class PageOverlay {
       this.status.hidden = true;
       this.statusTimer = null;
     }, 2600);
+  }
+
+  hideStatus(): void {
+    if (this.statusTimer !== null) {
+      clearTimeout(this.statusTimer);
+      this.statusTimer = null;
+    }
+    this.status.hidden = true;
   }
 
   /** Shows the in-page grant hint; the button opens the popup or a grant window. */

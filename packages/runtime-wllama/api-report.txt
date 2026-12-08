@@ -196,6 +196,15 @@ export declare class CompletionGate {
  */
 export declare function isRuntimeDead(error: unknown): boolean;
 export type GpuEvidence = 'engaged' | 'missing' | 'unknown';
+/** Re-verify WebGPU probe periodically so driver updates cannot stay stale indefinitely. */
+export declare const WEBGPU_PROBE_CACHE_TTL_MS: number;
+export interface LoadWllamaRuntimeOptions {
+    /** Adapter identity fingerprint (vendor/architecture/device/description) for probe cache scoping. */
+    readonly adapterKey?: string;
+    /** Clock override for testing TTL expiry. */
+    readonly now?: () => number;
+}
+export declare function clearCachedWebGpuProbe(): void;
 /** llama.cpp WebGPU lines from the most recent model load. Used by the settings diagnostic. */
 export declare function lastWebGpuLoadLog(): readonly string[];
 /**
@@ -218,5 +227,5 @@ export declare const WEBGPU_LOAD_MAX_MS = 180000;
  * absolute max still bounds a load that logs forever, so #85's hang protection remains.
  */
 export declare function loadModelWithTimeout<T>(load: Promise<T>, backend: BackendKind, timeoutMs?: number, progress?: ProgressTimeout): Promise<T>;
-export declare function loadWllamaRuntime(file: Blob, selection: BackendSelection, createWllama: (config: WllamaConfig) => Promise<Wllama>): Promise<LlamaRuntime>;
+export declare function loadWllamaRuntime(file: Blob, selection: BackendSelection, createWllama: (config: WllamaConfig) => Promise<Wllama>, options?: LoadWllamaRuntimeOptions): Promise<LlamaRuntime>;
 ```

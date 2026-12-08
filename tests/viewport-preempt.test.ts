@@ -88,7 +88,7 @@ describe('viewport-first packing and scroll preemption', () => {
     const session = new PageSession(document, {
       engine,
       labels,
-      preferences: makePrefs({ tier: 'c8' }),
+      preferences: makePrefs({ tier: null }),
       scheduleFrame: (cb) => cb(),
       debounceMs: 20,
     });
@@ -129,7 +129,7 @@ describe('viewport-first packing and scroll preemption', () => {
     const session = new PageSession(document, {
       engine,
       labels,
-      preferences: makePrefs({ tier: 'c8' }),
+      preferences: makePrefs({ tier: null }),
       scheduleFrame: (cb) => cb(),
       debounceMs: 20,
     });
@@ -219,7 +219,7 @@ describe('viewport-first packing and scroll preemption', () => {
     const session = new PageSession(document, {
       engine,
       labels,
-      preferences: makePrefs({ tier: 'c8' }),
+      preferences: makePrefs({ tier: null }),
       scheduleFrame: (cb) => cb(),
       debounceMs: 20,
     });
@@ -245,6 +245,51 @@ describe('viewport-first packing and scroll preemption', () => {
     expect(idxF3).toBeLessThan(idxF1Retry);
     expect(f3.textContent).toContain('訳:Third far');
     expect(f1.textContent).toContain('訳:First far');
+    session.dispose();
+  });
+
+  it('defers far blocks on c1 until scrolled near or switched to a faster tier', async () => {
+    document.documentElement.lang = 'en';
+    document.body.innerHTML = `
+      <main>
+        <p id="v1">Visible paragraph for single-core CPU.</p>
+        <p id="f1">Far paragraph well below the viewport.</p>
+      </main>
+    `;
+    const v1 = document.getElementById('v1')!;
+    const f1 = document.getElementById('f1')!;
+    setRect(v1, 40);
+    setRect(f1, 6000);
+
+    const translated: string[] = [];
+    const engine: PageEngine = {
+      async *translate(segments) {
+        for (const seg of segments) {
+          translated.push(seg.text);
+          yield { id: seg.id, final: `訳:${seg.text}`, engine: 'plamo' };
+        }
+      },
+    };
+
+    const session = new PageSession(document, {
+      engine,
+      labels,
+      preferences: makePrefs({ tier: 'c1' }),
+      scheduleFrame: (cb) => cb(),
+      debounceMs: 20,
+    });
+    await session.translate();
+    await session.whenIdle();
+
+    expect(translated).toEqual(['Visible paragraph for single-core CPU.']);
+    expect(v1.textContent).toContain('訳:Visible paragraph');
+    expect(f1.textContent).toBe('Far paragraph well below the viewport.');
+
+    session.setPreferences(makePrefs({ tier: 'c4' }));
+    await session.whenIdle();
+
+    expect(translated).toContain('Far paragraph well below the viewport.');
+    expect(f1.textContent).toContain('訳:Far paragraph');
     session.dispose();
   });
 });

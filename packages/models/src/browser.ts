@@ -29,7 +29,10 @@ function splitPath(path: string): { directories: string[]; name: string } {
 }
 
 export class OpfsModelFileStore implements ModelFileStore {
-  private constructor(private readonly root: FileSystemDirectoryHandle) {}
+  private constructor(
+    private readonly root: FileSystemDirectoryHandle,
+    private readonly opfsPrefix?: readonly string[],
+  ) {}
 
   /** Wraps an already-opened directory, including a user-chosen Folder Access handle. */
   static fromHandle(root: FileSystemDirectoryHandle): OpfsModelFileStore {
@@ -45,7 +48,7 @@ export class OpfsModelFileStore implements ModelFileStore {
     }
     const origin = await navigator.storage.getDirectory();
     const root = await origin.getDirectoryHandle(directoryName, { create: true });
-    return new OpfsModelFileStore(root);
+    return new OpfsModelFileStore(root, [directoryName]);
   }
 
   async size(path: string): Promise<number> {
@@ -102,7 +105,19 @@ export class OpfsModelFileStore implements ModelFileStore {
 
   async read(path: string): Promise<Blob> {
     const handle = await this.fileHandle(path, false);
-    return handle.getFile();
+    const file = await handle.getFile();
+    if (this.opfsPrefix) {
+      const { directories, name } = splitPath(path);
+      try {
+        Object.defineProperty(file, '__sakuttoOpfsPath', {
+          value: [...this.opfsPrefix, ...directories, name],
+          configurable: true,
+        });
+      } catch {
+        // Ignore if the host returns a frozen Blob in tests.
+      }
+    }
+    return file;
   }
 
   async move(from: string, to: string): Promise<void> {
