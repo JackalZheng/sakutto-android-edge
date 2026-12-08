@@ -1,5 +1,12 @@
 # @sakutto/pdf
 
+## 1.14.1
+
+### Patch Changes
+
+- ada281f: Keep table body rows as table cells when no multi-cell table row anchors the table, so only rows below a real table row are peeled off as footnote prose.
+- e754bed: Keep overlapping plot legends and axis labels out of recovered figure captions.
+
 ## 1.14.0
 
 ### Patch Changes
