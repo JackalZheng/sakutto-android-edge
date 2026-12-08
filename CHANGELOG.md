@@ -6,11 +6,11 @@ Release sections are added by `pnpm release`. Each section lists commit subjects
 
 ### Improvements
 
-- **Close the page translation bar.** The bar at the top of the page now has a × button. Hiding it keeps the translated text and hides the normal progress and completion bars in every tab; turn on "Show the page translation bar" in the page translation settings to bring it back. Messages that need attention, such as a missing model or an engine error, still appear and do not show the × button. (#317)
-- **Settings are easier to navigate.** The options page is now split into seven pages with a sidebar, and each page has its own address so you can open one directly. Site rules are added from a dialog, the model page is grouped into translation, OCR, storage, and engine sections, and the input translation page includes a short guide and a confirmation before it is turned on. (#295, thanks @RateteDev)
-- **Developer contact and feedback on the About page.** "About Sakutto" now links to the developer's X account and explains where to send bug reports and feature requests. (#323)
+- **Settings page overhauled.** The options page is now split into seven pages with a sidebar, and each page has its own address so you can open it directly. Site rules are added from a dialog, the model page is grouped into translation, OCR, storage, and engine sections, and the input translation page includes a short guide and a confirmation before it is turned on. (#295, thanks @RateteDev)
+- **The page translation bar can now be closed.** The bar at the top of the page has an × button, and the page translation settings include "Show the page translation bar" to bring it back. Hiding it keeps the translated text and hides the normal progress and completion bars in every tab; messages that need attention, such as a missing model or an engine error, still appear and do not show the × button. (#317)
 - **Pages translate faster.** Identical text is translated once and shared, completed translations come from a faster cache, prompts with the same beginning reuse the work already done, and visible blocks keep their place ahead of background work. (#306, #307, #308, #310, #316)
 - **Translation and OCR stay responsive.** Translation updates share one connection and arrive in small batches, and OCR yields to the page while processing similar text boxes together, so scrolling and controls keep working on long documents. (#309, #312)
+- The About page now links to the developer's X account and explains where to send bug reports and feature requests. (#323)
 
 ### Bug Fixes
 
@@ -27,11 +27,11 @@ Release sections are added by `pnpm release`. Each section lists commit subjects
 
 ### 日本語
 
-- **ページ翻訳バーを閉じられます。** ページ上部のバーに × ボタンが付きました。バーを隠しても訳文はそのまま残り、すべてのタブで通常の進捗バーと完了バーが非表示になります。再表示するときは、ページ翻訳の設定で「ページ翻訳バーを表示」をオンにします。モデル未選択やエンジンのエラーなど、確認が必要な案内は × ボタンを出さずに表示されます。(#317)
-- **設定画面を探しやすくなりました。** 設定画面はサイドバー付きの7ページに分かれ、ページごとのアドレスから直接開けます。サイトごとの設定はダイアログから追加でき、モデルのページは翻訳・文字認識（OCR）・保存・エンジンに分かれ、入力欄の翻訳のページには使い方の案内と、オンにする前の確認が付きました。(#295、@RateteDev さんの貢献)
-- **「Sakutto について」から開発者と連絡できます。** 開発者の X アカウントへのリンクと、不具合報告・ご要望の送り先の案内を追加しました。(#323)
+- **設定画面を大幅に改善しました。** 設定画面はサイドバー付きの7ページに分かれ、ページごとのアドレスから直接開けます。サイトごとの設定はダイアログから追加でき、モデルのページは翻訳・文字認識（OCR）・保存・エンジンに分かれ、入力欄の翻訳のページには使い方の案内と、オンにする前の確認が付きました。(#295、@RateteDev さんの貢献)
+- **ページ翻訳バーを閉じられるようになりました。** ページ上部のバーに × ボタンが付き、ページ翻訳の設定にある「ページ翻訳バーを表示」で再表示できます。バーを隠しても訳文はそのまま残り、すべてのタブで通常の進捗バーと完了バーが非表示になります。モデル未選択やエンジンのエラーなど、確認が必要な案内は × ボタンを出さずに表示されます。(#317)
 - **ページの翻訳が速くなりました。** 同じテキストは1回だけ翻訳して共有し、翻訳済みの文は速いキャッシュから返し、先頭が共通するプロンプトは処理を再利用し、画面に見えているブロックを背景の処理より優先します。(#306、#307、#308、#310、#316)
 - **翻訳中も OCR 中も操作しやすくなりました。** 翻訳の更新は1本の接続にまとめて小さな単位で届き、OCR はページに処理を譲りながら似た大きさの文字領域をまとめて処理するため、長い文書でもスクロールや操作が止まりにくくなります。(#309、#312)
+- 「Sakutto について」に、開発者の X アカウントへのリンクと、不具合報告・ご要望の送り先の案内を追加しました。(#323)
 - **PDF: 表紙の文字が欠けなくなりました。** 表紙の行末で文字幅がわずかに超えるときは文字を少し縮め、最後の文字まで表示されます。(#268)
 - **PDF: 表の脚注が本文として翻訳されます。** 表の下にある小さな注記を表のセルではなく段落として扱うため、訳文が欠けずに表示されます。(#273)
 - **PDF: 図のキャプションが最後まで表示されます。** 凡例・軸ラベル・目盛りをキャプションの文字から外し、レイアウトで分断された行をつなぎ直すため、説明の語が欠けなくなります。(#288、@kiyoka さんの貢献)
