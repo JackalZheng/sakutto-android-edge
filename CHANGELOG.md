@@ -2,6 +2,43 @@
 
 Release sections are added by `pnpm release`. Each section lists commit subjects since the previous `vX.Y.Z` tag.
 
+## [1.14.0] - 2026-12-08
+
+### Improvements
+
+- **Close the page translation bar.** The bar at the top of the page now has a × button. Hiding it keeps the translated text and hides the normal progress and completion bars in every tab; turn on "Show the page translation bar" in the page translation settings to bring it back. Messages that need attention, such as a missing model or an engine error, still appear and do not show the × button. (#317)
+- **Settings are easier to navigate.** The options page is now split into seven pages with a sidebar, and each page has its own address so you can open one directly. Site rules are added from a dialog, the model page is grouped into translation, OCR, storage, and engine sections, and the input translation page includes a short guide and a confirmation before it is turned on. (#295, thanks @RateteDev)
+- **Developer contact and feedback on the About page.** "About Sakutto" now links to the developer's X account and explains where to send bug reports and feature requests. (#323)
+- **Pages translate faster.** Identical text is translated once and shared, completed translations come from a faster cache, prompts with the same beginning reuse the work already done, and visible blocks keep their place ahead of background work. (#306, #307, #308, #310, #316)
+- **Translation and OCR stay responsive.** Translation updates share one connection and arrive in small batches, and OCR yields to the page while processing similar text boxes together, so scrolling and controls keep working on long documents. (#309, #312)
+
+### Bug Fixes
+
+- **PDF: cover text is no longer cut off.** When a cover line is slightly too wide for the page, the text shrinks just enough to keep the last characters visible. (#268)
+- **PDF: table footnotes translate as prose.** Small notes below a table are treated as a paragraph instead of table cells, so their translation appears instead of being clipped. (#273)
+- **PDF: figure captions stay complete.** Legends, axis labels, and tick marks are left out of caption text, and lines split by the layout are joined again, so captions no longer lose words. (#288, thanks @kiyoka)
+- **PDF: no leftover source text at the column edge.** In two-column pages, a thin strip of the original text that could remain beside a translated block is covered to match the paper colour. (#315, thanks @kiyoka)
+- **Captions on course and other custom sites no longer appear twice.** When a site draws its own caption line, the original line is hidden while the translation is shown, and the site's caption settings, links, and language controls keep working. (#293)
+
+### Thanks
+
+- @kiyoka — PDF figure captions and column-edge source cleanup (#288, #315)
+- @RateteDev — options page navigation and layout (#295)
+
+### 日本語
+
+- **ページ翻訳バーを閉じられます。** ページ上部のバーに × ボタンが付きました。バーを隠しても訳文はそのまま残り、すべてのタブで通常の進捗バーと完了バーが非表示になります。再表示するときは、ページ翻訳の設定で「ページ翻訳バーを表示」をオンにします。モデル未選択やエンジンのエラーなど、確認が必要な案内は × ボタンを出さずに表示されます。(#317)
+- **設定画面を探しやすくなりました。** 設定画面はサイドバー付きの7ページに分かれ、ページごとのアドレスから直接開けます。サイトごとの設定はダイアログから追加でき、モデルのページは翻訳・文字認識（OCR）・保存・エンジンに分かれ、入力欄の翻訳のページには使い方の案内と、オンにする前の確認が付きました。(#295、@RateteDev さんの貢献)
+- **「Sakutto について」から開発者と連絡できます。** 開発者の X アカウントへのリンクと、不具合報告・ご要望の送り先の案内を追加しました。(#323)
+- **ページの翻訳が速くなりました。** 同じテキストは1回だけ翻訳して共有し、翻訳済みの文は速いキャッシュから返し、先頭が共通するプロンプトは処理を再利用し、画面に見えているブロックを背景の処理より優先します。(#306、#307、#308、#310、#316)
+- **翻訳中も OCR 中も操作しやすくなりました。** 翻訳の更新は1本の接続にまとめて小さな単位で届き、OCR はページに処理を譲りながら似た大きさの文字領域をまとめて処理するため、長い文書でもスクロールや操作が止まりにくくなります。(#309、#312)
+- **PDF: 表紙の文字が欠けなくなりました。** 表紙の行末で文字幅がわずかに超えるときは文字を少し縮め、最後の文字まで表示されます。(#268)
+- **PDF: 表の脚注が本文として翻訳されます。** 表の下にある小さな注記を表のセルではなく段落として扱うため、訳文が欠けずに表示されます。(#273)
+- **PDF: 図のキャプションが最後まで表示されます。** 凡例・軸ラベル・目盛りをキャプションの文字から外し、レイアウトで分断された行をつなぎ直すため、説明の語が欠けなくなります。(#288、@kiyoka さんの貢献)
+- **PDF: 段の端に原文が残りません。** 2段組みのページで、訳文のブロックの横に残ることがあった原文の細い部分を、紙の色に合わせて覆います。(#315、@kiyoka さんの貢献)
+- **講座などの独自の字幕を持つページで、字幕が二重に表示されなくなりました。** サイトが独自に字幕を描画しているときは、訳文の表示中に元の字幕行を隠します。サイトの字幕設定・リンク・言語の切り替えはそのまま使えます。(#293)
+- 謝辞: このリリースに貢献してくださった @kiyoka さん（#288、#315）、@RateteDev さん（#295）、ありがとうございました。
+
 ## [1.13.3] - 2026-12-05
 
 ### Bug Fixes
