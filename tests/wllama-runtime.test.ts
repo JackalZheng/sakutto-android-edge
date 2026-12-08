@@ -236,7 +236,7 @@ describe('wllama runtime load', () => {
     native.log = ['load_tensors: offloaded 0/29 layers to GPU'];
     await expect(createWllamaRuntime(new Blob(), cpu)).resolves.toMatchObject({
       backend: 'cpu-wasm',
-      parallel: 1,
+      parallel: 4,
     });
 
     native.log = [];

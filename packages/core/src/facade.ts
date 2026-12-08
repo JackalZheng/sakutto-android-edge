@@ -170,7 +170,10 @@ function createRuntimeEngine(
   cache: { store: TranslationCacheStore; modelId: string } | undefined,
 ): Engine {
   const engine = new SakuttoTranslationEngine(runtime, {
-    contextTokens: runtime.backend === 'webgpu' ? WEBGPU_CONTEXT_PER_SLOT : CONTEXT_TOKENS,
+    contextTokens:
+      runtime.backend === 'webgpu' || runtime.parallel > 1
+        ? WEBGPU_CONTEXT_PER_SLOT
+        : CONTEXT_TOKENS,
   });
   return cache
     ? new CachingEngine(
