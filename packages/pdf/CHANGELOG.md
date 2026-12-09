@@ -1,5 +1,9 @@
 # @sakutto/pdf
 
+## 1.14.2
+
+No changes in this release.
+
 ## 1.14.1
 
 ### Patch Changes
