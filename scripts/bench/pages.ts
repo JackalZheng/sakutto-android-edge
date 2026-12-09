@@ -7,6 +7,8 @@ export interface BenchPage {
   file: string;
   /** One line: the bottleneck this page isolates. */
   stresses: string;
+  /** Optional mock-mode timeout override for extra-large fixtures. */
+  mockTimeoutMs?: number;
 }
 
 export const BENCH_PAGES: readonly BenchPage[] = [
@@ -69,6 +71,7 @@ export const BENCH_PAGES: readonly BenchPage[] = [
     file: 'huge-1200-blocks.html',
     stresses:
       'A 100-section synthetic manual with over 1,200 blocks. Isolates viewport-first prioritization, DOM scan slicing, scroll-jump cancellation, and long-document memory stability.',
+    mockTimeoutMs: 90 * 1000,
   },
 ];
 
