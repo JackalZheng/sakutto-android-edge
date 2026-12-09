@@ -1,5 +1,14 @@
 # @sakutto/models
 
+## 1.14.2
+
+### Patch Changes
+
+- e13a597: Improve perceived translation speed and cold-start latency: forward abort signals to wllama completions, scope WebGPU probe cache by adapter and TTL, expose OPFS paths for synchronous read-ahead, parallelize OCR session creation, and yield a single scheduler slot for urgent preempt requests.
+- Updated dependencies [691678b]
+- Updated dependencies [e13a597]
+  - @sakutto/core@1.14.2
+
 ## 1.14.1
 
 ### Patch Changes

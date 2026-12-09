@@ -1,5 +1,12 @@
 # @sakutto/core
 
+## 1.14.2
+
+### Patch Changes
+
+- 691678b: Enable 4-slot parallel CPU decoding on `c8`/`c4` tiers and align SDK per-slot context budgets (`createTranslator`) with parallel CPU slots.
+- e13a597: Improve perceived translation speed and cold-start latency: forward abort signals to wllama completions, scope WebGPU probe cache by adapter and TTL, expose OPFS paths for synchronous read-ahead, parallelize OCR session creation, and yield a single scheduler slot for urgent preempt requests.
+
 ## 1.14.1
 
 ### Patch Changes

@@ -82,12 +82,42 @@ function changedPaths(file: ChangedFile): string[] {
   return file.previousPath === undefined ? [file.path] : [file.previousPath, file.path];
 }
 
+const LIBRARY_RELEASE_FILE = /^packages\/[^/]+\/(package\.json|CHANGELOG\.md)$/u;
+const LIBRARY_RELEASE_SUPPORT = new Set(['scripts/ci-changed.ts', 'tests/ci-changed.test.ts']);
+
+/** `pnpm changeset version` PRs: only package versions/changelogs and consumed changeset deletions. */
+export function isLibraryReleaseVersionBump(files: readonly ChangedFile[]): boolean {
+  let touchesPackage = false;
+  for (const path of files.flatMap((file) => changedPaths(file))) {
+    if (!path.startsWith('packages/')) continue;
+    touchesPackage = true;
+    if (!LIBRARY_RELEASE_FILE.test(path)) return false;
+  }
+  if (!touchesPackage) return false;
+
+  for (const file of files) {
+    const { path, status } = file;
+    if (path.startsWith('packages/') || CHANGESET_IGNORED.has(path)) continue;
+    if (path.startsWith(CHANGESET_PREFIX)) {
+      if (status === 'D' && isChangesetFile(path)) continue;
+      return false;
+    }
+    if (LIBRARY_RELEASE_SUPPORT.has(path)) continue;
+    return false;
+  }
+  return true;
+}
+
 export function classifyNameStatus(files: readonly ChangedFile[]): ChangesetScope {
   const paths = files.flatMap((file) => changedPaths(file));
   const scope = classifyChanges(paths);
   const changesLibrary = paths.some((path) => path.startsWith('packages/'));
   const addsChangeset = files.some((file) => file.status === 'A' && isChangesetFile(file.path));
-  return { ...scope, needsChangeset: changesLibrary && !addsChangeset };
+  const releaseVersionBump = isLibraryReleaseVersionBump(files);
+  return {
+    ...scope,
+    needsChangeset: changesLibrary && !addsChangeset && !releaseVersionBump,
+  };
 }
 
 function linesFrom(args: readonly string[]): string[] {
