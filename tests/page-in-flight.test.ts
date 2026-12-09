@@ -6,7 +6,7 @@ import {
   TRANSLATION_CONCURRENCY,
   WAVE_TRANSLATION_CONCURRENCY,
 } from '@/dom/priority';
-import type { TranslateOptions } from '@/engine/types';
+import type { TranslateOptions } from '@sakutto/core/engine/types';
 import { deferred } from './support/ports';
 
 // 1.3.0: the phone runs one slot on the GPU and the CPU alike, so the page keeps the same small
@@ -21,7 +21,13 @@ const labels = {
   selectionFailed: 'x',
   selectionTitle: 't',
   selectionIcon: 'i',
+  selectionResize: 'resize',
+  selectionCopy: 'copy',
+  selectionCopied: 'copied',
+  selectionCopyFailed: 'copy-failed',
   close: 'c',
+  barHide: 'hide',
+  barHidden: 'hidden',
   bilingualOn: 'b',
   replaceOn: 'r',
   barLabel: 'bar',

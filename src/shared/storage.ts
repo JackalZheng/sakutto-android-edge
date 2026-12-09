@@ -1,6 +1,11 @@
 import { browser } from 'wxt/browser';
 import { currentUiLanguage } from './i18n';
-import { normalizeSettings, type Settings, type SettingsPatch } from './settings';
+import {
+  createDefaultSettings,
+  normalizeSettings,
+  type Settings,
+  type SettingsPatch,
+} from './settings';
 
 const SETTINGS_STORAGE_KEY = 'settings';
 
@@ -15,17 +20,27 @@ export async function loadSettings(): Promise<Settings> {
 export async function ensureSettings(): Promise<Settings> {
   const stored = await browser.storage.local.get(SETTINGS_STORAGE_KEY);
   const value = stored[SETTINGS_STORAGE_KEY];
-  const settings = normalizeSettings(value, currentUiLanguage());
-  // 1.3.1 removed the 'hybrid' Adreno profile: rewrite a stored one as the normalized default.
-  const staleGpuProfile =
-    typeof value === 'object' &&
-    value !== null &&
-    (value as { gpuProfile?: unknown }).gpuProfile === 'hybrid' &&
-    settings.gpuProfile === 'optimized';
-  if (value === undefined || staleGpuProfile) {
-    await browser.storage.local.set({ [SETTINGS_STORAGE_KEY]: settings });
+  if (value !== undefined) {
+    const settings = normalizeSettings(value, currentUiLanguage());
+    // 1.3.1 removed the 'hybrid' Adreno profile: rewrite a stored one as the normalized default.
+    const staleGpuProfile =
+      typeof value === 'object' &&
+      value !== null &&
+      (value as { gpuProfile?: unknown }).gpuProfile === 'hybrid' &&
+      settings.gpuProfile === 'optimized';
+    if (staleGpuProfile) {
+      await browser.storage.local.set({ [SETTINGS_STORAGE_KEY]: settings });
+    }
+    return settings;
   }
-  return settings;
+  const settings = createDefaultSettings(currentUiLanguage());
+  const again = await browser.storage.local.get(SETTINGS_STORAGE_KEY);
+  if (again[SETTINGS_STORAGE_KEY] !== undefined) {
+    return normalizeSettings(again[SETTINGS_STORAGE_KEY], currentUiLanguage());
+  }
+  await browser.storage.local.set({ [SETTINGS_STORAGE_KEY]: settings });
+  const landed = await browser.storage.local.get(SETTINGS_STORAGE_KEY);
+  return normalizeSettings(landed[SETTINGS_STORAGE_KEY] ?? settings, currentUiLanguage());
 }
 
 /**

@@ -1,0 +1,76 @@
+# The five @sakutto/* libraries are versioned by Changesets as one fixed group.
+# After `pnpm changeset version`, `pnpm release:libraries` creates the single
+# libs-vX.Y.Z tag for the shared version. This workflow publishes that tag.
+name: Publish libraries
+
+on:
+  push:
+    tags:
+      - 'libs-v*.*.*'
+
+concurrency:
+  group: publish-libraries-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    name: Publish npm packages
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 12.15.0
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - uses: ./.github/actions/build-wllama
+        with:
+          from-source: true
+
+      - name: Fetch main for the ancestry check
+        run: git fetch origin main
+
+      - name: Check the tag against every package version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: node scripts/release/libraries.ts check --tag "$TAG"
+
+      - name: Build and pack libraries
+        run: node scripts/pack-libraries.mjs --keep-dist
+
+      # Authentication uses npm trusted publishing (OIDC) with the id-token: write
+      # permission above. Each package must have a trusted publisher on npmjs.com
+      # for this workflow (publish-libraries.yml); no NPM_TOKEN is needed.
+      # Keep registry-url out of setup-node: it writes an _authToken line to
+      # .npmrc that can interfere with the OIDC exchange.
+      - name: Publish new versions
+        shell: bash
+        env:
+          REGISTRY: https://registry.npmjs.org
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#libs-v}"
+          for package in core models runtime-wllama ocr pdf; do
+            name=$(node -p "require('./packages/${package}/package.json').name")
+            if npm view "${name}@${version}" version --registry "$REGISTRY" >/dev/null 2>&1; then
+              echo "::notice::${name}@${version} already exists; skipping"
+              continue
+            fi
+            echo "::group::Publish ${name}@${version}"
+            (cd "packages/${package}" && pnpm publish --access public --provenance --no-git-checks)
+            echo "::endgroup::"
+          done

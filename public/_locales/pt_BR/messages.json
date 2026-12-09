@@ -11,12 +11,6 @@
     "message": "Um LLM local traduz páginas no seu dispositivo. Grátis, sem conta.",
     "description": "Extension description."
   },
-  "tagline": {
-    "message": "Tradução de páginas no seu dispositivo"
-  },
-  "settingsLabel": {
-    "message": "Configurações"
-  },
   "targetLanguageLabel": {
     "message": "Traduzir para"
   },
@@ -30,28 +24,13 @@
     "message": "Simples (だ・である)"
   },
   "displayLabel": {
-    "message": "Forma de leitura"
+    "message": "Texto original"
   },
   "displayReplace": {
     "message": "Substituir o original"
   },
   "displayBilingual": {
     "message": "Bilíngue"
-  },
-  "gestureHeading": {
-    "message": "Gestos de toque"
-  },
-  "gestureTap": {
-    "message": "Toque no botão flutuante"
-  },
-  "gestureLongPress": {
-    "message": "Pressione e segure o botão flutuante"
-  },
-  "gestureLongPressNote": {
-    "message": "Sem texto selecionado, ele abre o tradutor do texto que você está escrevendo."
-  },
-  "gestureBar": {
-    "message": "Botão bilíngue na barra de progresso"
   },
   "statusChecking": {
     "message": "Verificando…"
@@ -152,19 +131,13 @@
     "message": "Ainda não há um relatório de WebGPU."
   },
   "paceLabel": {
-    "message": "Antecipação"
+    "message": "Tradução antecipada ao rolar"
   },
   "paceFast": {
     "message": "Antecipar mais"
   },
   "paceQuality": {
     "message": "Primeiro o visível"
-  },
-  "paceHelp": {
-    "message": "Traduz os parágrafos logo antes de entrarem na tela. «Antecipar mais» prepara mais conteúdo abaixo da dobra, para que o texto esteja pronto ao rolar. Nos idiomas que o PLaMo suporta, cada linha vem do PLaMo; o rascunho do Chrome nunca é usado."
-  },
-  "paceHelpFirefox": {
-    "message": "Traduz os parágrafos logo antes de entrarem na tela. «Antecipar mais» prepara mais conteúdo abaixo da dobra, para que o texto esteja pronto ao rolar. Nos idiomas que o PLaMo suporta, cada linha vem do PLaMo."
   },
   "pageRate": {
     "message": "$TOKENS$ tok/s · $SEGMENTS$ seg/s",
@@ -183,17 +156,11 @@
   "unofficialNotice": {
     "message": "Não oficial. Sem vínculo com a Preferred Networks. Built with PLaMo."
   },
-  "optionsTitle": {
-    "message": "Configurações"
-  },
-  "optionsLead": {
-    "message": "Escolha como a tradução funciona, gerencie o modelo e defina o comportamento por site. As mudanças são salvas sozinhas."
-  },
   "privacyHeading": {
     "message": "Privacidade"
   },
   "privacyBody": {
-    "message": "Esta extensão não envia o texto das páginas a nenhum servidor. Também não há telemetria."
+    "message": "Por padrão, o conteúdo da página e os dados de uso não são enviados a nenhum servidor externo"
   },
   "privacyDestinations": {
     "message": "A única requisição da própria extensão é o download do modelo. Ela começa em huggingface.co e segue o redirecionamento do Hugging Face para o CDN dele. O texto das páginas não vai junto. O Chrome baixa os pacotes de idioma por conta própria."
@@ -209,9 +176,6 @@
   },
   "licensesHeading": {
     "message": "Licenças"
-  },
-  "licensesBody": {
-    "message": "A licença PLaMo Community License completa e a licença MIT desta extensão acompanham a extensão."
   },
   "licensePlaMoJa": {
     "message": "PLaMo Community License (japonês)"
@@ -238,7 +202,7 @@
     "message": "Primeiros passos"
   },
   "onboardingLead": {
-    "message": "A tradução de páginas roda no seu dispositivo. O modelo PLaMo 3 só é baixado quando ainda não está salvo neste dispositivo."
+    "message": "A tradução da página roda neste dispositivo por padrão. O modelo PLaMo 3 é baixado somente quando ainda não está salvo aqui."
   },
   "onboardingSetupHeading": {
     "message": "Sobre esta extensão"
@@ -253,13 +217,25 @@
     "message": "A página mantém o texto original até o modelo ficar pronto; depois o PLaMo traduz."
   },
   "onboardingPrivacyNote": {
-    "message": "Esta extensão não envia o texto das páginas a nenhum servidor."
+    "message": "O mecanismo integrado não envia o texto da página a um servidor."
   },
   "onboardingClose": {
     "message": "Fechar"
   },
   "onboardingStart": {
     "message": "Aceitar a licença e começar"
+  },
+  "onboardingStoreLegend": {
+    "message": "Onde salvar o modelo"
+  },
+  "onboardingStoreBrowser": {
+    "message": "Salvar neste navegador"
+  },
+  "onboardingStoreFolder": {
+    "message": "Usar uma pasta compartilhada para o modelo (navegadores Chromium)"
+  },
+  "onboardingStoreFolderHelp": {
+    "message": "Para quem usa Chrome, Edge ou outro navegador Chromium: uma única cópia do modelo é compartilhada entre eles."
   },
   "onboardingStartFailed": {
     "message": "Não foi possível iniciar a preparação. Tente novamente."
@@ -308,6 +284,18 @@
   "selectionIcon": {
     "message": "Traduzir o texto selecionado"
   },
+  "selectionResizeHandle": {
+    "message": "Redimensionar o pop-up de tradução (clique duplo para redefinir)"
+  },
+  "selectionCopy": {
+    "message": "Copiar a tradução"
+  },
+  "selectionCopied": {
+    "message": "Copiado"
+  },
+  "selectionCopyFailed": {
+    "message": "Não foi possível copiar a tradução. Selecione-a e copie você mesmo."
+  },
   "close": {
     "message": "Fechar"
   },
@@ -331,9 +319,6 @@
   },
   "restoreThisPage": {
     "message": "Restaurar o original"
-  },
-  "pageStartBlocked": {
-    "message": "A tradução da página espera o modelo PLaMo terminar de baixar e carregar. Abra a introdução para ver o progresso."
   },
   "pageTranslating": {
     "message": "Traduzindo…"
@@ -392,20 +377,11 @@
   "sameLanguageHint": {
     "message": "Esta página já está escrita no idioma de destino."
   },
-  "displaySiteHint": {
-    "message": "Esta escolha é lembrada para o site."
-  },
   "displayNowBilingual": {
     "message": "A vista bilíngue está ativada para este site."
   },
   "displayNowReplace": {
     "message": "A vista com substituição está ativada para este site."
-  },
-  "optionsDefaultHint": {
-    "message": "Estes são os padrões. Um site que você traduzir pode manter o próprio idioma e forma de leitura."
-  },
-  "optionsSiteLive": {
-    "message": "O idioma e a forma de leitura aqui seguem o site. As configurações acima são usadas quando um site não tem escolha própria."
   },
   "alwaysTranslateSite": {
     "message": "Traduzir sempre este site"
@@ -413,53 +389,23 @@
   "shortcutHeading": {
     "message": "Atalhos de teclado"
   },
-  "shortcutHelp": {
-    "message": "Desmarque um comando para desligá-lo no Sakutto. Alterar atalhos abre o editor do Chrome. Limpar uma tecla lá faz o Sakutto parar de usá-la. A tecla padrão vale nas páginas só se o Chrome nunca atribuiu uma na instalação, por exemplo por um conflito."
-  },
-  "shortcutHelpFirefox": {
-    "message": "Desmarque um comando para desligá-lo no Sakutto. Alterar atalhos abre o editor do Firefox. Limpar uma tecla lá faz o Sakutto parar de usá-la. A tecla padrão vale nas páginas só se o Firefox nunca atribuiu uma na instalação, por exemplo por um conflito."
-  },
   "shortcutChange": {
     "message": "Alterar atalhos"
   },
   "shortcutUnset": {
     "message": "Não definido"
   },
+  "shortcutUnsetNotice": {
+    "message": "Os atalhos não estão definidos"
+  },
+  "shortcutOpenSettings": {
+    "message": "Abrir as configurações de atalhos"
+  },
   "shortcutUse": {
     "message": "Usar este atalho"
   },
   "shortcutOff": {
     "message": "Desativado"
-  },
-  "shortcutFallbackNote": {
-    "message": "O Chrome não atribuiu uma tecla a este comando na instalação, então nas páginas vale a tecla padrão."
-  },
-  "shortcutFallbackNoteFirefox": {
-    "message": "O Firefox não atribuiu uma tecla a este comando na instalação, então nas páginas vale a tecla padrão."
-  },
-  "shortcutTranslate": {
-    "message": "$KEY$ traduz a página ou restaura o original.",
-    "placeholders": {
-      "key": {
-        "content": "$1"
-      }
-    }
-  },
-  "shortcutBilingual": {
-    "message": "$KEY$ alterna entre substituição e vista bilíngue, e lembra a escolha para este site.",
-    "placeholders": {
-      "key": {
-        "content": "$1"
-      }
-    }
-  },
-  "shortcutSelection": {
-    "message": "$KEY$ traduz o texto selecionado.",
-    "placeholders": {
-      "key": {
-        "content": "$1"
-      }
-    }
   },
   "runtimePreparing": {
     "message": "Preparando $PERCENT$%",
@@ -498,6 +444,15 @@
   "runtimePlamoGpuFallback": {
     "message": "PLaMo · CPU (o WebGPU não conseguiu carregar o modelo)"
   },
+  "runtimePlamoGpuFallbackOutput": {
+    "message": "PLaMo · CPU (saída do WebGPU com defeito)"
+  },
+  "runtimePlamoGpuFallbackDevice": {
+    "message": "PLaMo · CPU (falha no dispositivo WebGPU)"
+  },
+  "runtimePlamoGpuFallbackAdapter": {
+    "message": "PLaMo · CPU (adaptador WebGPU indisponível — reinicie o Chrome)"
+  },
   "runtimeChrome": {
     "message": "Tradução integrada do Chrome"
   },
@@ -512,6 +467,12 @@
   },
   "chromeOnlySuffix": {
     "message": " (integrada do Chrome)"
+  },
+  "jaEasyName": {
+    "message": "Japonês fácil"
+  },
+  "plamoOnlySuffix": {
+    "message": " (PLaMo)"
   },
   "onboardingStartNotice": {
     "message": "Ao clicar em «Aceitar a licença e começar» você concorda com a PLaMo Community License inteira."
@@ -641,6 +602,12 @@
   "modelHeading": {
     "message": "Modelo"
   },
+  "translationModelsHeading": {
+    "message": "Tradução"
+  },
+  "modelStorageHeading": {
+    "message": "Armazenamento"
+  },
   "modelStandard": {
     "message": "Padrão (0.8B)"
   },
@@ -656,8 +623,167 @@
   "modelDownload": {
     "message": "Baixar"
   },
+  "modelVerifying": {
+    "message": "Verificando o arquivo baixado…"
+  },
   "modelDelete": {
     "message": "Excluir"
+  },
+  "modelDeleteSharedFolder": {
+    "message": "Remover deste navegador"
+  },
+  "modelDeleteSharedFolderHint": {
+    "message": "Com uma pasta compartilhada, isso remove o modelo apenas deste navegador. O arquivo permanece na pasta compartilhada. Para excluir o arquivo em si, remova-o no Explorer ou no Finder."
+  },
+  "modelFolderBravePermissionHint": {
+    "message": "No Brave, o acesso à pasta pode ser perdido depois que você fecha a aba de permissão ou reinicia o navegador. Quando o navegador perguntar, escolha Permitir em todos os acessos (Chrome em japonês: 「サイトアクセス時は常に許可」). Se este aviso continuar aparecendo depois de você permitir o acesso, volte aqui e permita novamente. Se o seletor de pasta compartilhada não aparecer, defina brave://flags/#file-system-access-api como Enabled."
+  },
+  "modelSelectionFallback": {
+    "message": "O modelo selecionado não está neste dispositivo, então o Sakutto passou a um instalado."
+  },
+  "modelSelectionMissing": {
+    "message": "Nenhum modelo de tradução está instalado. Baixe um para traduzir."
+  },
+  "modelStorageLegend": {
+    "message": "Onde salvar o modelo"
+  },
+  "storageOptionRecommended": {
+    "message": "Recomendado"
+  },
+  "modelStorageFolder": {
+    "message": "Pasta compartilhada"
+  },
+  "modelStorageBrowser": {
+    "message": "Neste navegador"
+  },
+  "modelStorageCopyFolder": {
+    "message": "Copiar da pasta compartilhada"
+  },
+  "modelStorageFilesNote": {
+    "message": "O modelo de tradução PLaMo (GGUF) e os modelos de OCR (ONNX) são armazenados aqui. Os arquivos de OCR ficam em subpastas ocr-*; sem uma pasta compartilhada, ambos permanecem neste navegador.",
+    "description": "Where the PLaMo and OCR files are stored, for both folder and browser choices."
+  },
+  "modelStorageBrowserOnlyHint": {
+    "message": "Este navegador não permite usar pastas compartilhadas, então os modelos são armazenados neste navegador."
+  },
+  "modelStorageBraveEnableFsaHint": {
+    "message": "No Brave, defina brave://flags/#file-system-access-api como Enabled e reinicie para usar uma pasta compartilhada."
+  },
+  "modelStorageFirefoxCopyHint": {
+    "message": "Depois de pressionar Iniciar, escolha a pasta que contém os modelos e confirme “Enviar”. O Firefox copia os modelos para dentro do Firefox em vez de manter a pasta vinculada."
+  },
+  "modelStorageFirefoxImport": {
+    "message": "Importar da pasta compartilhada"
+  },
+  "modelStorageFirefoxImportHint": {
+    "message": "Copie arquivos PLaMo de uma pasta baixada em outro navegador (por exemplo, Chrome) sem baixar de novo."
+  },
+  "modelStorageMoveFailed": {
+    "message": "Não foi possível mover o modelo para a pasta compartilhada. A cópia no navegador foi mantida."
+  },
+  "modelStorageMoveDone": {
+    "message": "Os modelos agora são armazenados na pasta compartilhada."
+  },
+  "modelStorageCopyDone": {
+    "message": "Os modelos agora são armazenados neste navegador."
+  },
+  "modelStorageCopyFailed": {
+    "message": "Não foi possível copiar o modelo. A escolha de armazenamento anterior foi mantida."
+  },
+  "modelStorageSomeCopiesFailed": {
+    "message": "Alguns modelos não puderam ser copiados. As cópias existentes foram mantidas."
+  },
+  "modelStorageNoModels": {
+    "message": "Nenhum modelo PLaMo oficial foi encontrado nessa pasta."
+  },
+  "modelStorageWorking": {
+    "message": "Preparando a pasta de modelos…"
+  },
+  "modelFolderReading": {
+    "message": "Lendo a pasta…"
+  },
+  "modelStorageProgressLabel": {
+    "message": "Progresso da transferência de modelos"
+  },
+  "modelFolderPickerHint": {
+    "message": "Depois de pressionar Iniciar, uma caixa de diálogo de pastas abre em Documentos. Crie ou escolha Documentos/Sakutto, ou escolha a pasta existente se outro navegador já tiver os modelos. Qualquer pasta em que você possa gravar também funciona."
+  },
+  "modelFolderChoose": {
+    "message": "Escolher pasta do modelo"
+  },
+  "modelFolderUsing": {
+    "message": "Usando a pasta $NAME$.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "modelFolderPermissionNeeded": {
+    "message": "O Sakutto precisa de permissão para ler a pasta compartilhada do modelo."
+  },
+  "modelFolderPermissionPresent": {
+    "message": "O modelo já está na pasta. Permita o acesso para usá-lo."
+  },
+  "modelFolderPermissionGrant": {
+    "message": "Permitir acesso à pasta"
+  },
+  "modelFolderPermissionPage": {
+    "message": "O Sakutto abre uma aba de permissão. No Edge, escolha “Ask every time I access” (equivalent to Chrome’s “Allow on every visit”; despite the name, no later prompts); no Chrome, escolha “Permitir em todos os acessos”."
+  },
+  "modelFolderPersistentHint": {
+    "message": "Quando o navegador pedir, escolha “Permitir em todos os acessos” no Chrome ou “Ask every time I access” no Edge (Chrome japonês: 「サイトアクセス時は常に許可」, Edge japonês: 「アクセスするたびに確認する」; equivalent to Chrome’s “Allow on every visit”; despite the name, no later prompts). Depois de reiniciar, não serão necessários mais cliques."
+  },
+  "modelFolderPickFailed": {
+    "message": "Não foi possível selecionar a pasta."
+  },
+  "modelFolderIntegrityFailed": {
+    "message": "O arquivo $FILE$ não é o modelo oficial do PLaMo, então o Sakutto não vai usá-lo.",
+    "placeholders": {
+      "file": {
+        "content": "$1"
+      }
+    }
+  },
+  "modelFolderIntegrityUnknownRevision": {
+    "message": "O hash SHA-256 de $FILE$ não é reconhecido pelo Sakutto. Pode ser uma versão oficial mais recente do PLaMo — atualize o Sakutto.",
+    "placeholders": {
+      "file": {
+        "content": "$1"
+      }
+    }
+  },
+  "modelFolderEnableTabTitle": {
+    "message": "Manter o acesso à pasta após reiniciar"
+  },
+  "modelFolderEnableTabBody": {
+    "message": "No Edge, escolha “Ask every time I access” (equivalent to Chrome’s “Allow on every visit”; despite the name, no later prompts). No Chrome, escolha “Permitir em todos os acessos” (Chrome em japonês: 「サイトアクセス時は常に許可」, Edge em japonês: 「アクセスするたびに確認する」). Com qualquer uma dessas opções permanentes, a pasta continua permitida depois de reiniciar, sem cliques extras."
+  },
+  "modelFolderEnableTabHint": {
+    "message": "Uma permissão só desta vez vale apenas até reiniciar. Volte aqui para permitir o acesso de novo. A tradução continua funcionando com a cópia do navegador."
+  },
+  "modelFolderEnableTabDone": {
+    "message": "O acesso à pasta está pronto. Esta aba fecha automaticamente."
+  },
+  "modelFolderEnableOneClick": {
+    "message": "Ativar o Sakutto"
+  },
+  "modelFolderBenefitsLead": {
+    "message": "Com uma pasta compartilhada:"
+  },
+  "modelFolderBenefitShare": {
+    "message": "Outros perfis e outros navegadores Chromium podem usá-lo na hora, sem baixar de novo."
+  },
+  "modelFolderBenefitSpace": {
+    "message": "Uma só cópia no disco, então você economiza espaço ($SIZE$).",
+    "placeholders": {
+      "size": {
+        "content": "$1"
+      }
+    }
+  },
+  "modelFolderBenefitKeep": {
+    "message": "O arquivo continua lá se você limpar os dados deste navegador. Escolha a mesma pasta de novo e não precisa baixar outra vez."
   },
   "highQualityOffer": {
     "message": "Você pode experimentar o modelo de maior precisão (2B, cerca de 1.81 GB). A velocidade depende deste dispositivo."
@@ -672,7 +798,7 @@
     "message": "Glossário"
   },
   "glossaryHelp": {
-    "message": "Escreva um par «origem,tradução» por linha. Escolha um site para usar a lista só ali."
+    "message": "Escreva um par “origem,tradução” por linha"
   },
   "glossaryGlobal": {
     "message": "Todos os sites"
@@ -689,6 +815,9 @@
   "siteRulesHeading": {
     "message": "Tradução por site"
   },
+  "githubCodeCommentsOnly": {
+    "message": "Traduzir apenas comentários de código em arquivos do GitHub"
+  },
   "siteRuleAsk": {
     "message": "Perguntar sempre"
   },
@@ -698,8 +827,11 @@
   "siteRuleNever": {
     "message": "Nunca traduzir"
   },
+  "siteRuleRemove": {
+    "message": "Remover"
+  },
   "noSiteRules": {
-    "message": "Ainda não há configurações por site."
+    "message": "Os sites que você adicionar aparecem aqui"
   },
   "siteHostLabel": {
     "message": "Nome do host"
@@ -735,16 +867,13 @@
     "message": "Automático"
   },
   "tierGpu": {
-    "message": "GPU (WebGPU)"
+    "message": "WebGPU"
   },
   "tierCpu8": {
     "message": "CPU (8 threads ou mais)"
   },
   "tierCpu4": {
     "message": "CPU (4 threads)"
-  },
-  "tierHelp": {
-    "message": "Automático escolhe o modo que combina com este computador."
   },
   "slowDeviceHint": {
     "message": "O PLaMo está lento neste computador. Cada parágrafo aparece assim que o modelo o termina."
@@ -882,19 +1011,131 @@
       }
     }
   },
+  "openPdf": {
+    "message": "Traduzir este PDF"
+  },
+  "contextTranslatePdf": {
+    "message": "Traduzir este PDF com o Sakutto"
+  },
+  "commandPdf": {
+    "message": "Abrir o PDF no Sakutto"
+  },
+  "pdfReaderTitle": {
+    "message": "PDF"
+  },
+  "pdfUntitled": {
+    "message": "Documento.pdf"
+  },
+  "pdfPreparing": {
+    "message": "Lendo o documento…"
+  },
+  "pdfReading": {
+    "message": "Lendo a página $PAGE$ de $TOTAL$",
+    "placeholders": {
+      "page": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
+  "pdfTranslated": {
+    "message": "Traduzido"
+  },
+  "pdfPageNoText": {
+    "message": "Esta página é um escaneamento ou uma imagem sem texto selecionável, então não pode ser traduzida."
+  },
+  "pdfRenderFailed": {
+    "message": "Não foi possível desenhar esta página.",
+    "description": "Shown on a page whose canvas could not be drawn."
+  },
+  "pdfNoText": {
+    "message": "Este documento é um escaneamento ou um conjunto de imagens, sem camada de texto. Abra um PDF com texto real ou execute primeiro o reconhecimento óptico de caracteres."
+  },
+  "pdfTranslateFailed": {
+    "message": "Esta parte não pôde ser traduzida."
+  },
+  "pdfMissing": {
+    "message": "O documento não está mais disponível. Abra o PDF novamente pela aba dele."
+  },
+  "pdfBroken": {
+    "message": "Não foi possível abrir o documento. Ele pode estar danificado ou protegido por senha."
+  },
+  "pdfTooLarge": {
+    "message": "Este arquivo tem mais de 200 MB, o tamanho máximo que o leitor consegue abrir.",
+    "description": "Shown when a local PDF is larger than the reader will open."
+  },
+  "pdfModelMissing": {
+    "message": "As páginas são exibidas, mas traduzi-las exige o modelo PLaMo. Baixe-o para traduzir este documento."
+  },
+  "pdfOpenFailed": {
+    "message": "Não foi possível abrir este PDF. Recarregue a página e tente de novo."
+  },
+  "pdfFileAccessDenied": {
+    "message": "Este PDF é um arquivo neste computador. Permita que a extensão acesse URLs de arquivo nas configurações de extensões, ou escolha o arquivo no leitor."
+  },
+  "pdfCompare": {
+    "message": "Comparar"
+  },
+  "pdfBilingual": {
+    "message": "Bilingue"
+  },
+  "pdfOriginalPane": {
+    "message": "Original"
+  },
+  "pdfTranslatedPane": {
+    "message": "Tradução"
+  },
+  "pdfDownloadTranslated": {
+    "message": "Baixar PDF traduzido",
+    "description": "Toolbar button that saves the translated document as a PDF."
+  },
+  "pdfExporting": {
+    "message": "Preparando o PDF…"
+  },
+  "pdfExportFailed": {
+    "message": "Não foi possível criar o PDF. Tente novamente."
+  },
+  "pdfExportWaiting": {
+    "message": "Concluindo a tradução para o PDF: $DONE$ / $TOTAL$ páginas",
+    "placeholders": {
+      "done": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
+  "pdfChooseFile": {
+    "message": "Escolher um arquivo PDF"
+  },
+  "pdfKeptAsIs": {
+    "message": "$COUNT$ partes ficaram como a página as compostou: equações, marcas de eixo e código mantêm a composição original.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "pdfSelectHint": {
+    "message": "Selecione texto em uma página para traduzir apenas essa parte."
+  },
+  "pdfSelectTranslate": {
+    "message": "Traduzir a seleção"
+  },
+  "pdfSelectFailed": {
+    "message": "Não foi possível traduzir esta seleção."
+  },
+  "pdfSelectClear": {
+    "message": "Mostrar o original"
+  },
   "commandCompose": {
     "message": "Traduzir o texto que você está escrevendo"
   },
   "contextTranslateCompose": {
     "message": "Traduzir o que você está escrevendo"
-  },
-  "shortcutCompose": {
-    "message": "$KEY$ traduz o texto do campo em que você está digitando.",
-    "placeholders": {
-      "key": {
-        "content": "$1"
-      }
-    }
   },
   "onboardingReadyCompose": {
     "message": "Pressione $KEY$ ao escrever em uma caixa de mensagem para ver uma tradução que você pode aplicar.",
@@ -903,9 +1144,6 @@
         "content": "$1"
       }
     }
-  },
-  "composeHelp": {
-    "message": "Quando uma caixa de mensagem está em foco, o botão あA (ou o atalho) mostra uma prévia da tradução. Rascunhos em japonês vão para o inglês (ou para o idioma de destino acima); os demais usam esse destino. Nada é substituído até você escolher Substituir."
   },
   "composeTitle": {
     "message": "Tradução do rascunho"
@@ -954,28 +1192,51 @@
     }
   },
   "composeIconSetting": {
-    "message": "Mostrar o botão あA nas caixas de mensagem"
+    "message": "Mostrar o botão de traduzir nas caixas de texto"
   },
-  "composeIconSettingHelp": {
-    "message": "O atalho e o menu de contexto continuam funcionando se o botão estiver oculto."
+  "composeHowToWatch": {
+    "message": "Veja como funciona"
+  },
+  "composeIconDialogTitle": {
+    "message": "Ativar em todos os sites"
+  },
+  "composeIconDialogOnHeading": {
+    "message": "Ativado"
+  },
+  "composeIconDialogOnItems": {
+    "message": "O botão de traduzir aparece assim que você seleciona uma caixa de texto\nO botão de traduzir a seleção aparece assim que você seleciona um texto\nAdicionar um site à tradução automática não exige permissão por site"
+  },
+  "composeIconDialogOffHeading": {
+    "message": "Desativado"
+  },
+  "composeIconDialogOffItems": {
+    "message": "Em cada página aberta, é preciso iniciá-lo pelo atalho ou pelo menu do botão direito"
+  },
+  "composeIconDialogNote": {
+    "message": "O navegador vai pedir acesso a todos os sites."
+  },
+  "composeIconDialogEnable": {
+    "message": "Ativar"
+  },
+  "composeIconDialogCancel": {
+    "message": "Cancelar"
   },
   "composeTargetSetting": {
-    "message": "Idioma de destino ao escrever"
+    "message": "Traduzir o que você escreve para"
   },
   "composeTargetAuto": {
-    "message": "Automático (rascunhos em japonês vão para o outro idioma do par; o resto, para o idioma da página)"
-  },
-  "composeTargetSettingHelp": {
-    "message": "O idioma escolhido na prévia fica lembrado aqui."
+    "message": "Automático ($PAIR$)",
+    "placeholders": {
+      "pair": {
+        "content": "$1"
+      }
+    }
   },
   "composeTargetLabel": {
     "message": "Destino"
   },
   "composeInstantSetting": {
-    "message": "Traduzir e substituir com um atalho"
-  },
-  "composeInstantSettingHelp": {
-    "message": "Sem prévia: um atalho traduz o rascunho e o substitui. Desfazer continua disponível."
+    "message": "Substituir sem visualizar"
   },
   "composeNeedSetup": {
     "message": "O PLaMo ainda não está pronto. Abra a configuração para aceitar a licença e baixar o modelo."
@@ -1018,10 +1279,7 @@
     "message": "Automático"
   },
   "composePlacementSetting": {
-    "message": "Posição da barra de tradução ao escrever"
-  },
-  "composePlacementSettingHelp": {
-    "message": "O padrão para todos os sites. Arraste o punho ⋮⋮ da barra para deixá-la em qualquer lugar nesta página. O menu ⋯ também pode substituir isso só neste site."
+    "message": "Posição da barra de tradução"
   },
   "composePlacementAbove": {
     "message": "Acima da caixa de mensagem"
@@ -1051,10 +1309,713 @@
     "message": "Arraste para mover a barra para qualquer lugar"
   },
   "engineFirefoxSingleThread": {
-    "message": "Firefox extension pages cannot use wasm threads, so CPU translation uses one thread."
+    "message": "As páginas de extensão do Firefox não podem usar threads wasm, então a tradução por CPU usa uma única thread."
+  },
+  "engineLinuxWebGpuHintUnsupported": {
+    "message": "O Chrome no Linux muitas vezes precisa que o WebGPU seja ativado em chrome://flags/#enable-unsafe-webgpu e que o recurso Vulkan seja habilitado, seguido de uma reinicialização do Chrome. Enquanto isso, a tradução usa a CPU."
+  },
+  "engineLinuxWebGpuHintUnavailable": {
+    "message": "O WebGPU está ativado, mas nenhum adaptador de GPU utilizável foi encontrado. A tradução por GPU requer shader-f16; verifique os drivers e o suporte a Vulkan, por exemplo em chrome://gpu. Enquanto isso, a tradução usa a CPU."
   },
   "tierCpu1": {
     "message": "CPU (1 thread)"
+  },
+  "runtimeLocalServer": {
+    "message": "Servidor local (experimental)"
+  },
+  "engineSourceLabel": {
+    "message": "Mecanismo de tradução"
+  },
+  "engineSourceInBrowser": {
+    "message": "Integrado (neste dispositivo)"
+  },
+  "engineSourceLocalServer": {
+    "message": "Servidor local (experimental)"
+  },
+  "localServerUrlLabel": {
+    "message": "URL do servidor"
+  },
+  "localServerModelLabel": {
+    "message": "Modelo"
+  },
+  "localServerApiKeyLabel": {
+    "message": "Chave de API (opcional)"
+  },
+  "localServerTimeoutLabel": {
+    "message": "Tempo limite (segundos)"
+  },
+  "localServerTestButton": {
+    "message": "Testar conexão"
+  },
+  "localServerTestOk": {
+    "message": "Conectado."
+  },
+  "localServerTestFail": {
+    "message": "Não foi possível usar este servidor."
+  },
+  "localServerModelsEmpty": {
+    "message": "(nenhum — digite um nome)"
+  },
+  "localServerPresetMlx": {
+    "message": "mlx_lm.server"
+  },
+  "localServerPresetLmStudio": {
+    "message": "LM Studio"
+  },
+  "localServerPresetOllama": {
+    "message": "Ollama"
+  },
+  "localServerPresetHelp": {
+    "message": "Os predefinidos preenchem apenas a URL."
+  },
+  "localServerNonLocalWarning": {
+    "message": "Este endereço não é este computador. O texto da página será enviado para lá. Entendi."
+  },
+  "localServerPermissionDenied": {
+    "message": "O navegador não concedeu acesso a este endereço."
+  },
+  "localServerHelp": {
+    "message": "Envia o prompt do Sakutto a um servidor compatível com OpenAI neste computador, como mlx_lm.server, LM Studio ou Ollama."
+  },
+  "localServerUnreachable": {
+    "message": "Não foi possível alcançar o servidor local. Abra as Configurações e verifique se ele está em execução."
+  },
+  "localServerModelMissing": {
+    "message": "O servidor não tem um modelo correspondente. Carregue um modelo ou escolha um nas Configurações."
+  },
+  "localServerOllamaOrigins": {
+    "message": "O Ollama rejeitou a origem desta extensão do navegador. Defina OLLAMA_ORIGINS=$ORIGIN$, reinicie o Ollama e teste novamente.",
+    "placeholders": {
+      "origin": {
+        "content": "$1"
+      }
+    }
+  },
+  "localServerTimeout": {
+    "message": "O servidor local excedeu o tempo. O texto original foi mantido."
+  },
+  "localServerFailed": {
+    "message": "O servidor local não pôde traduzir isto. Abra as Configurações. O texto original foi mantido."
+  },
+  "diagBackendLocalServer": {
+    "message": "Servidor local (experimental)"
+  },
+  "privacyBodyLocalServer": {
+    "message": "Experimental. Se você escolher um servidor local, o texto vai apenas ao endereço definido (por padrão, este computador). A precisão não é garantida, e a tradução pode diferir do mecanismo integrado, inclusive com erros. O desenvolvedor não recebe o texto."
+  },
+  "localServerLicenseNote": {
+    "message": "Outros modelos que você carregar nesse servidor são da sua responsabilidade de licença. Os pesos do PLaMo continuam sob a PLaMo Community License."
+  },
+  "localServerParallelLabel": {
+    "message": "Requisições simultâneas"
+  },
+  "localServerParallelHelp": {
+    "message": "Quantas completions o servidor pode executar ao mesmo tempo (1–16). O padrão é 8. A página deixa requisições extras prontas para que um slot liberado não fique ocioso."
+  },
+  "localServerTestOkUnlisted": {
+    "message": "Conectado. As completions funcionam. O servidor não listou nenhum modelo: o nome de modelo digitado é mantido; ele não foi verificado em /v1/models."
+  },
+  "localServerExperimental": {
+    "message": "Experimental: a precisão da tradução não é garantida. O resultado pode diferir do mecanismo integrado, inclusive com erros de tradução."
+  },
+  "localServerExperimentalConfirm": {
+    "message": "Este mecanismo é experimental. A precisão não é garantida. As traduções podem diferir do mecanismo integrado, inclusive com erros. Usar o servidor local mesmo assim?"
+  },
+  "localServerExperimentalUse": {
+    "message": "Usar servidor local"
+  },
+  "localServerExperimentalKeep": {
+    "message": "Manter o integrado"
+  },
+  "localServerDetails": {
+    "message": "Detalhes"
+  },
+  "localServerAdvanced": {
+    "message": "Avançado"
+  },
+  "localServerRemoteConfirmRequired": {
+    "message": "Este endereço não está neste computador. Marque a confirmação abaixo antes de testar a conexão."
+  },
+  "onboardingLocalServerNote": {
+    "message": "As configurações podem ativar um servidor local experimental. O texto da página vai apenas ao endereço definido, e a precisão não é garantida."
+  },
+  "localServerUrlHelp": {
+    "message": "mlx_lm.server usa a porta 8080 por padrão, o LM Studio a 1234 e o Ollama a 11434."
+  },
+  "localServerModelHelp": {
+    "message": "O nome do modelo carregado nesse servidor."
+  },
+  "diagConcurrent": {
+    "message": "Solicitações simultâneas"
+  },
+  "diagRuntime": {
+    "message": "Estado"
+  },
+  "videoCaptionsSetting": {
+    "message": "Traduzir legendas de vídeo"
+  },
+  "videoCaptionsDisplayLabel": {
+    "message": "Exibição das legendas"
+  },
+  "videoCaptionsBilingual": {
+    "message": "Original e tradução"
+  },
+  "videoCaptionsReplace": {
+    "message": "Somente legendas traduzidas"
+  },
+  "videoCaptionsLabel": {
+    "message": "Legendas traduzidas"
+  },
+  "videoCaptionsPending": {
+    "message": "Traduzindo legenda…"
+  },
+  "videoCaptionsShowOriginal": {
+    "message": "Mostrar legenda original"
+  },
+  "videoCaptionsHideOriginal": {
+    "message": "Ocultar legenda original"
+  },
+  "videoCaptionsPermissionDenied": {
+    "message": "O acesso ao YouTube e ao X não foi concedido."
+  },
+  "videoCaptionsShowOriginalSetting": {
+    "message": "Mostrar também as legendas originais"
+  },
+  "videoCaptionsOriginalToggleSetting": {
+    "message": "Mostrar o botão de legendas originais no player"
+  },
+  "videoCaptionsSizeLabel": {
+    "message": "Tamanho das legendas"
+  },
+  "translationPopupSizeLabel": {
+    "message": "Tamanho do texto das janelas de tradução"
+  },
+  "settingsPageBar": {
+    "message": "Mostrar a barra de tradução da página"
+  },
+  "settingsPageBarDescription": {
+    "message": "Quando desativado, as mensagens normais de progresso e conclusão ficam ocultas. Erros que exigem atenção ainda aparecem."
+  },
+  "pageBarHide": {
+    "message": "Ocultar a barra de tradução da página"
+  },
+  "pageBarHidden": {
+    "message": "Barra de tradução da página ocultada. Você pode reativá-la nas Configurações."
+  },
+  "translationRevealLabel": {
+    "message": "Como as traduções da página aparecem"
+  },
+  "translationRevealSmooth": {
+    "message": "Por parágrafo"
+  },
+  "translationRevealSentence": {
+    "message": "Por frase"
+  },
+  "translationRevealStream": {
+    "message": "Conforme fica pronto"
+  },
+  "plainTextLineBreaksLabel": {
+    "message": "Quebras de linha no texto colado"
+  },
+  "plainTextLineBreaksNone": {
+    "message": "Sem quebras"
+  },
+  "plainTextLineBreaksKeep": {
+    "message": "Quebra entre parágrafos"
+  },
+  "plainTextLineBreaksBlank": {
+    "message": "Linha em branco entre parágrafos"
+  },
+  "plainTextLineBreaksWider": {
+    "message": "Quebrar entre parágrafos e marcar quebras de linha"
+  },
+  "typedSourceBreakLegend": {
+    "message": "↵ marca uma quebra de linha no meio da frase; uma linha simples marca uma quebra que a tradução mantém."
+  },
+  "videoCaptionsCustomSitesLabel": {
+    "message": "Outros sites de vídeo"
+  },
+  "videoCaptionsCustomHostPlaceholder": {
+    "message": "example.com"
+  },
+  "videoCaptionsCustomHostAdd": {
+    "message": "Adicionar"
+  },
+  "videoCaptionsCustomHostRemove": {
+    "message": "Remover"
+  },
+  "videoCaptionsCustomHostSubdomains": {
+    "message": "Incluir subdomínios"
+  },
+  "videoCaptionsCustomHostInvalid": {
+    "message": "Digite um domínio como example.com. O único curinga permitido é um * no início."
+  },
+  "videoCaptionsCustomHostDenied": {
+    "message": "O acesso a esse site não foi concedido."
+  },
+  "videoCaptionsPositionReset": {
+    "message": "Redefinir posição"
+  },
+  "pdfOverflow": {
+    "message": "$COUNT$ trechos não couberam na página. Abra o marcador para ler a tradução.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "pdfFailedCount": {
+    "message": "$COUNT$ trechos não puderam ser traduzidos.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    },
+    "description": "Toolbar note when some blocks could not be translated."
+  },
+  "pdfOverflowOpen": {
+    "message": "Mostrar tradução"
+  },
+  "gmailBannerDetected": {
+    "message": "Este e-mail parece estar escrito em $LANG$.",
+    "placeholders": {
+      "lang": {
+        "content": "$1"
+      }
+    }
+  },
+  "gmailBannerTranslate": {
+    "message": "Traduzir para $TARGET$",
+    "placeholders": {
+      "target": {
+        "content": "$1"
+      }
+    }
+  },
+  "gmailBannerShowOriginal": {
+    "message": "Mostrar original"
+  },
+  "gmailBannerTranslating": {
+    "message": "Traduzindo este e-mail…"
+  },
+  "gmailBannerFailed": {
+    "message": "Não foi possível traduzir este e-mail."
+  },
+  "gmailBannerRegion": {
+    "message": "Tradução de mensagens do Gmail"
+  },
+  "mailBannerEnableForSite": {
+    "message": "Ativar tradução de e-mails neste site"
+  },
+  "mailBannerPermissionDenied": {
+    "message": "A tradução de e-mails precisa de permissão para acessar o site de e-mail."
+  },
+  "settingsGmailBanner": {
+    "message": "Traduzir mensagens do Gmail e do Outlook"
+  },
+  "gmailBannerTranslated": {
+    "message": "Traduzido: $SOURCE$ → $TARGET$",
+    "placeholders": {
+      "source": {
+        "content": "$1"
+      },
+      "target": {
+        "content": "$2"
+      }
+    }
+  },
+  "gmailBannerShowTranslation": {
+    "message": "Mostrar tradução"
+  },
+  "gmailBannerMenu": {
+    "message": "Configurações de tradução"
+  },
+  "gmailBannerTranslateNow": {
+    "message": "Traduzir do $LANG$",
+    "placeholders": {
+      "lang": {
+        "content": "$1"
+      }
+    }
+  },
+  "gmailBannerAlwaysTranslate": {
+    "message": "Sempre traduzir do $LANG$",
+    "placeholders": {
+      "lang": {
+        "content": "$1"
+      }
+    }
+  },
+  "gmailBannerNeverTranslate": {
+    "message": "Nunca traduzir do $LANG$",
+    "placeholders": {
+      "lang": {
+        "content": "$1"
+      }
+    }
+  },
+  "settingsGmailAutoLangs": {
+    "message": "Sempre traduzir estes idiomas"
+  },
+  "settingsGmailNeverLangs": {
+    "message": "Nunca traduzir estes idiomas"
+  },
+  "settingsGmailClearLangs": {
+    "message": "Limpar"
+  },
+  "settingsGmailRemoveLang": {
+    "message": "Remover"
+  },
+  "allSitesSetting": {
+    "message": "Ativar o Sakutto em todos os sites (recomendado)"
+  },
+  "allSitesSettingHelp": {
+    "message": "Quando ativado, a tradução de seleção funciona em qualquer página assim que ela abre"
+  },
+  "allSitesPermissionDenied": {
+    "message": "O acesso a todos os sites não foi concedido, então isso permanece desativado."
+  },
+  "allSitesPopupHint": {
+    "message": "Ative o acesso a todos os sites para usar o botão de tradução de seleção e os atalhos em cada página sem abrir este pop-up antes."
+  },
+  "allSitesPopupEnable": {
+    "message": "Ativar"
+  },
+  "popupAlwaysTranslate": {
+    "message": "Sempre traduzir"
+  },
+  "popupModelMissing": {
+    "message": "Nenhum modelo de tradução."
+  },
+  "popupFolderGrant": {
+    "message": "Permitir acesso à pasta do modelo"
+  },
+  "popupAllSitesHelp": {
+    "message": "Saiba mais nas Configurações"
+  },
+  "ocrTierStandard": {
+    "message": "OCR padrão",
+    "description": "Label for the standard PP-OCR tier."
+  },
+  "ocrTierHigh": {
+    "message": "OCR de alta precisão",
+    "description": "Label for the high-accuracy PP-OCR tier."
+  },
+  "ocrModelsHeading": {
+    "message": "Reconhecimento de texto (OCR)",
+    "description": "Heading for PP-OCR model management."
+  },
+  "onboardingOcrNote": {
+    "message": "Também baixa os modelos padrão de OCR no dispositivo ($SIZE$) para PDFs digitalizados e imagens.",
+    "description": "Combined onboarding download note with OCR bundle size.",
+    "placeholders": {
+      "size": {
+        "content": "$1"
+      }
+    }
+  },
+  "pdfOcrReading": {
+    "message": "Reconhecendo a página digitalizada $PAGE$ de $TOTAL$…",
+    "description": "Shown while OCR runs on a scanned PDF page.",
+    "placeholders": {
+      "page": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
+  "pdfOcrFailed": {
+    "message": "Falha ao reconhecer o texto desta página digitalizada.",
+    "description": "Shown when a scanned PDF page cannot be recognized."
+  },
+  "ocrDownloadRequired": {
+    "message": "São necessários modelos de OCR para reconhecer texto em PDFs digitalizados e imagens.",
+    "description": "Shown when OCR is unavailable or its model download fails."
+  },
+  "ocrDownloadInline": {
+    "message": "Baixar modelo de OCR (cerca de $SIZE$)",
+    "description": "Inline button that downloads the selected OCR tier.",
+    "placeholders": {
+      "size": {
+        "content": "$1"
+      }
+    }
+  },
+  "ocrDownloadProgress": {
+    "message": "Baixando o modelo de OCR: $PERCENT$ %",
+    "description": "Inline progress shown while the OCR model downloads.",
+    "placeholders": {
+      "percent": {
+        "content": "$1"
+      }
+    }
+  },
+  "ocrDownloadFailed": {
+    "message": "Não foi possível baixar o modelo de OCR. Tente novamente.",
+    "description": "Shown when an inline OCR model download fails."
+  },
+  "imageFileAccessHeading": {
+    "message": "Traduzir uma imagem local",
+    "description": "Title of the page opened when the image context menu cannot reach a file URL."
+  },
+  "imageFileAccessBody": {
+    "message": "O Sakutto não consegue ler esta imagem a partir da página. Abra chrome://extensions, escolha o Sakutto e ative “Permitir acesso a URLs de arquivo”. Você também pode escolher o arquivo de imagem abaixo e traduzi-lo neste dispositivo.",
+    "description": "Guidance when a local image action cannot inject into the tab."
+  },
+  "imageFileAccessChoose": {
+    "message": "Escolher arquivo de imagem",
+    "description": "Label for the local image picker."
+  },
+  "contextTranslateImage": {
+    "message": "Traduzir imagem com o Sakutto",
+    "description": "Image context-menu action."
+  },
+  "imageTranslationHeading": {
+    "message": "Tradução de imagem",
+    "description": "Title of the image translation panel."
+  },
+  "imageTranslating": {
+    "message": "Reconhecendo e traduzindo a imagem…",
+    "description": "Shown while image OCR and translation run."
+  },
+  "imageTranslationFailed": {
+    "message": "Não foi possível traduzir a imagem.",
+    "description": "Shown when image OCR or translation fails."
+  },
+  "imageTranslationEmpty": {
+    "message": "Nenhum texto foi reconhecido nesta imagem.",
+    "description": "Shown when OCR returns no text."
+  },
+  "imageTranslationClose": {
+    "message": "Fechar tradução de imagem",
+    "description": "Accessible close-button label for the image panel."
+  },
+  "imageOriginalText": {
+    "message": "Texto reconhecido",
+    "description": "Label for OCR source text in the image panel."
+  },
+  "imageTranslationPermission": {
+    "message": "O navegador não conseguiu acessar esta imagem. Tente capturar a página visível.",
+    "description": "Shown when image pixels cannot be read without extra permissions."
+  },
+  "pdfFileAccessBody": {
+    "message": "O Sakutto não consegue ler este PDF a partir da página. Abra chrome://extensions, escolha o Sakutto e ative “Permitir acesso a URLs de arquivo”. Você também pode escolher o PDF abaixo e abri-lo neste leitor.",
+    "description": "Guidance when a local PDF cannot be read from a file:// tab."
+  },
+  "onboardingPlamoReady": {
+    "message": "Modelo de tradução (PLaMo): já baixado neste dispositivo",
+    "description": "PLaMo line of the onboarding download status, shown when the translation model is already stored."
+  },
+  "onboardingOcrDownloading": {
+    "message": "Baixando o modelo de OCR (para PDFs e imagens digitalizados, cerca de $SIZE$): $PERCENT$%",
+    "description": "OCR line of the onboarding download status, with the selected tier's size and its own percent progress.",
+    "placeholders": {
+      "size": {
+        "content": "$1"
+      },
+      "percent": {
+        "content": "$2"
+      }
+    }
+  },
+  "onboardingOcrReady": {
+    "message": "Modelo de OCR: já baixado neste dispositivo",
+    "description": "OCR line of the onboarding download status, shown when the OCR model is already stored."
+  },
+  "privacyNetworkHeading": {
+    "message": "Conexões de rede e destino dos dados"
+  },
+  "modelSharedFolderHeading": {
+    "message": "Como funciona a pasta compartilhada"
+  },
+  "optionsNavLabel": {
+    "message": "Sumário"
+  },
+  "optionsNavTranslate": {
+    "message": "Tradução"
+  },
+  "optionsNavSites": {
+    "message": "Sites"
+  },
+  "optionsNavCompose": {
+    "message": "Tradução nas caixas de texto"
+  },
+  "optionsNavMail": {
+    "message": "E-mail"
+  },
+  "optionsNavCaptions": {
+    "message": "Legendas de vídeo"
+  },
+  "optionsNavAbout": {
+    "message": "Sobre o Sakutto"
+  },
+  "siteRuleAutoLabel": {
+    "message": "Tradução automática"
+  },
+  "cacheLabel": {
+    "message": "Cache de tradução"
+  },
+  "videoCaptionsPositionLabel": {
+    "message": "Posição das legendas"
+  },
+  "optionsNavMedia": {
+    "message": "E-mail e vídeo"
+  },
+  "optionsShortcutKeys": {
+    "message": "Atribuição de teclas"
+  },
+  "optionsModelMissing": {
+    "message": "Baixe um modelo para começar a traduzir"
+  },
+  "optionsOpenModels": {
+    "message": "Baixar um modelo"
+  },
+  "optionsFolderHint": {
+    "message": "Quando solicitado, escolha “Permitir em todas as visitas” no Chrome\nNo Edge, escolha “Ask every time I access” (depois disso, o acesso é permitido automaticamente)"
+  },
+  "optionsNavTyped": {
+    "message": "Traduzir texto"
+  },
+  "optionsOnboardingLabel": {
+    "message": "Primeiros passos"
+  },
+  "optionsPopupPreviewKicker": {
+    "message": "Tradução"
+  },
+  "optionsPopupPreviewBody": {
+    "message": "Esta é uma prévia da janela de tradução."
+  },
+  "optionsOpen": {
+    "message": "Abrir"
+  },
+  "developerHeading": {
+    "message": "Desenvolvedor"
+  },
+  "developerFeedbackHeading": {
+    "message": "Comentários"
+  },
+  "developerFeedbackIssue": {
+    "message": "GitHub Issue"
+  },
+  "developerFeedbackNote": {
+    "message": "Para relatar bugs ou enviar sugestões, sinta-se à vontade para abrir um $ISSUE$, enviar um DM no X ou publicar sobre o Sakutto no X.",
+    "placeholders": {
+      "issue": {
+        "content": "$1"
+      }
+    }
+  },
+  "tagline": {
+    "message": "Tradução de páginas no seu dispositivo"
+  },
+  "settingsLabel": {
+    "message": "Configurações"
+  },
+  "gestureHeading": {
+    "message": "Gestos de toque"
+  },
+  "gestureTap": {
+    "message": "Toque no botão flutuante"
+  },
+  "gestureLongPress": {
+    "message": "Pressione e segure o botão flutuante"
+  },
+  "gestureLongPressNote": {
+    "message": "Sem texto selecionado, ele abre o tradutor do texto que você está escrevendo."
+  },
+  "gestureBar": {
+    "message": "Botão bilíngue na barra de progresso"
+  },
+  "paceHelp": {
+    "message": "Traduz os parágrafos logo antes de entrarem na tela. «Antecipar mais» prepara mais conteúdo abaixo da dobra, para que o texto esteja pronto ao rolar. Nos idiomas que o PLaMo suporta, cada linha vem do PLaMo; o rascunho do Chrome nunca é usado."
+  },
+  "paceHelpFirefox": {
+    "message": "Traduz os parágrafos logo antes de entrarem na tela. «Antecipar mais» prepara mais conteúdo abaixo da dobra, para que o texto esteja pronto ao rolar. Nos idiomas que o PLaMo suporta, cada linha vem do PLaMo."
+  },
+  "optionsTitle": {
+    "message": "Configurações"
+  },
+  "optionsLead": {
+    "message": "Escolha como a tradução funciona, gerencie o modelo e defina o comportamento por site. As mudanças são salvas sozinhas."
+  },
+  "licensesBody": {
+    "message": "A licença PLaMo Community License completa e a licença MIT desta extensão acompanham a extensão."
+  },
+  "pageStartBlocked": {
+    "message": "A tradução da página espera o modelo PLaMo terminar de baixar e carregar. Abra a introdução para ver o progresso."
+  },
+  "displaySiteHint": {
+    "message": "Esta escolha é lembrada para o site."
+  },
+  "optionsDefaultHint": {
+    "message": "Estes são os padrões. Um site que você traduzir pode manter o próprio idioma e forma de leitura."
+  },
+  "optionsSiteLive": {
+    "message": "O idioma e a forma de leitura aqui seguem o site. As configurações acima são usadas quando um site não tem escolha própria."
+  },
+  "shortcutHelp": {
+    "message": "Desmarque um comando para desligá-lo no Sakutto. Alterar atalhos abre o editor do Chrome. Limpar uma tecla lá faz o Sakutto parar de usá-la. A tecla padrão vale nas páginas só se o Chrome nunca atribuiu uma na instalação, por exemplo por um conflito."
+  },
+  "shortcutHelpFirefox": {
+    "message": "Desmarque um comando para desligá-lo no Sakutto. Alterar atalhos abre o editor do Firefox. Limpar uma tecla lá faz o Sakutto parar de usá-la. A tecla padrão vale nas páginas só se o Firefox nunca atribuiu uma na instalação, por exemplo por um conflito."
+  },
+  "shortcutFallbackNote": {
+    "message": "O Chrome não atribuiu uma tecla a este comando na instalação, então nas páginas vale a tecla padrão."
+  },
+  "shortcutFallbackNoteFirefox": {
+    "message": "O Firefox não atribuiu uma tecla a este comando na instalação, então nas páginas vale a tecla padrão."
+  },
+  "shortcutTranslate": {
+    "message": "$KEY$ traduz a página ou restaura o original.",
+    "placeholders": {
+      "key": {
+        "content": "$1"
+      }
+    }
+  },
+  "shortcutBilingual": {
+    "message": "$KEY$ alterna entre substituição e vista bilíngue, e lembra a escolha para este site.",
+    "placeholders": {
+      "key": {
+        "content": "$1"
+      }
+    }
+  },
+  "shortcutSelection": {
+    "message": "$KEY$ traduz o texto selecionado.",
+    "placeholders": {
+      "key": {
+        "content": "$1"
+      }
+    }
+  },
+  "tierHelp": {
+    "message": "Automático escolhe o modo que combina com este computador."
+  },
+  "shortcutCompose": {
+    "message": "$KEY$ traduz o texto do campo em que você está digitando.",
+    "placeholders": {
+      "key": {
+        "content": "$1"
+      }
+    }
+  },
+  "composeHelp": {
+    "message": "Quando uma caixa de mensagem está em foco, o botão あA (ou o atalho) mostra uma prévia da tradução. Rascunhos em japonês vão para o inglês (ou para o idioma de destino acima); os demais usam esse destino. Nada é substituído até você escolher Substituir."
+  },
+  "composeIconSettingHelp": {
+    "message": "O atalho e o menu de contexto continuam funcionando se o botão estiver oculto."
+  },
+  "composeTargetSettingHelp": {
+    "message": "O idioma escolhido na prévia fica lembrado aqui."
+  },
+  "composeInstantSettingHelp": {
+    "message": "Sem prévia: um atalho traduz o rascunho e o substitui. Desfazer continua disponível."
+  },
+  "composePlacementSettingHelp": {
+    "message": "O padrão para todos os sites. Arraste o punho ⋮⋮ da barra para deixá-la em qualquer lugar nesta página. O menu ⋯ também pode substituir isso só neste site."
   },
   "tierGpuMobileWarning": {
     "message": "O WebGPU em GPUs de celular pode gerar traduções erradas. Se o texto sair ilegível, o Sakutto volta sozinho para a CPU."

@@ -13,6 +13,30 @@ test.describe('built extension', () => {
     }
   });
 
+  test('uses the requested browser locale', async () => {
+    for (const lang of ['en-US', 'ja'] as const) {
+      const extension = await loadExtension(lang);
+      try {
+        const page = await extension.context.newPage();
+        await page.goto('about:blank');
+        expect(await page.evaluate(() => navigator.language)).toBe(lang);
+        expect(
+          await extension.worker.evaluate(() => {
+            const chrome = (
+              globalThis as unknown as {
+                chrome: { i18n: { getUILanguage(): string } };
+              }
+            ).chrome;
+            return chrome.i18n.getUILanguage();
+          }),
+        ).toBe(lang);
+        await page.close();
+      } finally {
+        await extension.close();
+      }
+    }
+  });
+
   test('renders the popup, options, typed and onboarding pages in English', async () => {
     const extension = await loadExtension('en-US');
     try {
@@ -21,9 +45,88 @@ test.describe('built extension', () => {
       for (const path of pages) {
         const page = await extension.context.newPage();
         await page.goto(`chrome-extension://${extension.extensionId}/${path}`);
-        await expect(page.locator('h1')).toHaveText('Sakutto for Android Edge (unofficial port)');
+        const heading = (await page.locator('h1').first().innerText()).trim();
+        expect(
+          [
+            'Sakutto for Android Edge (unofficial port)',
+            path === 'options.html' ? 'Sakutto' : 'Sakutto - Local AI translation',
+          ].includes(heading),
+        ).toBe(true);
         if (path === 'onboarding.html') {
           await expect(page.getByRole('checkbox')).toHaveCount(0);
+          const radios = page.getByRole('radio');
+          await expect(radios).toHaveCount(2);
+          await expect(radios.nth(0)).toHaveAccessibleName('Save in this browser');
+          await expect(radios.nth(0)).toBeChecked();
+          await expect(radios.nth(1)).toHaveAccessibleName(
+            'Use a shared model folder (Chromium browsers)',
+          );
+          await expect(radios.nth(1)).not.toBeChecked();
+          await expect(page.locator('[data-store-recommended]')).toContainText(
+            'Use a shared model folder (Chromium browsers)',
+          );
+          await expect(page.locator('[data-store-recommended] .recommended-badge')).toHaveText(
+            'Recommended',
+          );
+          await expect(page.locator('fieldset.store ~ .action-row')).toBeVisible();
+          await expect(
+            page.getByText(
+              'For people who use Chrome, Edge, or another Chromium browser: one model copy is shared between them.',
+            ),
+          ).toHaveCount(0);
+          await expect(
+            page.getByText(
+              'After you press start, a folder dialog opens in Documents. Create or choose Documents/Sakutto, or choose the existing folder if another browser already has the models. Any folder you can write to also works.',
+            ),
+          ).toHaveCount(0);
+          await expect(
+            page.getByText('When the browser asks, choose “Allow on every visit” in Chrome'),
+          ).toHaveCount(0);
+          await radios.nth(1).check();
+          await expect(
+            page.getByText(
+              'For people who use Chrome, Edge, or another Chromium browser: one model copy is shared between them.',
+            ),
+          ).toBeVisible();
+          await expect(
+            page.getByText(
+              'After you press start, a folder dialog opens in Documents. Create or choose Documents/Sakutto, or choose the existing folder if another browser already has the models. Any folder you can write to also works.',
+            ),
+          ).toBeVisible();
+          await expect(
+            page.getByText('When the browser asks, choose “Allow on every visit” in Chrome'),
+          ).toBeVisible();
+          await expect(page.getByText('Restarts then need no extra clicks')).toBeVisible();
+          await expect(page.getByText('“Ask every time I access” in Edge')).toBeVisible();
+          await expect(
+            page.getByText('equivalent to Chrome’s “Allow on every visit”'),
+          ).toBeVisible();
+          await expect(page.getByText('despite the name, no later prompts')).toBeVisible();
+          await expect(page.getByText('サイトアクセス時は常に許可')).toBeVisible();
+          await expect(
+            page.getByText('Japanese Edge: 「アクセスするたびに確認する」'),
+          ).toBeVisible();
+          await radios.nth(0).check();
+          await expect(
+            page.getByText(
+              'After you press start, a folder dialog opens in Documents. Create or choose Documents/Sakutto, or choose the existing folder if another browser already has the models. Any folder you can write to also works.',
+            ),
+          ).toHaveCount(0);
+          await expect(page.getByText('A shared folder means:')).toBeVisible();
+          await expect(
+            page.getByText(
+              'Other profiles and other Chromium browsers can use it right away, with no extra download.',
+            ),
+          ).toBeVisible();
+          await expect(
+            page.getByText('One copy on disk, so you save space (573 MB / 1.81 GB).'),
+          ).toBeVisible();
+          await expect(
+            page.getByText(
+              "The file stays if you clear this browser's data. Pick the same folder again and you skip the download.",
+            ),
+          ).toBeVisible();
+          await expect(page.getByRole('heading', { name: 'Import a model file' })).toHaveCount(0);
           await expect(
             page.getByRole('button', { name: 'Agree to the license and start' }),
           ).toBeEnabled();
@@ -54,6 +157,15 @@ test.describe('built extension', () => {
           );
         }
         if (path === 'options.html') {
+          const nav = page.getByRole('navigation', { name: 'Contents' });
+          await expect(page.locator('footer.footer')).toBeHidden();
+          await nav.getByRole('link', { name: 'Model', exact: true }).click();
+          await expect(
+            page.getByRole('combobox', { name: 'Where to save the model' }),
+          ).toBeVisible();
+          await expect(page.getByRole('heading', { name: 'Import a model file' })).toHaveCount(0);
+          await expect(page.locator('footer.footer')).toBeHidden();
+          await nav.getByRole('link', { name: 'About Sakutto' }).click();
           await expect(page.getByRole('link', { name: 'Privacy policy' })).toHaveAttribute(
             'href',
             'https://jammaru.com/sakutto/privacy/',
@@ -62,11 +174,13 @@ test.describe('built extension', () => {
             'href',
             'https://github.com/jammaru/sakutto',
           );
+          await expect(page.locator('footer.footer')).toBeVisible();
           // Chrome owns the bindings, so the panel shows them and links to Chrome's editor.
           // A fresh install must name the defaults, not "Not set".
+          await nav.getByRole('link', { name: 'Keyboard shortcuts' }).click();
           await expect(page.getByRole('heading', { name: 'Keyboard shortcuts' })).toBeVisible();
-          await expect(page.getByRole('button', { name: 'Change shortcuts' })).toBeVisible();
           await expect(page.locator('kbd')).toHaveText(['Alt+A', 'Alt+B', 'Alt+S', 'Alt+T']);
+          await expect(page.locator('footer.footer')).toBeHidden();
         }
         if (path === 'typed.html') {
           await expect(page.locator('textarea')).toBeVisible();
@@ -103,16 +217,92 @@ test.describe('built extension', () => {
       for (const path of pages) {
         const page = await extension.context.newPage();
         await page.goto(`chrome-extension://${extension.extensionId}/${path}`);
-        await expect(page.locator('h1')).toHaveText('Sakutto for Android Edge（非公式移植版）');
+        const heading = (await page.locator('h1').first().innerText()).trim();
+        expect(
+          [
+            'Sakutto for Android Edge（非公式移植版）',
+            path === 'options.html' ? 'Sakutto' : 'Sakutto - ローカルAI翻訳',
+          ].includes(heading),
+        ).toBe(true);
         if (path === 'onboarding.html') {
           await expect(page.getByRole('checkbox')).toHaveCount(0);
+          const radios = page.getByRole('radio');
+          await expect(radios).toHaveCount(2);
+          await expect(radios.nth(0)).toHaveAccessibleName('このブラウザ内に保存する');
+          await expect(radios.nth(0)).toBeChecked();
+          await expect(radios.nth(1)).toHaveAccessibleName(
+            '共有モデルフォルダを使う（Chromiumブラウザ）',
+          );
+          await expect(radios.nth(1)).not.toBeChecked();
+          await expect(page.locator('[data-store-recommended]')).toContainText(
+            '共有モデルフォルダを使う（Chromiumブラウザ）',
+          );
+          await expect(page.locator('[data-store-recommended] .recommended-badge')).toHaveText(
+            'おすすめ',
+          );
+          await expect(page.locator('fieldset.store ~ .action-row')).toBeVisible();
+          await expect(
+            page.getByText(
+              'Chrome や Edge など複数の Chromium ブラウザで使う人向けです。モデルは1つで済みます。',
+            ),
+          ).toHaveCount(0);
+          await expect(
+            page.getByText(
+              '「ライセンスに同意して開始」を押すと、フォルダ選択がドキュメントで開きます。「ドキュメント/Sakutto」を作成するか選んでください。別のブラウザにモデルが既にある場合は、その既存フォルダを選びます。書き込みできる別のフォルダでもかまいません。',
+            ),
+          ).toHaveCount(0);
+          await expect(
+            page.getByText('ブラウザから求められたら、Chromeでは「サイトアクセス時は常に許可」'),
+          ).toHaveCount(0);
+          await radios.nth(1).check();
+          await expect(
+            page.getByText(
+              'Chrome や Edge など複数の Chromium ブラウザで使う人向けです。モデルは1つで済みます。',
+            ),
+          ).toBeVisible();
+          await expect(
+            page.getByText(
+              '「ライセンスに同意して開始」を押すと、フォルダ選択がドキュメントで開きます。「ドキュメント/Sakutto」を作成するか選んでください。別のブラウザにモデルが既にある場合は、その既存フォルダを選びます。書き込みできる別のフォルダでもかまいません。',
+            ),
+          ).toBeVisible();
+          await expect(
+            page.getByText('ブラウザから求められたら、Chromeでは「サイトアクセス時は常に許可」'),
+          ).toBeVisible();
+          await expect(page.getByText('再起動後も追加のクリックは不要になります')).toBeVisible();
+          await expect(page.getByText('サイトアクセス時は常に許可')).toBeVisible();
+          await expect(page.getByText('Edgeでは「アクセスするたびに確認する」')).toBeVisible();
+          await expect(
+            page.getByText(
+              '（Chromeの「サイトアクセス時は常に許可」にあたる項目で、名前と違って次から確認されません）',
+            ),
+          ).toBeVisible();
+          await radios.nth(0).check();
+          await expect(
+            page.getByText(
+              '「ライセンスに同意して開始」を押すと、フォルダ選択がドキュメントで開きます。「ドキュメント/Sakutto」を作成するか選んでください。別のブラウザにモデルが既にある場合は、その既存フォルダを選びます。書き込みできる別のフォルダでもかまいません。',
+            ),
+          ).toHaveCount(0);
+          await expect(page.getByText('共有フォルダを使うと：')).toBeVisible();
+          await expect(
+            page.getByText(
+              '他のプロフィールや別の Chromium ブラウザでもダウンロードなしですぐ使える',
+            ),
+          ).toBeVisible();
+          await expect(
+            page.getByText('モデルは1つだけなので容量を節約（573 MB / 1.81 GB）'),
+          ).toBeVisible();
+          await expect(
+            page.getByText(
+              'ブラウザのデータを消してもファイルは残る。同じフォルダを選べば再ダウンロード不要',
+            ),
+          ).toBeVisible();
           await expect(
             page.getByRole('button', { name: 'ライセンスに同意して開始' }),
           ).toBeEnabled();
           await expect(page.locator('#start-notice')).toHaveText(
             '「ライセンスに同意して開始」を押すと、PLaMo Community Licenseに同意したことになります。',
           );
-          await expect(page.getByRole('heading', { name: 'PLaMoの利用条件' })).toBeVisible();
+          await expect(page.getByRole('heading', { name: 'PLaMo の利用条件' })).toBeVisible();
           await expect(page.getByRole('heading', { name: '個人・学術目的での利用' })).toBeVisible();
           await expect(page.getByRole('heading', { name: '仕事・商業目的での利用' })).toBeVisible();
           await expect(page.getByRole('heading', { name: '条件を満たさない場合' })).toBeVisible();
@@ -135,6 +325,13 @@ test.describe('built extension', () => {
           ).toBeVisible();
         }
         if (path === 'options.html') {
+          await page.goto(`chrome-extension://${extension.extensionId}/options.html#s-model`);
+          await expect(page.getByRole('combobox', { name: 'モデルの保存先' })).toBeVisible();
+          await expect(
+            page.getByRole('heading', { name: 'モデルファイルをインポート' }),
+          ).toHaveCount(0);
+          await expect(page.locator('footer.footer')).toBeHidden();
+          await page.goto(`chrome-extension://${extension.extensionId}/options.html#s-about`);
           await expect(page.getByRole('link', { name: 'プライバシーポリシー' })).toHaveAttribute(
             'href',
             'https://jammaru.com/sakutto/privacy/',
@@ -143,12 +340,12 @@ test.describe('built extension', () => {
             'href',
             'https://github.com/jammaru/sakutto',
           );
+          await expect(page.locator('footer.footer')).toBeVisible();
+          await page.goto(`chrome-extension://${extension.extensionId}/options.html#s-shortcuts`);
           await expect(
             page.getByRole('heading', { name: 'キーボードショートカット' }),
           ).toBeVisible();
-          await expect(
-            page.getByRole('button', { name: 'ショートカットキーを変更' }),
-          ).toBeVisible();
+          await expect(page.locator('footer.footer')).toBeHidden();
         }
         if (path === 'typed.html') {
           await expect(page.locator('textarea')).toBeVisible();

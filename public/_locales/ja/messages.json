@@ -11,14 +11,8 @@
     "message": "ローカルLLMが、この端末の中でページを翻訳します。アカウント不要の無料拡張機能です。",
     "description": "拡張機能の説明。"
   },
-  "tagline": {
-    "message": "端末内で動くページ翻訳"
-  },
-  "settingsLabel": {
-    "message": "設定"
-  },
   "targetLanguageLabel": {
-    "message": "訳先の言語"
+    "message": "翻訳先の言語"
   },
   "formalityLabel": {
     "message": "文体（日本語）"
@@ -30,28 +24,13 @@
     "message": "だ・である"
   },
   "displayLabel": {
-    "message": "表示"
+    "message": "原文の扱い"
   },
   "displayReplace": {
     "message": "置換表示"
   },
   "displayBilingual": {
     "message": "対訳表示"
-  },
-  "gestureHeading": {
-    "message": "タッチジェスチャ"
-  },
-  "gestureTap": {
-    "message": "フローティングボタンをタップ"
-  },
-  "gestureLongPress": {
-    "message": "フローティングボタンを長押し"
-  },
-  "gestureLongPressNote": {
-    "message": "テキストが選択されていない場合は、入力中の文章の翻訳を開きます。"
-  },
-  "gestureBar": {
-    "message": "プログレスバーの対訳表示ボタン"
   },
   "statusChecking": {
     "message": "確認中…"
@@ -152,19 +131,13 @@
     "message": "WebGPU の報告はまだありません。"
   },
   "paceLabel": {
-    "message": "先読み"
+    "message": "スクロール先の翻訳"
   },
   "paceFast": {
     "message": "広めに先読み"
   },
   "paceQuality": {
     "message": "表示優先"
-  },
-  "paceHelp": {
-    "message": "画面に入る前の段落を先に翻訳しておきます。「広めに先読み」は画面の下を多めに先読みし、スクロールしたときに訳が出来上がっているようにします。PLaMo が対応する言語では、訳文はすべて PLaMo が生成します。Chrome の下書きは使いません。"
-  },
-  "paceHelpFirefox": {
-    "message": "画面に入る前の段落を先に翻訳しておきます。「広めに先読み」は画面の下を多めに先読みし、スクロールしたときに訳が出来上がっているようにします。訳文はすべて PLaMo が生成します。"
   },
   "pageRate": {
     "message": "$TOKENS$ tok/s · $SEGMENTS$ 区間/s",
@@ -181,25 +154,19 @@
     "message": "設定を開く"
   },
   "unofficialNotice": {
-    "message": "非公式。Preferred Networks とは無関係です。Built with PLaMo。"
-  },
-  "optionsTitle": {
-    "message": "設定"
-  },
-  "optionsLead": {
-    "message": "翻訳の仕方、モデル、サイトごとの動作を設定します。変更は自動で保存されます。"
+    "message": "PLaMo の開発元 Preferred Networks とは関係のない非公式の拡張機能です。\nBuilt with PLaMo"
   },
   "privacyHeading": {
     "message": "プライバシー"
   },
   "privacyBody": {
-    "message": "この拡張機能は、ページの本文をサーバーへ送りません。テレメトリはありません。"
+    "message": "初期設定では、ページの内容や利用状況が外部サーバーに送信されることはありません。"
   },
   "privacyDestinations": {
-    "message": "拡張機能自身の通信はモデルの取得だけです。接続は huggingface.co から始まり、Hugging Face の CDN へ転送されます。本文は含めません。言語パックは Chrome 自身が取得します。"
+    "message": "この拡張機能が行う通信はモデルのダウンロードのみです。\nダウンロードは huggingface.co から始まり、Hugging Face の CDN 経由で行われます。\nページの内容は送信されません。\n言語パックは Chrome によってダウンロードされます。\nローカルサーバーを有効にした場合は、翻訳対象のテキストが指定したアドレスへ送信されます。"
   },
   "privacyDestinationsFirefox": {
-    "message": "拡張機能自身の通信はモデルの取得だけです。接続は huggingface.co から始まり、Hugging Face の CDN へ転送されます。本文は含めません。"
+    "message": "この拡張機能が行う通信はモデルのダウンロードのみです。\nダウンロードは huggingface.co から始まり、Hugging Face の CDN 経由で行われます。\nページの内容は送信されません。\nローカルサーバーを有効にした場合は、翻訳対象のテキストが指定したアドレスへ送信されます。"
   },
   "privacyPolicyLink": {
     "message": "プライバシーポリシー"
@@ -209,9 +176,6 @@
   },
   "licensesHeading": {
     "message": "ライセンス"
-  },
-  "licensesBody": {
-    "message": "PLaMo Community License の全文と、この拡張機能の MIT ライセンスを同梱しています。"
   },
   "licensePlaMoJa": {
     "message": "PLaMo コミュニティライセンス（日本語）"
@@ -226,7 +190,7 @@
     "message": "NOTICE"
   },
   "licenseModelNote": {
-    "message": "モデルの重みは同梱していません。この端末に保存されていないとき、Hugging Face の公式リポジトリから取得します。"
+    "message": "翻訳モデルは拡張機能に同梱されていません。\nこの端末に保存されていない場合は、Hugging Face の公式リポジトリからダウンロードされます。"
   },
   "openOnboarding": {
     "message": "オンボーディングを開く"
@@ -238,13 +202,13 @@
     "message": "はじめに"
   },
   "onboardingLead": {
-    "message": "ページ翻訳は端末内で動きます。PLaMo 3 のモデルは、この端末に保存されていないときだけダウンロードします。"
+    "message": "ページ翻訳とスキャン文書の文字認識の既定は端末内です。PLaMo 3 の翻訳モデルと標準のOCRモデルは、この端末に保存されていないときだけダウンロードします。"
   },
   "onboardingSetupHeading": {
     "message": "この拡張機能について"
   },
   "onboardingModelNote": {
-    "message": "標準モデル（573 MB）をこの端末へダウンロードします。100 Mbps を最後まで使えた場合の計算は約 46 秒で、実際の時間は回線により前後します。中断しても続きから再開できます。"
+    "message": "標準の翻訳モデル（573 MB）をこの端末へダウンロードします。100 Mbps を最後まで使えた場合の計算は約 46 秒で、実際の時間は回線により前後します。中断しても続きから再開できます。"
   },
   "onboardingBridgeNote": {
     "message": "モデルの準備ができるまで、ページは原文のまま表示します。準備ができると PLaMo が訳します。Google の説明では、Chrome の翻訳は端末内で動きます。"
@@ -253,13 +217,25 @@
     "message": "モデルの準備ができるまで、ページは原文のまま表示します。準備ができると PLaMo が訳します。"
   },
   "onboardingPrivacyNote": {
-    "message": "この拡張機能は、ページの本文をサーバーへ送りません。"
+    "message": "内蔵エンジンは、ページの本文をサーバーへ送りません。"
   },
   "onboardingClose": {
     "message": "閉じる"
   },
   "onboardingStart": {
     "message": "ライセンスに同意して開始"
+  },
+  "onboardingStoreLegend": {
+    "message": "モデルの保存先"
+  },
+  "onboardingStoreBrowser": {
+    "message": "このブラウザ内に保存する"
+  },
+  "onboardingStoreFolder": {
+    "message": "共有モデルフォルダを使う（Chromiumブラウザ）"
+  },
+  "onboardingStoreFolderHelp": {
+    "message": "Chrome や Edge など複数の Chromium ブラウザで使う人向けです。モデルは1つで済みます。"
   },
   "onboardingStartFailed": {
     "message": "準備を開始できませんでした。もう一度お試しください。"
@@ -308,17 +284,29 @@
   "selectionIcon": {
     "message": "選択したテキストを翻訳します"
   },
+  "selectionResizeHandle": {
+    "message": "翻訳ポップアップの幅を変更します（ダブルクリックでリセット）"
+  },
+  "selectionCopy": {
+    "message": "訳文をコピー"
+  },
+  "selectionCopied": {
+    "message": "コピーしました"
+  },
+  "selectionCopyFailed": {
+    "message": "コピーできませんでした。訳文を選んでコピーしてください。"
+  },
   "close": {
     "message": "閉じる"
   },
   "commandTranslate": {
-    "message": "このページを翻訳します。または原文に戻します。"
+    "message": "翻訳と原文の切り替え"
   },
   "commandBilingual": {
-    "message": "対訳で翻訳を始めるか、表示中の訳し方を切り替えます。"
+    "message": "置換表示と対訳表示の切り替え"
   },
   "commandSelection": {
-    "message": "選択したテキストを翻訳します。"
+    "message": "選択したテキストの翻訳"
   },
   "contextTranslatePage": {
     "message": "このページを翻訳"
@@ -331,9 +319,6 @@
   },
   "restoreThisPage": {
     "message": "原文に戻す"
-  },
-  "pageStartBlocked": {
-    "message": "PLaMo のモデルのダウンロードと読み込みが終わるまで、ページ翻訳は始められません。進行状況はオンボーディングで確認できます。"
   },
   "pageTranslating": {
     "message": "翻訳しています…"
@@ -392,20 +377,11 @@
   "sameLanguageHint": {
     "message": "このページは、すでに翻訳先の言語で書かれています。"
   },
-  "displaySiteHint": {
-    "message": "この選択は、このサイトに記憶されます。"
-  },
   "displayNowBilingual": {
     "message": "このサイトの表示を対訳にしました。"
   },
   "displayNowReplace": {
     "message": "このサイトの表示を置換にしました。"
-  },
-  "optionsDefaultHint": {
-    "message": "これらは初期値です。翻訳したサイトは、言語と表示方法を別に記憶できます。"
-  },
-  "optionsSiteLive": {
-    "message": "ここに表示する言語と表示方法は、サイトごとの設定です。上の設定は、サイトに設定がないときの初期値です。"
   },
   "alwaysTranslateSite": {
     "message": "このサイトを常に翻訳します"
@@ -413,53 +389,23 @@
   "shortcutHeading": {
     "message": "キーボードショートカット"
   },
-  "shortcutHelp": {
-    "message": "オフにするには下のチェックを外してください。Chrome 側の割り当てを変えるには「ショートカットキーを変更」を押します。そこでキーを消すと、Sakutto でもそのショートカットは使いません。インストール時に Chrome がキーを割り当てなかった場合（競合など）に限り、ページ上では既定のキーを使います。"
-  },
-  "shortcutHelpFirefox": {
-    "message": "オフにするには下のチェックを外してください。「ショートカットキーを変更」は Firefox 自身の設定を開きます。そこでキーを消すと Sakutto は使いません。既定のキーがページで使われるのは、Firefox がインストール時に一度も割り当てなかった場合だけです（ほかの拡張機能と衝突したときなど）。"
-  },
   "shortcutChange": {
     "message": "ショートカットキーを変更"
   },
   "shortcutUnset": {
     "message": "未設定"
   },
+  "shortcutUnsetNotice": {
+    "message": "ショートカットが未設定です"
+  },
+  "shortcutOpenSettings": {
+    "message": "ショートカットを設定"
+  },
   "shortcutUse": {
     "message": "このショートカットを使う"
   },
   "shortcutOff": {
     "message": "オフ"
-  },
-  "shortcutFallbackNote": {
-    "message": "インストール時に Chrome がこのコマンドにキーを割り当てなかったため、ページ上では既定のキーを使います。"
-  },
-  "shortcutFallbackNoteFirefox": {
-    "message": "インストール時に Firefox がこの操作にキーを割り当てなかったため、ページでは既定のキーを使います。"
-  },
-  "shortcutTranslate": {
-    "message": "「$KEY$」で翻訳と原文を切り替えます",
-    "placeholders": {
-      "key": {
-        "content": "$1"
-      }
-    }
-  },
-  "shortcutBilingual": {
-    "message": "「$KEY$」で置換表示と対訳表示を切り替え、このサイトの設定として記憶します。",
-    "placeholders": {
-      "key": {
-        "content": "$1"
-      }
-    }
-  },
-  "shortcutSelection": {
-    "message": "「$KEY$」で選択したテキストを翻訳します",
-    "placeholders": {
-      "key": {
-        "content": "$1"
-      }
-    }
   },
   "runtimePreparing": {
     "message": "準備中 $PERCENT$%",
@@ -470,7 +416,7 @@
     }
   },
   "runtimeDownloading": {
-    "message": "ダウンロード中 $PERCENT$%（$RECEIVED$ / $TOTAL$）",
+    "message": "ダウンロード中 $PERCENT$%\n$RECEIVED$ / $TOTAL$",
     "placeholders": {
       "percent": {
         "content": "$1"
@@ -490,16 +436,25 @@
     "message": "モデルを読み込んでいます。"
   },
   "runtimePlamoGpu": {
-    "message": "PLaMo · WebGPU"
+    "message": "PLaMo · WebGPU で動作中"
   },
   "runtimePlamoCpu": {
-    "message": "PLaMo · CPU"
+    "message": "PLaMo · CPU で動作中"
   },
   "runtimePlamoGpuFallback": {
-    "message": "PLaMo · CPU（WebGPU でモデルを読み込めませんでした）"
+    "message": "PLaMo · CPU で動作中\nWebGPU でモデルを読み込めませんでした"
+  },
+  "runtimePlamoGpuFallbackOutput": {
+    "message": "PLaMo · CPU で動作中\nWebGPU の出力が壊れていました"
+  },
+  "runtimePlamoGpuFallbackDevice": {
+    "message": "PLaMo · CPU で動作中\nWebGPU デバイスでエラーが発生しました"
+  },
+  "runtimePlamoGpuFallbackAdapter": {
+    "message": "PLaMo · CPU で動作中\nWebGPU アダプターを利用できません — Chrome を再起動してください"
   },
   "runtimeChrome": {
-    "message": "Chrome 内蔵の翻訳"
+    "message": "Chrome の端末内翻訳で動作中"
   },
   "runtimeWaiting": {
     "message": "モデルの準備を待っています"
@@ -513,11 +468,17 @@
   "chromeOnlySuffix": {
     "message": "（Chrome 内蔵）"
   },
+  "jaEasyName": {
+    "message": "やさしい日本語"
+  },
+  "plamoOnlySuffix": {
+    "message": "（PLaMo）"
+  },
   "onboardingStartNotice": {
     "message": "「ライセンスに同意して開始」を押すと、PLaMo Community License の全文に同意したことになります。"
   },
   "onboardingCommercialHeading": {
-    "message": "PLaMoの利用条件"
+    "message": "PLaMo の利用条件"
   },
   "onboardingPersonalHeading": {
     "message": "個人・学術目的での利用"
@@ -605,7 +566,7 @@
     "message": "サンプルページで試す"
   },
   "onboardingWhileDownloading": {
-    "message": "モデルのダウンロード中、ページは原文のまま表示します。PLaMo の準備ができるまで訳文は出ません。"
+    "message": "翻訳モデルとOCRモデルのダウンロード中、ページは原文のまま表示します。PLaMo の準備ができるまで訳文は出ません。"
   },
   "downloadEtaSeconds": {
     "message": "あと約 $COUNT$ 秒です。",
@@ -641,6 +602,12 @@
   "modelHeading": {
     "message": "モデル"
   },
+  "translationModelsHeading": {
+    "message": "翻訳"
+  },
+  "modelStorageHeading": {
+    "message": "保存"
+  },
   "modelStandard": {
     "message": "標準（0.8B）"
   },
@@ -656,11 +623,170 @@
   "modelDownload": {
     "message": "ダウンロード"
   },
+  "modelVerifying": {
+    "message": "ダウンロードしたファイルを確認しています…"
+  },
   "modelDelete": {
     "message": "削除"
   },
+  "modelDeleteSharedFolder": {
+    "message": "このブラウザから外す"
+  },
+  "modelDeleteSharedFolderHint": {
+    "message": "共有フォルダでは、このボタンはこのブラウザの登録だけを外します。ファイルは共有フォルダに残ります。ファイル本体を削除するには、エクスプローラーまたはファインダーで削除してください。"
+  },
+  "modelFolderBravePermissionHint": {
+    "message": "Braveでは、許可タブを閉じるかブラウザを再起動するとフォルダの許可が切れることがあります。表示されたときは永続の許可（日本語UIの Chrome: 「サイトアクセス時は常に許可」）を選んでください。許可したのにこの表示が残る場合は、設定に戻ってもう一度許可してください。共有フォルダのピッカーが出ない場合は brave://flags/#file-system-access-api を Enabled にしてください。"
+  },
+  "modelSelectionFallback": {
+    "message": "選んでいたモデルがこの端末にないため、インストール済みのモデルに切り替えました。"
+  },
+  "modelSelectionMissing": {
+    "message": "翻訳モデルがありません。ダウンロードすると翻訳できます。"
+  },
+  "modelStorageLegend": {
+    "message": "モデルの保存先"
+  },
+  "storageOptionRecommended": {
+    "message": "おすすめ"
+  },
+  "modelStorageFolder": {
+    "message": "共有フォルダ"
+  },
+  "modelStorageBrowser": {
+    "message": "このブラウザ内"
+  },
+  "modelStorageCopyFolder": {
+    "message": "共有フォルダからコピー"
+  },
+  "modelStorageFilesNote": {
+    "message": "翻訳用PLaMoモデル（GGUF）と端末内OCRモデル（ONNX）はどちらもここに保存されます。OCRファイルはocr-*のサブフォルダーに入ります。フォルダーを選ばない場合は両方ともこのブラウザー内に保存されます。",
+    "description": "Where the PLaMo and OCR files are stored, for both folder and browser choices."
+  },
+  "modelStorageBrowserOnlyHint": {
+    "message": "このブラウザでは共有フォルダを使えないため、モデルはこのブラウザ内に保存されます。"
+  },
+  "modelStorageBraveEnableFsaHint": {
+    "message": "Braveの場合は brave://flags/#file-system-access-api を Enabled にして再起動すると、共有フォルダを使えます。"
+  },
+  "modelStorageFirefoxCopyHint": {
+    "message": "「ライセンスに同意して開始」を押すとフォルダ選択が開きます。モデルがあるフォルダを選び、「アップロード」を確認してください。Firefox はフォルダを継続利用せず、モデルを Firefox 内にコピーします。"
+  },
+  "modelStorageFirefoxImport": {
+    "message": "共有フォルダから取り込む"
+  },
+  "modelStorageFirefoxImportHint": {
+    "message": "別のブラウザ（例: Chrome）でダウンロードしたフォルダからモデルをコピーし、再ダウンロードせずに使えます。"
+  },
+  "modelStorageMoveFailed": {
+    "message": "モデルを共有フォルダへ移動できませんでした。ブラウザ内のコピーは残しています。"
+  },
+  "modelStorageMoveDone": {
+    "message": "モデルを共有フォルダに保存しました。"
+  },
+  "modelStorageCopyDone": {
+    "message": "モデルをこのブラウザ内に保存しました。"
+  },
+  "modelStorageCopyFailed": {
+    "message": "モデルをコピーできませんでした。以前の保存先のままです。"
+  },
+  "modelStorageSomeCopiesFailed": {
+    "message": "一部のモデルをコピーできませんでした。既存のコピーは残しています。"
+  },
+  "modelStorageNoModels": {
+    "message": "そのフォルダに公式の PLaMo モデルが見つかりませんでした。"
+  },
+  "modelStorageWorking": {
+    "message": "モデルフォルダを準備しています…"
+  },
+  "modelFolderReading": {
+    "message": "フォルダーを読み込み中…"
+  },
+  "modelStorageProgressLabel": {
+    "message": "モデルの移動・コピーの進行状況"
+  },
+  "modelFolderPickerHint": {
+    "message": "「ライセンスに同意して開始」を押すと、フォルダ選択がドキュメントで開きます。「ドキュメント/Sakutto」を作成するか選んでください。別のブラウザにモデルが既にある場合は、その既存フォルダを選びます。書き込みできる別のフォルダでもかまいません。"
+  },
+  "modelFolderChoose": {
+    "message": "モデルフォルダを選ぶ"
+  },
+  "modelFolderUsing": {
+    "message": "フォルダ $NAME$ を使っています。",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "modelFolderPermissionNeeded": {
+    "message": "共有モデルフォルダを読む許可が必要です。"
+  },
+  "modelFolderPermissionPresent": {
+    "message": "モデルはフォルダにあります。許可するとすぐ使えます。"
+  },
+  "modelFolderPermissionGrant": {
+    "message": "フォルダへのアクセスを許可"
+  },
+  "modelFolderPermissionPage": {
+    "message": "Sakuttoの許可タブが開きます。表示されたら、Chromeでは「サイトアクセス時は常に許可」、Edgeでは「アクセスするたびに確認する」（Chromeの「サイトアクセス時は常に許可」にあたる項目で、名前と違って次から確認されません）を選んでください。"
+  },
+  "modelFolderPersistentHint": {
+    "message": "ブラウザから求められたら、Chromeでは「サイトアクセス時は常に許可」、Edgeでは「アクセスするたびに確認する」（Chromeの「サイトアクセス時は常に許可」にあたる項目で、名前と違って次から確認されません）を選んでください。再起動後も追加のクリックは不要になります。"
+  },
+  "modelFolderPickFailed": {
+    "message": "フォルダを選べませんでした。"
+  },
+  "modelFolderIntegrityFailed": {
+    "message": "ファイル $FILE$ は公式の PLaMo モデルではないため、使いません。",
+    "placeholders": {
+      "file": {
+        "content": "$1"
+      }
+    }
+  },
+  "modelFolderIntegrityUnknownRevision": {
+    "message": "$FILE$ の SHA-256 は Sakutto が未対応の値です。新しい公式 PLaMo モデルの可能性があるため、Sakutto を更新してください。",
+    "placeholders": {
+      "file": {
+        "content": "$1"
+      }
+    }
+  },
+  "modelFolderEnableTabTitle": {
+    "message": "再起動後もフォルダへのアクセスを続ける"
+  },
+  "modelFolderEnableTabBody": {
+    "message": "Chromeでは「サイトアクセス時は常に許可」、Edgeでは「アクセスするたびに確認する」（Chromeの「サイトアクセス時は常に許可」にあたる項目で、名前と違って次から確認されません）を選ぶと、再起動後もこのフォルダは許可されたままになり、追加操作は不要です。"
+  },
+  "modelFolderEnableTabHint": {
+    "message": "Chromeの「今回のみ許可」やEdgeの「この時間を許可する」を選んだ場合は、再起動後に再度このページを開いてください。翻訳はブラウザ内のコピーで続きます。"
+  },
+  "modelFolderEnableTabDone": {
+    "message": "準備ができました。このタブは自動で閉じます。"
+  },
+  "modelFolderEnableOneClick": {
+    "message": "Sakuttoを有効化"
+  },
+  "modelFolderBenefitsLead": {
+    "message": "共有フォルダを使うと："
+  },
+  "modelFolderBenefitShare": {
+    "message": "他のプロフィールや別の Chromium ブラウザでもダウンロードなしですぐ使える"
+  },
+  "modelFolderBenefitSpace": {
+    "message": "モデルは1つだけなので容量を節約（$SIZE$）",
+    "placeholders": {
+      "size": {
+        "content": "$1"
+      }
+    }
+  },
+  "modelFolderBenefitKeep": {
+    "message": "ブラウザのデータを消してもファイルは残る。同じフォルダを選べば再ダウンロード不要"
+  },
   "highQualityOffer": {
-    "message": "高精度モデル（2B・約1.81GB）を試せます。速度は端末によって異なります。"
+    "message": "高精度モデル（2B・約1.81GB）を試せます。"
   },
   "useHighQuality": {
     "message": "使う"
@@ -672,7 +798,7 @@
     "message": "用語集"
   },
   "glossaryHelp": {
-    "message": "1行に「原文,訳語」と書いてください。サイトを選ぶと、そのサイトだけで使います。"
+    "message": "1 行に 1 組ずつ「原文,訳語」の形式で入力します"
   },
   "glossaryGlobal": {
     "message": "すべてのサイト"
@@ -689,6 +815,9 @@
   "siteRulesHeading": {
     "message": "サイトごとの翻訳"
   },
+  "githubCodeCommentsOnly": {
+    "message": "GitHubではコード（コメント以外）を翻訳から除外"
+  },
   "siteRuleAsk": {
     "message": "毎回確認"
   },
@@ -698,8 +827,11 @@
   "siteRuleNever": {
     "message": "翻訳しません"
   },
+  "siteRuleRemove": {
+    "message": "削除"
+  },
   "noSiteRules": {
-    "message": "サイトごとの設定はまだありません。"
+    "message": "サイトが追加されていません"
   },
   "siteHostLabel": {
     "message": "ホスト名"
@@ -729,22 +861,19 @@
     "message": "解放しません"
   },
   "tierLabel": {
-    "message": "計算バックエンド"
+    "message": "動作モード"
   },
   "tierAuto": {
-    "message": "自動（推奨）"
+    "message": "自動"
   },
   "tierGpu": {
-    "message": "GPU (WebGPU)"
+    "message": "WebGPU"
   },
   "tierCpu8": {
     "message": "CPU（8スレッド以上）"
   },
   "tierCpu4": {
     "message": "CPU（4スレッド）"
-  },
-  "tierHelp": {
-    "message": "自動では、この PC に合うモードを選びます。"
   },
   "slowDeviceHint": {
     "message": "この PC では PLaMo の翻訳に時間がかかります。段落ごとに、訳し終わった順に表示します。"
@@ -756,13 +885,13 @@
     "message": "ホスト名を確認してください。"
   },
   "glossaryScopeLabel": {
-    "message": "適用範囲"
+    "message": "対象サイト"
   },
   "listSeparator": {
     "message": "、"
   },
   "openTyped": {
-    "message": "テキストを翻訳"
+    "message": "テキスト翻訳ページを開く"
   },
   "typedLead": {
     "message": "テキストを入力または貼り付けて、ページ翻訳と同じ PLaMo で翻訳します。端末の外へは送りません。"
@@ -882,19 +1011,139 @@
       }
     }
   },
-  "commandCompose": {
-    "message": "入力中のテキストを翻訳します"
+  "openPdf": {
+    "message": "この PDF を翻訳",
+    "description": "現在のタブが表示している PDF を拡張機能のリーダーで開くボタン。"
   },
-  "contextTranslateCompose": {
-    "message": "入力中のテキストを翻訳"
+  "contextTranslatePdf": {
+    "message": "この PDF を Sakutto で翻訳",
+    "description": "PDF のタブで右クリックしたときのメニュー。"
   },
-  "shortcutCompose": {
-    "message": "$KEY$ で、入力中の欄のテキストを翻訳します。",
+  "commandPdf": {
+    "message": "PDF を Sakutto で開く",
+    "description": "PDF を開くキーボードショートカットの名前。"
+  },
+  "pdfReaderTitle": {
+    "message": "PDF"
+  },
+  "pdfUntitled": {
+    "message": "document.pdf"
+  },
+  "pdfPreparing": {
+    "message": "文書を読み込んでいます…"
+  },
+  "pdfReading": {
+    "message": "$TOTAL$ ページ中 $PAGE$ ページ目を読み込み中",
     "placeholders": {
-      "key": {
+      "page": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
+  "pdfTranslated": {
+    "message": "翻訳しました"
+  },
+  "pdfPageNoText": {
+    "message": "このページはスキャンまたは画像で、選べる文字がないため翻訳できません。",
+    "description": "スキャンや画像のみのページで、翻訳の代わりに表示する文。"
+  },
+  "pdfRenderFailed": {
+    "message": "このページを描画できませんでした。",
+    "description": "Shown on a page whose canvas could not be drawn."
+  },
+  "pdfNoText": {
+    "message": "この文書はスキャンまたは画像のみで、翻訳できる文字がありません。文字情報のある PDF を開くか、先に OCR をかけてください。"
+  },
+  "pdfTranslateFailed": {
+    "message": "この部分は翻訳できませんでした。"
+  },
+  "pdfMissing": {
+    "message": "文書が見つかりません。PDF のタブからもう一度開いてください。"
+  },
+  "pdfBroken": {
+    "message": "文書を開けませんでした。壊れているか、パスワードで保護されている可能性があります。"
+  },
+  "pdfTooLarge": {
+    "message": "このファイルは 200 MB を超えているため開けません。読み取れる文書の上限です。",
+    "description": "Shown when a local PDF is larger than the reader will open."
+  },
+  "pdfModelMissing": {
+    "message": "ページは表示していますが、翻訳には PLaMo のモデルが必要です。ダウンロードするとこの文書を翻訳できます。"
+  },
+  "pdfOpenFailed": {
+    "message": "この PDF を開けませんでした。ページを再読み込みしてから試してください。"
+  },
+  "pdfFileAccessBody": {
+    "message": "この PDF はページから読み取れませんでした。chrome://extensions の Sakutto の詳細で「ファイルの URL へのアクセスを許可する」（Allow access to file URLs）をオンにしてください。下の「PDF ファイルを選択」でファイルを開けば、このリーダーで翻訳できます。",
+    "description": "file:// の PDF にアクセスできないときの案内。"
+  },
+  "pdfFileAccessDenied": {
+    "message": "この PDF はディスク上のファイルです。ブラウザの拡張機能の設定で「ファイルの URL へのアクセスを許可する」をオンにするか、リーダーでファイルを選んでください。"
+  },
+  "pdfCompare": {
+    "message": "並べて比較"
+  },
+  "pdfBilingual": {
+    "message": "二言語表示"
+  },
+  "pdfOriginalPane": {
+    "message": "原本"
+  },
+  "pdfTranslatedPane": {
+    "message": "翻訳"
+  },
+  "pdfDownloadTranslated": {
+    "message": "翻訳後のPDFをダウンロード",
+    "description": "Toolbar button that saves the translated document as a PDF."
+  },
+  "pdfExporting": {
+    "message": "PDF を作成中…"
+  },
+  "pdfExportFailed": {
+    "message": "PDF を作成できませんでした。もう一度お試しください。"
+  },
+  "pdfExportWaiting": {
+    "message": "PDF 用に翻訳を完了中: $DONE$ / $TOTAL$ ページ",
+    "placeholders": {
+      "done": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
+  "pdfChooseFile": {
+    "message": "PDF ファイルを選ぶ"
+  },
+  "pdfKeptAsIs": {
+    "message": "$COUNT$ か所はページの組版のまま残しました。数式、軸の目盛り、コードは元の組版のままです。",
+    "placeholders": {
+      "count": {
         "content": "$1"
       }
     }
+  },
+  "pdfSelectHint": {
+    "message": "ページ上の文字を選ぶと、その部分だけを翻訳できます。"
+  },
+  "pdfSelectTranslate": {
+    "message": "選択した部分を翻訳"
+  },
+  "pdfSelectFailed": {
+    "message": "この部分は翻訳できませんでした。"
+  },
+  "pdfSelectClear": {
+    "message": "原文を表示"
+  },
+  "commandCompose": {
+    "message": "入力中のテキストの翻訳"
+  },
+  "contextTranslateCompose": {
+    "message": "入力中のテキストを翻訳"
   },
   "onboardingReadyCompose": {
     "message": "メッセージ欄で $KEY$ を押すと、入力中の文の訳がプレビューされ、置き換えるかどうかを選べます。",
@@ -903,9 +1152,6 @@
         "content": "$1"
       }
     }
-  },
-  "composeHelp": {
-    "message": "メッセージ欄にフォーカスがあるとき、欄のすみの「あA」ボタンかショートカットで、入力中の文の訳をプレビューできます。日本語の下書きは対になるもう一方の言語へ、それ以外は上で選んだ訳先へ訳します。「置き換える」を選ぶまで、欄の文は変わりません。"
   },
   "composeTitle": {
     "message": "入力中の文を翻訳"
@@ -954,28 +1200,51 @@
     }
   },
   "composeIconSetting": {
-    "message": "メッセージ欄に「あA」ボタンを表示する"
+    "message": "入力欄に翻訳ボタンを表示する"
   },
-  "composeIconSettingHelp": {
-    "message": "ボタンを消しても、ショートカットと右クリックメニューは使えます。"
+  "composeHowToWatch": {
+    "message": "使い方を見る"
+  },
+  "composeIconDialogTitle": {
+    "message": "すべてのサイトで有効にする"
+  },
+  "composeIconDialogOnHeading": {
+    "message": "オンにすると"
+  },
+  "composeIconDialogOnItems": {
+    "message": "入力欄を選ぶだけで翻訳ボタンが表示されます。\n文字を選ぶだけで選択翻訳のボタンが表示されます。\n自動翻訳にサイトを追加するときも、サイトごとの許可が不要になります。"
+  },
+  "composeIconDialogOffHeading": {
+    "message": "オフのままだと"
+  },
+  "composeIconDialogOffItems": {
+    "message": "ページを開くたびに、ショートカットまたは右クリックメニューから呼び出す必要があります。"
+  },
+  "composeIconDialogNote": {
+    "message": "ブラウザからすべてのサイトへのアクセスの許可を求められます。"
+  },
+  "composeIconDialogEnable": {
+    "message": "有効にする"
+  },
+  "composeIconDialogCancel": {
+    "message": "キャンセル"
   },
   "composeTargetSetting": {
-    "message": "入力中の翻訳の訳先"
+    "message": "入力欄の翻訳先"
   },
   "composeTargetAuto": {
-    "message": "自動（日本語の下書きはペアのもう一方、それ以外はページの訳先）"
-  },
-  "composeTargetSettingHelp": {
-    "message": "プレビューの言語メニューで変えた訳先も、ここに記憶されます。"
+    "message": "自動（$PAIR$）",
+    "placeholders": {
+      "pair": {
+        "content": "$1"
+      }
+    }
   },
   "composeTargetLabel": {
     "message": "訳先"
   },
   "composeInstantSetting": {
-    "message": "ショートカット一発で翻訳して置き換える"
-  },
-  "composeInstantSettingHelp": {
-    "message": "プレビューを出さず、ショートカット一回で下書きを置き換えます。元に戻す操作は使えます。"
+    "message": "確認せずに置き換える"
   },
   "composeNeedSetup": {
     "message": "PLaMo の準備ができていません。セットアップを開いてライセンスに同意し、モデルを入手してください。"
@@ -1018,10 +1287,7 @@
     "message": "自動"
   },
   "composePlacementSetting": {
-    "message": "入力中の翻訳バーの位置"
-  },
-  "composePlacementSettingHelp": {
-    "message": "すべてのサイトの既定です。バー左端の ⋮⋮ をドラッグすると、このページだけ好きな位置へ置けます。⋯ メニューでもこのサイトだけ上書きできます。"
+    "message": "翻訳バーの位置"
   },
   "composePlacementAbove": {
     "message": "入力欄の上"
@@ -1053,8 +1319,712 @@
   "engineFirefoxSingleThread": {
     "message": "Firefox の拡張機能ページでは wasm のスレッドが使えないため、CPU の翻訳は 1 スレッドです。"
   },
+  "engineLinuxWebGpuHintUnsupported": {
+    "message": "Linux の Chrome では、chrome://flags/#enable-unsafe-webgpu で WebGPU と Vulkan 機能を有効にして Chrome を再起動する必要があることがよくあります。それまでは CPU で翻訳します。"
+  },
+  "engineLinuxWebGpuHintUnavailable": {
+    "message": "WebGPU は有効ですが、使用できる GPU アダプタが見つかりませんでした。GPU 翻訳には shader-f16 が必要です。ドライバーと Vulkan の対応状況を chrome://gpu などで確認してください。それまでは CPU で翻訳します。"
+  },
   "tierCpu1": {
     "message": "CPU（1スレッド）"
+  },
+  "runtimeLocalServer": {
+    "message": "ローカルサーバーで動作中\n実験的"
+  },
+  "engineSourceLabel": {
+    "message": "翻訳エンジン"
+  },
+  "engineSourceInBrowser": {
+    "message": "内蔵（この端末）"
+  },
+  "engineSourceLocalServer": {
+    "message": "ローカルサーバー（実験的）"
+  },
+  "localServerUrlLabel": {
+    "message": "サーバー URL"
+  },
+  "localServerModelLabel": {
+    "message": "モデル"
+  },
+  "localServerApiKeyLabel": {
+    "message": "APIキー（任意）"
+  },
+  "localServerTimeoutLabel": {
+    "message": "タイムアウト（秒）"
+  },
+  "localServerTestButton": {
+    "message": "接続を試す"
+  },
+  "localServerTestOk": {
+    "message": "接続できました。"
+  },
+  "localServerTestFail": {
+    "message": "このサーバーは使えませんでした。"
+  },
+  "localServerModelsEmpty": {
+    "message": "（一覧なし。名前を入力）"
+  },
+  "localServerPresetMlx": {
+    "message": "mlx_lm.server"
+  },
+  "localServerPresetLmStudio": {
+    "message": "LM Studio"
+  },
+  "localServerPresetOllama": {
+    "message": "Ollama"
+  },
+  "localServerPresetHelp": {
+    "message": "プリセットは URL だけを入れます。"
+  },
+  "localServerNonLocalWarning": {
+    "message": "このアドレスはこの端末ではありません。ページの本文がそこに送られます。了解しました。"
+  },
+  "localServerPermissionDenied": {
+    "message": "ブラウザがこのアドレスへのアクセスを許可しませんでした。"
+  },
+  "localServerHelp": {
+    "message": "この端末の OpenAI 互換サーバー（mlx_lm.server、LM Studio、Ollama など）へ、Sakutto と同じプロンプトを送ります。"
+  },
+  "localServerUnreachable": {
+    "message": "ローカルサーバーに届きませんでした。設定を開き、起動しているか確認してください。"
+  },
+  "localServerModelMissing": {
+    "message": "サーバーに該当するモデルがありません。モデルを読み込むか、設定で選んでください。"
+  },
+  "localServerOllamaOrigins": {
+    "message": "Ollama がこのブラウザ拡張の Origin を拒否しました。OLLAMA_ORIGINS=$ORIGIN$ に設定して Ollama を再起動し、もう一度試してください。",
+    "placeholders": {
+      "origin": {
+        "content": "$1"
+      }
+    }
+  },
+  "localServerTimeout": {
+    "message": "ローカルサーバーが時間切れになりました。原文のままにしています。"
+  },
+  "localServerFailed": {
+    "message": "ローカルサーバーでは翻訳できませんでした。設定を開いてください。原文のままにしています。"
+  },
+  "diagBackendLocalServer": {
+    "message": "ローカルサーバー（実験的）"
+  },
+  "privacyBodyLocalServer": {
+    "message": "ローカルサーバーは試験運用中の機能です。\n有効にすると、翻訳対象のテキストは指定したアドレス（初期設定はこの端末）にのみ送信されます。\n内蔵エンジンとは翻訳結果が異なり、誤訳が生じる場合があります。\n送信されたテキストを開発者が受け取ることはありません。"
+  },
+  "localServerLicenseNote": {
+    "message": "そのサーバーに読み込む他のモデルのライセンスは利用者の責任です。PLaMo の重みは PLaMo Community License のままです。"
+  },
+  "localServerParallelLabel": {
+    "message": "同時リクエスト数"
+  },
+  "localServerParallelHelp": {
+    "message": "サーバーが同時に処理する補完の数（1〜16）です。初期値は 8 です。ページ側は余裕を持って送り、空きスロットを待たせません。"
+  },
+  "localServerTestOkUnlisted": {
+    "message": "接続できました。Completions は使えます。/v1/models は空でした。入力したモデル名をそのまま使います（一覧では確認していません）。"
+  },
+  "localServerExperimental": {
+    "message": "実験的機能：翻訳の精度は保証しません。内蔵エンジンと訳が異なり、誤訳が出ることがあります。"
+  },
+  "localServerExperimentalConfirm": {
+    "message": "このエンジンは実験的機能です。精度は保証せず、内蔵エンジンと訳が異なり、誤訳が出ることがあります。それでもローカルサーバーを使いますか？"
+  },
+  "localServerExperimentalUse": {
+    "message": "ローカルサーバーを使う"
+  },
+  "localServerExperimentalKeep": {
+    "message": "内蔵のまま"
+  },
+  "localServerDetails": {
+    "message": "詳しく"
+  },
+  "localServerAdvanced": {
+    "message": "詳細設定"
+  },
+  "localServerRemoteConfirmRequired": {
+    "message": "このアドレスはこの端末ではありません。接続を試す前に、下の確認にチェックしてください。"
+  },
+  "onboardingLocalServerNote": {
+    "message": "設定で実験的なローカルサーバーをオンにできます。そのときは本文を設定したアドレスにだけ送り、精度は保証しません。"
+  },
+  "localServerUrlHelp": {
+    "message": "mlx_lm.server の既定はポート 8080、LM Studio は 1234、Ollama は 11434 です。"
+  },
+  "localServerModelHelp": {
+    "message": "そのサーバーに読み込んだモデル名です。"
+  },
+  "diagConcurrent": {
+    "message": "同時リクエスト"
+  },
+  "diagRuntime": {
+    "message": "状態"
+  },
+  "videoCaptionsSetting": {
+    "message": "動画の字幕を翻訳する"
+  },
+  "videoCaptionsDisplayLabel": {
+    "message": "字幕の表示"
+  },
+  "videoCaptionsBilingual": {
+    "message": "原文と訳を並べる"
+  },
+  "videoCaptionsReplace": {
+    "message": "訳だけを表示する"
+  },
+  "videoCaptionsLabel": {
+    "message": "翻訳字幕"
+  },
+  "videoCaptionsPending": {
+    "message": "字幕を翻訳しています…"
+  },
+  "videoCaptionsShowOriginal": {
+    "message": "原文の字幕を表示"
+  },
+  "videoCaptionsHideOriginal": {
+    "message": "原文の字幕を隠す"
+  },
+  "videoCaptionsPermissionDenied": {
+    "message": "YouTube と X へのアクセスが許可されませんでした。"
+  },
+  "videoCaptionsShowOriginalSetting": {
+    "message": "原文の字幕も表示する"
+  },
+  "videoCaptionsOriginalToggleSetting": {
+    "message": "プレーヤーに原文の切り替えボタンを表示する"
+  },
+  "videoCaptionsSizeLabel": {
+    "message": "字幕の大きさ"
+  },
+  "translationPopupSizeLabel": {
+    "message": "翻訳ポップアップの文字サイズ"
+  },
+  "settingsPageBar": {
+    "message": "ページ翻訳バーを表示"
+  },
+  "settingsPageBarDescription": {
+    "message": "オフにすると、通常の進捗と完了のバーを隠します。対応が必要なエラーは表示されます。"
+  },
+  "pageBarHide": {
+    "message": "ページ翻訳バーを隠す"
+  },
+  "pageBarHidden": {
+    "message": "ページ翻訳バーを隠しました。設定で再表示できます。"
+  },
+  "translationRevealLabel": {
+    "message": "訳文の表示方法"
+  },
+  "translationRevealSmooth": {
+    "message": "段落ごとに入れ替え"
+  },
+  "translationRevealSentence": {
+    "message": "文ごとに表示"
+  },
+  "translationRevealStream": {
+    "message": "できた分から表示"
+  },
+  "plainTextLineBreaksLabel": {
+    "message": "貼り付けた文章の改行"
+  },
+  "plainTextLineBreaksNone": {
+    "message": "改行しない"
+  },
+  "plainTextLineBreaksKeep": {
+    "message": "段落で改行"
+  },
+  "plainTextLineBreaksBlank": {
+    "message": "段落の間に空行を入れる"
+  },
+  "plainTextLineBreaksWider": {
+    "message": "段落で改行し、元の改行を残す"
+  },
+  "typedSourceBreakLegend": {
+    "message": "↵ は文の途中の改行を、細い線は翻訳時にそのまま残す改行を示します。"
+  },
+  "videoCaptionsCustomSitesLabel": {
+    "message": "ほかの動画サイト"
+  },
+  "videoCaptionsCustomHostPlaceholder": {
+    "message": "example.com"
+  },
+  "videoCaptionsCustomHostAdd": {
+    "message": "追加"
+  },
+  "videoCaptionsCustomHostRemove": {
+    "message": "削除"
+  },
+  "videoCaptionsCustomHostSubdomains": {
+    "message": "サブドメインも含める"
+  },
+  "videoCaptionsCustomHostInvalid": {
+    "message": "example.com のようなドメインを入力してください。使えるワイルドカードは先頭の * だけです。"
+  },
+  "videoCaptionsCustomHostDenied": {
+    "message": "そのサイトへのアクセスが許可されませんでした。"
+  },
+  "videoCaptionsPositionReset": {
+    "message": "位置をリセット"
+  },
+  "pdfOverflow": {
+    "message": "$COUNT$ か所は枠に入りませんでした。印を開くと訳を読めます。",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "pdfFailedCount": {
+    "message": "$COUNT$ か所は翻訳できませんでした。",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    },
+    "description": "Toolbar note when some blocks could not be translated."
+  },
+  "pdfOverflowOpen": {
+    "message": "訳を表示"
+  },
+  "gmailBannerDetected": {
+    "message": "このメールは$LANG$で書かれているようです。",
+    "placeholders": {
+      "lang": {
+        "content": "$1"
+      }
+    }
+  },
+  "gmailBannerTranslate": {
+    "message": "$TARGET$に翻訳",
+    "placeholders": {
+      "target": {
+        "content": "$1"
+      }
+    }
+  },
+  "gmailBannerShowOriginal": {
+    "message": "原文を表示"
+  },
+  "gmailBannerTranslating": {
+    "message": "このメールを翻訳しています…"
+  },
+  "gmailBannerFailed": {
+    "message": "このメールを翻訳できませんでした。"
+  },
+  "gmailBannerRegion": {
+    "message": "メールの翻訳"
+  },
+  "mailBannerEnableForSite": {
+    "message": "メール翻訳を有効にする"
+  },
+  "mailBannerPermissionDenied": {
+    "message": "メール翻訳にはメールサイトへのアクセス許可が必要です。"
+  },
+  "settingsGmailBanner": {
+    "message": "Gmail と Outlook のメールを翻訳する"
+  },
+  "gmailBannerTranslated": {
+    "message": "翻訳済み: $SOURCE$ → $TARGET$",
+    "placeholders": {
+      "source": {
+        "content": "$1"
+      },
+      "target": {
+        "content": "$2"
+      }
+    }
+  },
+  "gmailBannerShowTranslation": {
+    "message": "翻訳を表示"
+  },
+  "gmailBannerMenu": {
+    "message": "翻訳設定"
+  },
+  "gmailBannerTranslateNow": {
+    "message": "$LANG$を翻訳する",
+    "placeholders": {
+      "lang": {
+        "content": "$1"
+      }
+    }
+  },
+  "gmailBannerAlwaysTranslate": {
+    "message": "自動的に$LANG$を翻訳する",
+    "placeholders": {
+      "lang": {
+        "content": "$1"
+      }
+    }
+  },
+  "gmailBannerNeverTranslate": {
+    "message": "今後$LANG$を翻訳しない",
+    "placeholders": {
+      "lang": {
+        "content": "$1"
+      }
+    }
+  },
+  "settingsGmailAutoLangs": {
+    "message": "常に翻訳する言語"
+  },
+  "settingsGmailNeverLangs": {
+    "message": "翻訳しない言語"
+  },
+  "settingsGmailClearLangs": {
+    "message": "クリア"
+  },
+  "settingsGmailRemoveLang": {
+    "message": "削除"
+  },
+  "allSitesSetting": {
+    "message": "すべてのサイトで Sakutto を有効にする（推奨）",
+    "description": "Options toggle that asks for optional http/https host access once."
+  },
+  "allSitesSettingHelp": {
+    "message": "オンにすると、どのページでも開いてすぐ選択翻訳を使えます",
+    "description": "One-line explanation of the all-sites toggle."
+  },
+  "allSitesPermissionDenied": {
+    "message": "すべてのサイトへのアクセスが許可されなかったため、この設定はオフのままです。",
+    "description": "Shown when the browser prompt for all-sites access is denied."
+  },
+  "allSitesPopupHint": {
+    "message": "文字を選ぶだけで翻訳ボタンが出るようにしますか？",
+    "description": "One-line suggestion in the toolbar popup while all-sites access is off."
+  },
+  "allSitesPopupEnable": {
+    "message": "オンにする",
+    "description": "Button in the toolbar popup that turns on all-sites access."
+  },
+  "popupAlwaysTranslate": {
+    "message": "常に翻訳する"
+  },
+  "popupModelMissing": {
+    "message": "翻訳モデルがありません。"
+  },
+  "popupFolderGrant": {
+    "message": "モデルフォルダへのアクセスを許可する"
+  },
+  "popupAllSitesHelp": {
+    "message": "設定で詳しく見る"
+  },
+  "ocrTierStandard": {
+    "message": "標準OCR",
+    "description": "Label for the standard PP-OCR tier."
+  },
+  "ocrTierHigh": {
+    "message": "高精度OCR",
+    "description": "Label for the high-accuracy PP-OCR tier."
+  },
+  "ocrModelsHeading": {
+    "message": "文字認識（OCR）",
+    "description": "Heading for PP-OCR model management."
+  },
+  "onboardingOcrNote": {
+    "message": "スキャンしたPDFと画像のための標準OCRモデル（$SIZE$）も一緒にダウンロードします。",
+    "description": "Combined onboarding download note with OCR bundle size.",
+    "placeholders": {
+      "size": {
+        "content": "$1"
+      }
+    }
+  },
+  "pdfOcrReading": {
+    "message": "スキャンした $PAGE$ / $TOTAL$ ページを文字認識しています…",
+    "description": "Shown while OCR runs on a scanned PDF page.",
+    "placeholders": {
+      "page": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
+  "pdfOcrFailed": {
+    "message": "このスキャンページの文字を認識できませんでした。",
+    "description": "Shown when a scanned PDF page cannot be recognized."
+  },
+  "ocrDownloadRequired": {
+    "message": "スキャンしたPDFや画像の文字を認識するには、OCRモデルが必要です。",
+    "description": "Shown when OCR is unavailable or its model download fails."
+  },
+  "ocrDownloadInline": {
+    "message": "OCRモデルをダウンロード（約$SIZE$）",
+    "description": "Inline button that downloads the selected OCR tier.",
+    "placeholders": {
+      "size": {
+        "content": "$1"
+      }
+    }
+  },
+  "ocrDownloadProgress": {
+    "message": "OCRモデルをダウンロード中：$PERCENT$%",
+    "description": "Inline progress shown while the OCR model downloads.",
+    "placeholders": {
+      "percent": {
+        "content": "$1"
+      }
+    }
+  },
+  "ocrDownloadFailed": {
+    "message": "OCRモデルのダウンロードに失敗しました。もう一度お試しください。",
+    "description": "Shown when an inline OCR model download fails."
+  },
+  "imageFileAccessHeading": {
+    "message": "ローカル画像を翻訳",
+    "description": "画像メニューが file URL に届かないときに開くページの見出し。"
+  },
+  "imageFileAccessBody": {
+    "message": "この画像はページから読み取れませんでした。chrome://extensions の Sakutto の詳細で「ファイルの URL へのアクセスを許可する」（Allow access to file URLs）をオンにしてください。下の「画像ファイルを選択」で画像を選べば、この端末で翻訳できます。",
+    "description": "ローカル画像のメニューがページに届かないときの案内。"
+  },
+  "imageFileAccessChoose": {
+    "message": "画像ファイルを選択",
+    "description": "ローカル画像のファイル選択のラベル。"
+  },
+  "contextTranslateImage": {
+    "message": "Sakuttoで画像を翻訳",
+    "description": "Image context-menu action."
+  },
+  "imageTranslationHeading": {
+    "message": "画像の翻訳",
+    "description": "Title of the image translation panel."
+  },
+  "imageTranslating": {
+    "message": "画像の文字を認識して翻訳しています…",
+    "description": "Shown while image OCR and translation run."
+  },
+  "imageTranslationFailed": {
+    "message": "画像を翻訳できませんでした。",
+    "description": "Shown when image OCR or translation fails."
+  },
+  "imageTranslationEmpty": {
+    "message": "画像から文字を認識できませんでした。",
+    "description": "Shown when OCR returns no text."
+  },
+  "imageTranslationClose": {
+    "message": "画像の翻訳を閉じる",
+    "description": "Accessible close-button label for the image panel."
+  },
+  "imageOriginalText": {
+    "message": "認識した原文",
+    "description": "Label for OCR source text in the image panel."
+  },
+  "imageTranslationPermission": {
+    "message": "ブラウザがこの画像にアクセスできませんでした。表示中のページをキャプチャしてみてください。",
+    "description": "Shown when image pixels cannot be read without extra permissions."
+  },
+  "onboardingPlamoReady": {
+    "message": "翻訳モデル（PLaMo）：取得済み",
+    "description": "PLaMo line of the onboarding download status, shown when the translation model is already stored."
+  },
+  "onboardingOcrDownloading": {
+    "message": "OCRモデル（スキャンPDF・画像用、約$SIZE$）をダウンロードしています（$PERCENT$%）",
+    "description": "OCR line of the onboarding download status, with the selected tier's size and its own percent progress.",
+    "placeholders": {
+      "size": {
+        "content": "$1"
+      },
+      "percent": {
+        "content": "$2"
+      }
+    }
+  },
+  "onboardingOcrReady": {
+    "message": "OCRモデル：取得済み",
+    "description": "OCR line of the onboarding download status, shown when the OCR model is already stored."
+  },
+  "privacyNetworkHeading": {
+    "message": "通信とデータの送信先"
+  },
+  "modelSharedFolderHeading": {
+    "message": "共有フォルダの仕組み"
+  },
+  "optionsNavLabel": {
+    "message": "目次"
+  },
+  "optionsNavTranslate": {
+    "message": "翻訳"
+  },
+  "optionsNavSites": {
+    "message": "サイト"
+  },
+  "optionsNavCompose": {
+    "message": "入力欄の翻訳"
+  },
+  "optionsNavMail": {
+    "message": "メール"
+  },
+  "optionsNavCaptions": {
+    "message": "動画の字幕"
+  },
+  "optionsNavAbout": {
+    "message": "Sakutto について"
+  },
+  "siteRuleAutoLabel": {
+    "message": "自動翻訳"
+  },
+  "cacheLabel": {
+    "message": "翻訳キャッシュ"
+  },
+  "videoCaptionsPositionLabel": {
+    "message": "字幕の位置"
+  },
+  "optionsNavMedia": {
+    "message": "メールと動画"
+  },
+  "optionsShortcutKeys": {
+    "message": "キーの割り当て"
+  },
+  "optionsModelMissing": {
+    "message": "翻訳するにはモデルのダウンロードが必要です"
+  },
+  "optionsOpenModels": {
+    "message": "モデルをダウンロード"
+  },
+  "optionsFolderHint": {
+    "message": "権限の確認が表示されたら、Chrome では「サイトアクセス時は常に許可」、Edge では「アクセスするたびに確認する」を選択してください（次回以降は自動で許可されます）。"
+  },
+  "optionsNavTyped": {
+    "message": "テキスト翻訳"
+  },
+  "optionsOnboardingLabel": {
+    "message": "スタートガイド"
+  },
+  "optionsPopupPreviewKicker": {
+    "message": "翻訳"
+  },
+  "optionsPopupPreviewBody": {
+    "message": "これは翻訳ポップアップのプレビューです。"
+  },
+  "optionsOpen": {
+    "message": "開く"
+  },
+  "developerHeading": {
+    "message": "開発者"
+  },
+  "developerFeedbackHeading": {
+    "message": "フィードバック"
+  },
+  "developerFeedbackIssue": {
+    "message": "GitHub Issue"
+  },
+  "developerFeedbackNote": {
+    "message": "バグ報告やご要望は、$ISSUE$、X の DM、または Sakutto についてのポストでお気軽にお寄せください。",
+    "placeholders": {
+      "issue": {
+        "content": "$1"
+      }
+    }
+  },
+  "tagline": {
+    "message": "端末内で動くページ翻訳"
+  },
+  "settingsLabel": {
+    "message": "設定"
+  },
+  "gestureHeading": {
+    "message": "タッチジェスチャ"
+  },
+  "gestureTap": {
+    "message": "フローティングボタンをタップ"
+  },
+  "gestureLongPress": {
+    "message": "フローティングボタンを長押し"
+  },
+  "gestureLongPressNote": {
+    "message": "テキストが選択されていない場合は、入力中の文章の翻訳を開きます。"
+  },
+  "gestureBar": {
+    "message": "プログレスバーの対訳表示ボタン"
+  },
+  "paceHelp": {
+    "message": "画面に入る前の段落を先に翻訳しておきます。「広めに先読み」は画面の下を多めに先読みし、スクロールしたときに訳が出来上がっているようにします。PLaMo が対応する言語では、訳文はすべて PLaMo が生成します。Chrome の下書きは使いません。"
+  },
+  "paceHelpFirefox": {
+    "message": "画面に入る前の段落を先に翻訳しておきます。「広めに先読み」は画面の下を多めに先読みし、スクロールしたときに訳が出来上がっているようにします。訳文はすべて PLaMo が生成します。"
+  },
+  "optionsTitle": {
+    "message": "設定"
+  },
+  "optionsLead": {
+    "message": "翻訳の仕方、モデル、サイトごとの動作を設定します。変更は自動で保存されます。"
+  },
+  "licensesBody": {
+    "message": "PLaMo Community License の全文と、この拡張機能の MIT ライセンスを同梱しています。"
+  },
+  "pageStartBlocked": {
+    "message": "PLaMo のモデルのダウンロードと読み込みが終わるまで、ページ翻訳は始められません。進行状況はオンボーディングで確認できます。"
+  },
+  "displaySiteHint": {
+    "message": "この選択は、このサイトに記憶されます。"
+  },
+  "optionsDefaultHint": {
+    "message": "これらは初期値です。翻訳したサイトは、言語と表示方法を別に記憶できます。"
+  },
+  "optionsSiteLive": {
+    "message": "ここに表示する言語と表示方法は、サイトごとの設定です。上の設定は、サイトに設定がないときの初期値です。"
+  },
+  "shortcutHelp": {
+    "message": "オフにするには下のチェックを外してください。Chrome 側の割り当てを変えるには「ショートカットキーを変更」を押します。そこでキーを消すと、Sakutto でもそのショートカットは使いません。インストール時に Chrome がキーを割り当てなかった場合（競合など）に限り、ページ上では既定のキーを使います。"
+  },
+  "shortcutHelpFirefox": {
+    "message": "オフにするには下のチェックを外してください。「ショートカットキーを変更」は Firefox 自身の設定を開きます。そこでキーを消すと Sakutto は使いません。既定のキーがページで使われるのは、Firefox がインストール時に一度も割り当てなかった場合だけです（ほかの拡張機能と衝突したときなど）。"
+  },
+  "shortcutFallbackNote": {
+    "message": "インストール時に Chrome がこのコマンドにキーを割り当てなかったため、ページ上では既定のキーを使います。"
+  },
+  "shortcutFallbackNoteFirefox": {
+    "message": "インストール時に Firefox がこの操作にキーを割り当てなかったため、ページでは既定のキーを使います。"
+  },
+  "shortcutTranslate": {
+    "message": "「$KEY$」で翻訳と原文を切り替えます",
+    "placeholders": {
+      "key": {
+        "content": "$1"
+      }
+    }
+  },
+  "shortcutBilingual": {
+    "message": "「$KEY$」で置換表示と対訳表示を切り替え、このサイトの設定として記憶します。",
+    "placeholders": {
+      "key": {
+        "content": "$1"
+      }
+    }
+  },
+  "shortcutSelection": {
+    "message": "「$KEY$」で選択したテキストを翻訳します",
+    "placeholders": {
+      "key": {
+        "content": "$1"
+      }
+    }
+  },
+  "tierHelp": {
+    "message": "自動では、この PC に合うモードを選びます。"
+  },
+  "shortcutCompose": {
+    "message": "$KEY$ で、入力中の欄のテキストを翻訳します。",
+    "placeholders": {
+      "key": {
+        "content": "$1"
+      }
+    }
+  },
+  "composeHelp": {
+    "message": "メッセージ欄にフォーカスがあるとき、欄のすみの「あA」ボタンかショートカットで、入力中の文の訳をプレビューできます。日本語の下書きは対になるもう一方の言語へ、それ以外は上で選んだ訳先へ訳します。「置き換える」を選ぶまで、欄の文は変わりません。"
+  },
+  "composeIconSettingHelp": {
+    "message": "ボタンを消しても、ショートカットと右クリックメニューは使えます。"
+  },
+  "composeTargetSettingHelp": {
+    "message": "プレビューの言語メニューで変えた訳先も、ここに記憶されます。"
+  },
+  "composeInstantSettingHelp": {
+    "message": "プレビューを出さず、ショートカット一回で下書きを置き換えます。元に戻す操作は使えます。"
+  },
+  "composePlacementSettingHelp": {
+    "message": "すべてのサイトの既定です。バー左端の ⋮⋮ をドラッグすると、このページだけ好きな位置へ置けます。⋯ メニューでもこのサイトだけ上書きできます。"
   },
   "tierGpuMobileWarning": {
     "message": "スマートフォンの GPU で WebGPU を使うと、翻訳結果が正しく出ないことがあります。文字化けした場合、Sakutto は自動で CPU に戻します。"

@@ -1,4 +1,4 @@
-import { estimateTokens } from './tokens';
+import { estimateTokens } from '@sakutto/core/engine/text/tokens';
 
 /**
  * A conservative check for translations that cannot be right.

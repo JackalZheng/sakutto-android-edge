@@ -1,13 +1,22 @@
-import { abortError, EngineError, isEngineError, isGarbledOutputError } from '../errors';
+import {
+  abortError,
+  EngineError,
+  isEngineError,
+  isGarbledOutputError,
+} from '@sakutto/core/engine/errors';
+import { DEGENERATE_SESSION_BLOCKS } from '@sakutto/core/engine/text/degenerate';
 import type {
   IdentifiedEngine,
   TranslateOptions,
   TranslateSegment,
   TranslationChunk,
-} from '../types';
-import { modelPromptFormat } from '../model/catalog';
-import type { BackendSelection } from './backend';
-import { InBrowserEngine, type InBrowserEngineOptions } from './engine';
+} from '@sakutto/core/engine/types';
+import type { BackendSelection } from '@sakutto/core/engine/in-browser/backend';
+import {
+  SakuttoTranslationEngine,
+  type SakuttoTranslationEngineOptions,
+} from '@sakutto/core/engine/in-browser/engine';
+import { modelPromptFormat } from '@sakutto/models/catalog';
 import type { LlamaRuntime } from './runtime';
 
 export interface LoadedRuntime {
@@ -19,15 +28,23 @@ export interface LoadedRuntime {
 
 export interface LazyInBrowserEngineOptions {
   loadRuntime: (signal: AbortSignal) => Promise<LoadedRuntime>;
-  /** Runs once per lost GPU, before anything loads again. */
-  onGpuLost?: () => Promise<void>;
+  /**
+   * CPU runtime for one broken WebGPU piece. The GPU session stays up until
+   * several distinct pieces fail, or until warm-up already left WebGPU.
+   */
+  loadRetryRuntime?: (signal: AbortSignal) => Promise<LlamaRuntime | null>;
+  /**
+   * Runs once before the next load. `lost` reloads the same selection the first
+   * time. `degenerate` leaves WebGPU after several distinct collapsed pieces.
+   */
+  onGpuLost?: (reason: 'lost' | 'degenerate') => Promise<void>;
   /**
    * Checks finished WebGPU translations. When `isBroken` says one cannot be right, the engine
    * is dropped, `onBroken` moves the runtime to the CPU, and the block is translated again
    * there instead of being shown.
    */
   outputGuard?: OutputGuard;
-  config?: InBrowserEngineOptions['config'];
+  config?: SakuttoTranslationEngineOptions['config'];
 }
 
 export interface OutputGuard {
@@ -46,13 +63,15 @@ const MAX_GPU_RECOVERIES = 3;
 export class LazyInBrowserEngine implements IdentifiedEngine {
   readonly kind = 'plamo' as const;
 
-  private engine: InBrowserEngine | null = null;
-  private readonly backends = new WeakMap<InBrowserEngine, BackendSelection['backend']>();
-  private engineTask: Promise<InBrowserEngine> | null = null;
+  private engine: SakuttoTranslationEngine | null = null;
+  private readonly backends = new WeakMap<SakuttoTranslationEngine, BackendSelection['backend']>();
+  private engineTask: Promise<SakuttoTranslationEngine> | null = null;
   private loadController: AbortController | null = null;
   private generation = 0;
   private waiting = 0;
   private recovery: Promise<void> | null = null;
+  private degenerateBlocks = 0;
+  private needSessionFallback = false;
 
   constructor(private readonly options: LazyInBrowserEngineOptions) {}
 
@@ -63,6 +82,8 @@ export class LazyInBrowserEngine implements IdentifiedEngine {
     this.loadController = null;
     this.engine = null;
     this.engineTask = null;
+    this.degenerateBlocks = 0;
+    this.needSessionFallback = false;
   }
 
   async *translate(
@@ -94,6 +115,7 @@ export class LazyInBrowserEngine implements IdentifiedEngine {
           }
           yield chunk;
         }
+        if (this.needSessionFallback) await this.recover(engine, 'degenerate');
         return;
       } catch (error) {
         // Garbled output that made the worker fail (invalid UTF-8) is broken output, not a
@@ -107,20 +129,22 @@ export class LazyInBrowserEngine implements IdentifiedEngine {
           continue;
         }
         const lost = isEngineError(error) && error.code === 'gpu-lost';
-        if (!lost || options.signal.aborted || recoveries >= MAX_GPU_RECOVERIES) throw error;
-        await this.recover(engine);
+        if (!lost || options.signal.aborted || recoveries >= MAX_GPU_RECOVERIES) {
+          throw error;
+        }
+        await this.recover(engine, 'lost');
         if (pending.length === 0) return;
       }
     }
   }
 
-  private guards(engine: InBrowserEngine): OutputGuard | null {
+  private guards(engine: SakuttoTranslationEngine): OutputGuard | null {
     const guard = this.options.outputGuard;
     return guard && this.backends.get(engine) === 'webgpu' ? guard : null;
   }
 
   /** Like `recover`, for a GPU that answers but computes wrong results. */
-  private recoverBroken(broken: InBrowserEngine): Promise<void> {
+  private recoverBroken(broken: SakuttoTranslationEngine): Promise<void> {
     const guard = this.options.outputGuard;
     if (this.engine === broken && guard) {
       this.reset();
@@ -132,17 +156,17 @@ export class LazyInBrowserEngine implements IdentifiedEngine {
   }
 
   /** Every request running on the lost GPU lands here; only the first one does the work. */
-  private recover(lost: InBrowserEngine): Promise<void> {
+  private recover(lost: SakuttoTranslationEngine, reason: 'lost' | 'degenerate'): Promise<void> {
     if (this.engine === lost && this.options.onGpuLost) {
       this.reset();
-      this.recovery = this.options.onGpuLost().finally(() => {
+      this.recovery = this.options.onGpuLost(reason).finally(() => {
         this.recovery = null;
       });
     }
     return this.recovery ?? Promise.resolve();
   }
 
-  private getEngine(options: TranslateOptions): Promise<InBrowserEngine> {
+  private getEngine(options: TranslateOptions): Promise<SakuttoTranslationEngine> {
     if (this.engine) return Promise.resolve(this.engine);
 
     if (!this.engineTask) {
@@ -171,14 +195,14 @@ export class LazyInBrowserEngine implements IdentifiedEngine {
    * down a load that later callers still need.
    */
   private async waitFor(
-    task: Promise<InBrowserEngine>,
+    task: Promise<SakuttoTranslationEngine>,
     signal: AbortSignal,
-  ): Promise<InBrowserEngine> {
+  ): Promise<SakuttoTranslationEngine> {
     if (signal.aborted) throw abortError();
 
     this.waiting += 1;
     try {
-      return await new Promise<InBrowserEngine>((resolve, reject) => {
+      return await new Promise<SakuttoTranslationEngine>((resolve, reject) => {
         const onAbort = (): void => reject(abortError());
         signal.addEventListener('abort', onAbort, { once: true });
 
@@ -199,14 +223,19 @@ export class LazyInBrowserEngine implements IdentifiedEngine {
     }
   }
 
-  private async createEngine(signal: AbortSignal): Promise<InBrowserEngine> {
+  private async createEngine(signal: AbortSignal): Promise<SakuttoTranslationEngine> {
     await this.recovery;
     const loaded = await this.options.loadRuntime(signal);
 
-    const engine = new InBrowserEngine(loaded.runtime, {
+    const engine = new SakuttoTranslationEngine(loaded.runtime, {
       contextTokens: Math.floor(loaded.selection.nCtx / Math.max(1, loaded.selection.nParallel)),
       format: modelPromptFormat(loaded.id ?? ''),
       ...(this.options.config ? { config: this.options.config } : {}),
+      ...(this.options.loadRetryRuntime ? { loadRetryRuntime: this.options.loadRetryRuntime } : {}),
+      onDegenerateBlock: () => {
+        this.degenerateBlocks += 1;
+        if (this.degenerateBlocks >= DEGENERATE_SESSION_BLOCKS) this.needSessionFallback = true;
+      },
     });
     this.backends.set(engine, loaded.selection.backend);
     return engine;

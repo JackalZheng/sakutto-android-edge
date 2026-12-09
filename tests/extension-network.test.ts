@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { isAllowedRequest } from '../e2e/extension';
-import { MODEL_LIST } from '@/engine/model/catalog';
+import { MODEL_LIST } from '@sakutto/models/catalog';
 
 describe('extension network allowlist', () => {
   it('allows the Hugging Face redirect used by the pinned model', () => {

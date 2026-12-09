@@ -10,7 +10,7 @@
  * 1.3.0 offers every catalog model (the settings warn about the > 1 GB ones on a phone).
  */
 
-import { getModel, isModelId, type ModelId } from '@/engine/model/catalog';
+import { getModel, isModelId, type ModelId } from '@sakutto/models/catalog';
 
 /** The default model on Edge for Android: 573 MB, the one the onboarding downloads. */
 export const MOBILE_MODEL_ID: ModelId = 'plamo-3-translate-0.8b-q4_k_m';

@@ -1,64 +1,23 @@
-export const SUPPORTED_LANGUAGES = [
-  'ja',
-  'en',
-  'zh-hans',
-  'zh-hant',
-  'ko',
-  'ar',
-  'az',
-  'be',
-  'bg',
-  'bn',
-  'ca',
-  'ceb',
-  'de',
-  'es',
-  'et',
-  'eu',
-  'fa',
-  'fr',
-  'gu',
-  'he',
-  'hi',
-  'hr',
-  'hu',
-  'hy',
-  'id',
-  'it',
-  'jv',
-  'ka',
-  'kk',
-  'km',
-  'lt',
-  'lv',
-  'ml',
-  'mr',
-  'ms',
-  'my',
-  'ne',
-  'nl',
-  'pa',
-  'pl',
-  'ru',
-  'si',
-  'sk',
-  'sl',
-  'sr',
-  'sw',
-  'ta',
-  'te',
-  'th',
-  'tl',
-  'ur',
-  'uz',
-  'vi',
-] as const;
+import {
+  canonicalLanguage,
+  DEFAULT_TARGET_LANGUAGE,
+  isLanguageCode,
+  isPlamoOnlyTarget,
+  JA_EASY_TARGET,
+  type LanguageCode,
+} from '@sakutto/core/shared/languages';
 
-export type LanguageCode = (typeof SUPPORTED_LANGUAGES)[number];
-
-export const DEFAULT_TARGET_LANGUAGE: LanguageCode = 'en';
-
-const SUPPORTED_SET: ReadonlySet<string> = new Set(SUPPORTED_LANGUAGES);
+export {
+  canonicalLanguage,
+  DEFAULT_TARGET_LANGUAGE,
+  isCjkTarget,
+  isLanguageCode,
+  isPlamoOnlyTarget,
+  JA_EASY_TARGET,
+  plamoPromptTargetLanguage,
+  SUPPORTED_LANGUAGES,
+  type LanguageCode,
+} from '@sakutto/core/shared/languages';
 
 export const CHROME_ONLY_LANGUAGES = [
   'cs',
@@ -124,36 +83,12 @@ function baseTag(tag: string): string {
 }
 
 /**
- * Reduces a language tag to one of the model's supported codes. Regional and script
- * subtags are dropped, except for Chinese, where the script decides between zh-hans and
- * zh-hant.
- */
-export function canonicalLanguage(tag: string): LanguageCode | null {
-  const normalized = normalizeTag(tag);
-  if (normalized.length === 0) return null;
-
-  const [base, ...subtags] = normalized.split('-');
-  if (base === 'zh') {
-    if (
-      subtags.includes('hant') ||
-      subtags.includes('tw') ||
-      subtags.includes('hk') ||
-      subtags.includes('mo')
-    ) {
-      return 'zh-hant';
-    }
-    return 'zh-hans';
-  }
-
-  if (base === 'sr' && subtags.includes('latn')) return 'sr';
-  return base !== undefined && SUPPORTED_SET.has(base) ? (base as LanguageCode) : null;
-}
-
-/**
  * Resolves a tag to a code the built-in translator accepts, including the Chrome-only
  * languages that the on-device model does not support.
  */
 export function canonicalChromeLanguage(tag: string): string | null {
+  if (isPlamoOnlyTarget(tag)) return null;
+
   const canonical = canonicalLanguage(tag);
   if (canonical !== null && CHROME_SET.has(canonical)) return canonical;
 
@@ -195,15 +130,15 @@ function getDisplayNames(locale: string): Intl.DisplayNames | null {
   }
 }
 
-export function isLanguageCode(value: unknown): value is LanguageCode {
-  return typeof value === 'string' && SUPPORTED_SET.has(value);
-}
-
-export type TargetLanguage = LanguageCode | (typeof CHROME_ONLY_LANGUAGES)[number];
+export type TargetLanguage =
+  LanguageCode | (typeof CHROME_ONLY_LANGUAGES)[number] | typeof JA_EASY_TARGET;
 
 /** A translation target the page can request: a PLaMo language, or a Chrome-only one. */
 export function isTargetLanguage(value: unknown): value is TargetLanguage {
-  return isLanguageCode(value) || (typeof value === 'string' && CHROME_ONLY_SET.has(value));
+  return (
+    typeof value === 'string' &&
+    (isLanguageCode(value) || CHROME_ONLY_SET.has(value) || isPlamoOnlyTarget(value))
+  );
 }
 
 export function resolveTargetLanguage(
@@ -242,11 +177,15 @@ export function chooseTargetLanguage(
   pageLanguage: string | null,
   preferred: string,
   explicit: boolean,
-): LanguageCode {
-  const target = canonicalLanguage(preferred) ?? DEFAULT_TARGET_LANGUAGE;
+): TargetLanguage {
+  const plamoOnly = isPlamoOnlyTarget(preferred);
+  const target: TargetLanguage = plamoOnly
+    ? JA_EASY_TARGET
+    : (canonicalLanguage(preferred) ?? DEFAULT_TARGET_LANGUAGE);
   if (explicit) return target;
   const page = pageLanguage ? canonicalLanguage(pageLanguage) : null;
-  if (!page || page !== target) return target;
+  // Easy Japanese is a different style, so even a Japanese page needs this target.
+  if (!page || plamoOnly || page !== target) return target;
   return target === 'ja' ? 'en' : 'ja';
 }
 
@@ -261,6 +200,18 @@ export function resolvePageTarget(
 ): string {
   if (explicit && isTargetLanguage(preferred)) return preferred;
   return chooseTargetLanguage(pageLanguage, preferred, false);
+}
+
+/**
+ * The target a page should use. The saved global language is the default. A per-site
+ * language is used only when that site actually stores one.
+ */
+export function effectivePageTarget(
+  globalTarget: string,
+  siteTarget: string | undefined,
+): TargetLanguage {
+  if (isTargetLanguage(siteTarget)) return siteTarget;
+  return isTargetLanguage(globalTarget) ? globalTarget : DEFAULT_TARGET_LANGUAGE;
 }
 
 export function displayLanguage(tag: string, uiLanguage: string): string {

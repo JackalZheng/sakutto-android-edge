@@ -1,8 +1,8 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_MODEL_ID, getModel } from '@/engine/model/catalog';
+import { DEFAULT_MODEL_ID, getModel } from '@sakutto/models/catalog';
 import { DEFAULT_UI_LOCALE, UI_LOCALES } from '@/shared/locales';
-import { PLAMO_OFFICIAL_LINKS, PROJECT_LINKS } from '@/shared/plamo-license';
+import { DEVELOPER_X_HANDLE, PLAMO_OFFICIAL_LINKS, PROJECT_LINKS } from '@/shared/plamo-license';
 import { formatByteSize } from '@/ui/format';
 
 interface MessageEntry {
@@ -136,6 +136,27 @@ describe('locale catalogs', () => {
 describe('locale messages', () => {
   const ja = readMessages('ja');
 
+  it('uses OCR-specific tier labels without translation-model parameter counts', () => {
+    for (const locale of catalogs) {
+      const messages = readMessages(locale);
+      for (const [ocrKey, modelKey] of [
+        ['ocrTierStandard', 'modelStandard'],
+        ['ocrTierHigh', 'modelHigh'],
+      ] as const) {
+        const label = messages[ocrKey]?.message ?? '';
+        expect(label, `${locale} ${ocrKey}`).not.toBe('');
+        expect(label, `${locale} ${ocrKey}`).not.toBe(messages[modelKey]?.message);
+        expect(label, `${locale} ${ocrKey}`).not.toMatch(/PLaMo|0[.,]8\s*B|\b2\s*B\b/iu);
+      }
+    }
+
+    const manager = readFileSync(new URL('../src/ui/ModelManager.svelte', import.meta.url), 'utf8');
+    expect(manager).toContain("tier === 'high' ? t('ocrTierHigh') : t('ocrTierStandard')");
+    // One label in the tier summary, one in the download control, one in the delete control,
+    // and one in each control's accessible name.
+    expect(manager.match(/\{ocrLabel\(tier\)\}/gu)).toHaveLength(4);
+  });
+
   it('uses the product names from the specification', () => {
     expect(en.extensionName?.message).toBe('Sakutto for Android Edge (unofficial port)');
     expect(ja.extensionName?.message).toBe('Sakutto for Android Edge（非公式移植版）');
@@ -192,18 +213,185 @@ describe('locale messages', () => {
     }
   });
 
+  it('states shared-folder benefits that the implementation can keep', () => {
+    expect(ja.modelFolderBenefitsLead?.message).toBe('共有フォルダを使うと：');
+    expect(ja.modelFolderBenefitShare?.message).toBe(
+      '他のプロフィールや別の Chromium ブラウザでもダウンロードなしですぐ使える',
+    );
+    expect(ja.modelFolderBenefitSpace?.message).toBe('モデルは1つだけなので容量を節約（$SIZE$）');
+    expect(ja.modelFolderBenefitKeep?.message).toBe(
+      'ブラウザのデータを消してもファイルは残る。同じフォルダを選べば再ダウンロード不要',
+    );
+    expect(en.modelFolderBenefitKeep?.message).toMatch(/pick the same folder/i);
+    expect(en.modelFolderPickerHint?.message).toBe(
+      'After you press start, a folder dialog opens in Documents. Create or choose Documents/Sakutto, or choose the existing folder if another browser already has the models. Any folder you can write to also works.',
+    );
+    expect(ja.modelFolderPickerHint?.message).toBe(
+      '「ライセンスに同意して開始」を押すと、フォルダ選択がドキュメントで開きます。「ドキュメント/Sakutto」を作成するか選んでください。別のブラウザにモデルが既にある場合は、その既存フォルダを選びます。書き込みできる別のフォルダでもかまいません。',
+    );
+    expect(en.onboardingStoreFolderHelp?.message).toBe(
+      'For people who use Chrome, Edge, or another Chromium browser: one model copy is shared between them.',
+    );
+    expect(ja.onboardingStoreFolderHelp?.message).toBe(
+      'Chrome や Edge など複数の Chromium ブラウザで使う人向けです。モデルは1つで済みます。',
+    );
+    expect(en.onboardingStoreFolder?.message).toBe('Use a shared model folder (Chromium browsers)');
+    expect(ja.onboardingStoreFolder?.message).toBe('共有モデルフォルダを使う（Chromiumブラウザ）');
+    expect(en.onboardingStoreBrowser?.message).toBe('Save in this browser');
+    expect(ja.onboardingStoreBrowser?.message).toBe('このブラウザ内に保存する');
+    expect(en.modelStorageLegend?.message).toBe('Where to save the model');
+    expect(ja.modelStorageLegend?.message).toBe('モデルの保存先');
+    expect(en.modelStorageFolder?.message).toBe('Shared folder');
+    expect(ja.modelStorageFolder?.message).toBe('共有フォルダ');
+    expect(en.modelStorageBrowser?.message).toBe('In this browser');
+    expect(ja.modelStorageBrowser?.message).toBe('このブラウザ内');
+    expect(en.modelStorageCopyFolder?.message).toBe('Copy from shared folder');
+    expect(ja.modelStorageCopyFolder?.message).toBe('共有フォルダからコピー');
+    expect(en.storageOptionRecommended?.message).toBe('Recommended');
+    expect(ja.storageOptionRecommended?.message).toBe('おすすめ');
+    expect(en.modelStorageFirefoxCopyHint?.message).toMatch(/copies the models into Firefox/i);
+    expect(en.modelStorageFirefoxCopyHint?.message).toContain('Upload');
+    expect(ja.modelStorageFirefoxCopyHint?.message).toContain('Firefox 内にコピー');
+    expect(ja.modelStorageFirefoxCopyHint?.message).toContain('アップロード');
+    expect(en.modelStorageFirefoxImport?.message).toBe('Import from shared folder');
+    expect(ja.modelStorageFirefoxImport?.message).toBe('共有フォルダから取り込む');
+    expect(en.modelStorageFirefoxImportHint?.message).toMatch(/without downloading again/i);
+    expect(ja.modelStorageFirefoxImportHint?.message).toContain('再ダウンロード');
+    expect(en.modelStorageMoveFailed?.message).toMatch(/browser copy was kept/i);
+    expect(ja.modelStorageMoveFailed?.message).toContain('ブラウザ内のコピーは残しています');
+    for (const key of ['modelImportHeading', 'modelImportChoose', 'modelExportMissing']) {
+      expect(en).not.toHaveProperty(key);
+      expect(ja).not.toHaveProperty(key);
+    }
+    expect(en).not.toHaveProperty('modelFolderLocationHint');
+    expect(ja).not.toHaveProperty('modelFolderLocationHint');
+    for (const locale of catalogs) {
+      const messages = readMessages(locale);
+      const recommendedText =
+        /recommended|おすすめ|empfohlen|recomendad[ao]|recommandé|disarankan|consigliat[ao]|권장|рекомендуется|แนะนำ|khuyên dùng|khuyến nghị|推荐|建議/i;
+      for (const key of [
+        'onboardingStoreFolder',
+        'onboardingStoreBrowser',
+        'modelStorageFolder',
+        'modelStorageCopyFolder',
+      ]) {
+        expect(messages[key]?.message, `${locale} ${key}`).not.toMatch(recommendedText);
+      }
+      expect(messages.storageOptionRecommended?.message, locale).toBeTruthy();
+      expect(messages.modelStorageFirefoxCopyHint?.message, locale).toBeTruthy();
+      expect(messages.modelStorageFirefoxImport?.message, locale).toBeTruthy();
+      expect(messages.modelStorageFirefoxImportHint?.message, locale).toBeTruthy();
+    }
+    expect(en.modelFolderPickerHint?.message).toContain('Documents/Sakutto');
+    expect(ja.modelFolderPickerHint?.message).toContain('ドキュメント/Sakutto');
+    expect(en.modelFolderPickerHint?.message).not.toContain('Documents\\Sakutto');
+    expect(ja.modelFolderPickerHint?.message).not.toContain('ドキュメント\\Sakutto');
+    expect(en.modelFolderPickerHint?.message).not.toMatch(/select Documents itself/i);
+    expect(en).not.toHaveProperty('modelFolderOfferHide');
+    expect(ja).not.toHaveProperty('modelFolderOfferHide');
+    expect(en).not.toHaveProperty('modelFolderOfferLead');
+    expect(ja).not.toHaveProperty('modelFolderOfferLead');
+    expect(en).not.toHaveProperty('modelFolderOfferLater');
+    expect(ja).not.toHaveProperty('modelFolderOfferLater');
+    expect(en).not.toHaveProperty('modelFolderOfferOpenSettings');
+    expect(ja).not.toHaveProperty('modelFolderOfferOpenSettings');
+    expect(en).not.toHaveProperty('modelFolderOfferMove');
+    expect(ja).not.toHaveProperty('modelFolderOfferMove');
+    expect(en).not.toHaveProperty('modelFolderOfferMoving');
+    expect(ja).not.toHaveProperty('modelFolderOfferMoving');
+    expect(ja.modelFolderPermissionGrant?.message).toBe('フォルダへのアクセスを許可');
+    expect(en.modelFolderPermissionGrant?.message).toBe('Allow folder access');
+    expect(ja.modelFolderPermissionPresent?.message).toBe(
+      'モデルはフォルダにあります。許可するとすぐ使えます。',
+    );
+    expect(en.modelFolderPermissionPresent?.message).toBe(
+      'The model is already in the folder. Allow access to use it.',
+    );
+    expect(ja.modelFolderPermissionPage?.message).toContain('サイトアクセス時は常に許可');
+    expect(ja.modelFolderPermissionPage?.message).toContain('アクセスするたびに確認する');
+    expect(en.modelFolderPermissionPage?.message).toContain('Ask every time I access');
+    expect(en.modelFolderEnableTabBody?.message).toContain('Ask every time I access');
+    expect(ja.modelFolderEnableTabBody?.message).toContain('アクセスするたびに確認する');
+    expect(ja.modelFolderEnableTabHint?.message).toContain('この時間を許可する');
+    expect(en.modelFolderPersistentHint?.message).toMatch(/no extra clicks/i);
+    expect(en.modelFolderPersistentHint?.message).toMatch(/when the browser asks/i);
+    expect(en.modelFolderPersistentHint?.message).not.toMatch(
+      /After you choose a shared folder in Settings/i,
+    );
+    expect(ja.modelFolderPersistentHint?.message).not.toContain('設定で共有フォルダを選んだあと');
+    expect(ja.modelFolderPersistentHint?.message).not.toMatch(/必ず|二度と|毎回クリック/);
+    expect(ja.modelFolderPersistentHint?.message).not.toContain('出ないこともあります');
+    expect(en.modelFolderPersistentHint?.message).not.toMatch(/may help|may not appear/i);
+    expect(en.modelFolderPersistentHint?.message).toContain('サイトアクセス時は常に許可');
+    expect(en.modelFolderPersistentHint?.message).toContain('アクセスするたびに確認する');
+    expect(en.modelFolderPersistentHint?.message).not.toContain('Japanese Edge: 「常に許可」');
+    expect(ja.modelFolderPersistentHint?.message).toContain('サイトアクセス時は常に許可');
+    expect(ja.modelFolderPersistentHint?.message).toContain('アクセスするたびに確認する');
+    expect(ja.modelFolderPersistentHint?.message).not.toContain('「常に許可」（Edge）');
+    for (const locale of catalogs) {
+      const messages = readMessages(locale);
+      const hint = messages.modelFolderPersistentHint?.message;
+      const clarification =
+        locale === 'ja' ? '名前と違って次から確認されません' : 'despite the name, no later prompts';
+      const equivalence =
+        locale === 'ja'
+          ? 'Chromeの「サイトアクセス時は常に許可」にあたる項目で'
+          : 'equivalent to Chrome’s “Allow on every visit”';
+      for (const key of [
+        'modelFolderPermissionPage',
+        'modelFolderPersistentHint',
+        'modelFolderEnableTabBody',
+      ] as const) {
+        expect(messages[key]?.message, `${locale} ${key}`).toContain(equivalence);
+        expect(messages[key]?.message, `${locale} ${key}`).toContain(clarification);
+      }
+      expect(hint, locale).toContain('アクセスするたびに確認する');
+      if (locale !== 'ja') expect(hint, locale).toContain('Ask every time I access');
+      expect(hint, locale).not.toMatch(/Edge[^\n]*「常に許可」/);
+      expect(hint, locale).not.toContain('「常に許可」（Edge）');
+      expect(hint, locale).not.toMatch(/After you choose a shared folder in Settings/i);
+      expect(readMessages(locale).modelFolderEnableTabBody?.message, locale).toContain(
+        'アクセスするたびに確認する',
+      );
+    }
+    for (const locale of catalogs) {
+      expect(readMessages(locale).modelFolderBenefitSpace?.message, locale).toContain('$SIZE$');
+      expect(readMessages(locale).modelFolderBenefitSpace?.message, locale).not.toMatch(
+        /573|1\.81/,
+      );
+    }
+  });
+
+  it('translates every modelStorage key away from the English fallback', () => {
+    const storageKeys = Object.keys(en).filter((key) => key.startsWith('modelStorage'));
+    expect(storageKeys.length).toBeGreaterThanOrEqual(14);
+    for (const locale of catalogs) {
+      if (locale === DEFAULT_UI_LOCALE) continue;
+      const messages = readMessages(locale);
+      for (const key of [...storageKeys, 'modelFolderPersistentHint', 'storageOptionRecommended']) {
+        expect(messages[key]?.message, `${locale} ${key}`).not.toBe(en[key]?.message);
+      }
+    }
+  });
+
   it('keeps Firefox-facing copy free of Chrome-only claims', () => {
-    const firefoxKeys = [
-      'paceHelpFirefox',
-      'privacyDestinationsFirefox',
-      'onboardingBridgeNoteFirefox',
-      'shortcutHelpFirefox',
-      'shortcutFallbackNoteFirefox',
-    ];
+    const firefoxKeys = ['privacyDestinationsFirefox', 'onboardingBridgeNoteFirefox'];
     for (const key of firefoxKeys) {
       expect(en[key]?.message, key).not.toMatch(/Chrome/i);
       expect(ja[key]?.message, key).not.toMatch(/Chrome|Google/);
     }
+  });
+
+  it('localizes the unset-shortcut notice in every catalog', () => {
+    for (const locale of catalogs) {
+      const messages = readMessages(locale);
+      expect(messages.shortcutUnsetNotice?.message, locale).toBeTruthy();
+      expect(messages.shortcutOpenSettings?.message, locale).toBeTruthy();
+      // Upstream still ships shortcutFallback* strings. The settings and popup tests
+      // keep those keys out of the UI; the catalogs keep both sides' keys.
+    }
+    expect(ja.shortcutUnsetNotice?.message).toBe('ショートカットが未設定です');
+    expect(ja.shortcutOpenSettings?.message).toBe('ショートカットを設定');
   });
 
   it('describes the button as an agreement and uses the pinned model size', () => {
@@ -388,6 +576,32 @@ describe('locale messages', () => {
     expect(PROJECT_LINKS.source).toMatch(/^https:\/\/github\.com\//);
   });
 
+  it('links the developer X account and issue tracker from the options About page', () => {
+    const source = readFileSync(
+      new URL('../src/entrypoints/options/App.svelte', import.meta.url),
+      'utf8',
+    );
+    expect(source).toContain('projectLinks.developerX');
+    expect(source).toContain('projectLinks.issues');
+    expect(source).toContain('rel="noopener noreferrer"');
+    expect(source).toContain('{DEVELOPER_X_HANDLE}');
+    expect(en.developerHeading?.message).toBe('Developer');
+    expect(ja.developerHeading?.message).toBe('開発者');
+    expect(en.developerFeedbackHeading?.message).toBe('Feedback');
+    expect(ja.developerFeedbackHeading?.message).toBe('フィードバック');
+    expect(en.developerFeedbackIssue?.message).toBe('GitHub Issue');
+    expect(ja.developerFeedbackIssue?.message).toBe('GitHub Issue');
+    expect(en.developerFeedbackNote?.message).toBe(
+      'For bug reports or requests, feel free to open a $ISSUE$, send a DM on X, or post about Sakutto on X.',
+    );
+    expect(ja.developerFeedbackNote?.message).toBe(
+      'バグ報告やご要望は、$ISSUE$、X の DM、または Sakutto についてのポストでお気軽にお寄せください。',
+    );
+    expect(PROJECT_LINKS.developerX).toBe('https://x.com/jammaru_lab');
+    expect(PROJECT_LINKS.issues).toBe('https://github.com/jammaru/sakutto/issues');
+    expect(DEVELOPER_X_HANDLE).toBe('@jammaru_lab');
+  });
+
   it('offers the registration form next to the consent control', () => {
     for (const file of [
       '../src/entrypoints/onboarding/App.svelte',
@@ -411,12 +625,105 @@ describe('locale messages', () => {
       expect(messages.typedDetectSource?.message).toBeTruthy();
       expect(messages.typedResultEmpty?.message).not.toMatch(/^The translation appears here\.$/);
     }
-    // Nothing promises a document importer or a dictionary.
+    // Nothing promises a document importer or a dictionary. The PDF reader and its OCR
+    // flow are real features, so their labels are excluded from the check: what must not
+    // appear is copy for a document converter this build does not have (Word, PowerPoint,
+    // a dictionary).
+    const scannedPdfKeys = new Set([
+      'onboardingOcrNote',
+      'ocrDownloadRequired',
+      'ocrDownloadInline',
+      'ocrDownloadProgress',
+      'ocrDownloadFailed',
+      'onboardingOcrDownloading',
+    ]);
     for (const locale of catalogs) {
-      for (const entry of Object.values(readMessages(locale))) {
-        expect(entry.message, locale).not.toMatch(/PDF|Word file|PowerPoint|辞書/iu);
+      for (const [key, entry] of Object.entries(readMessages(locale))) {
+        if (key.toLowerCase().includes('pdf') || scannedPdfKeys.has(key)) continue;
+        expect(entry.message, `${locale} ${key}`).not.toMatch(
+          /\bPDF\b|Word file|PowerPoint|辞書/iu,
+        );
       }
     }
+  });
+
+  it('writes Latin letters and digits in UI messages at half width', () => {
+    for (const locale of catalogs) {
+      for (const [key, entry] of Object.entries(readMessages(locale))) {
+        expect(entry.message, `${locale} ${key}`).not.toMatch(/[Ａ-Ｚａ-ｚ０-９]/u);
+      }
+    }
+  });
+
+  /**
+   * A missing OCR bundle is actionable in the page and the popup, not only in Settings. The
+   * prompt therefore states the need without telling the reader where to go, and carries a
+   * button with the selected tier's size plus a percent-only progress line.
+   */
+  it('shows an inline OCR download prompt with half-width placeholders', () => {
+    expect(ja.ocrDownloadRequired?.message).toBe(
+      'スキャンしたPDFや画像の文字を認識するには、OCRモデルが必要です。',
+    );
+    expect(ja.ocrDownloadInline?.message).toBe('OCRモデルをダウンロード（約$SIZE$）');
+    expect(ja.ocrDownloadProgress?.message).toBe('OCRモデルをダウンロード中：$PERCENT$%');
+    for (const locale of catalogs) {
+      const messages = readMessages(locale);
+      for (const key of ['ocrDownloadRequired', 'ocrDownloadInline', 'ocrDownloadProgress']) {
+        expect(messages[key]?.message, `${locale} ${key}`).not.toMatch(
+          /設定で|設定内|in Settings/i,
+        );
+      }
+      expect(messages.ocrDownloadInline?.message, locale).toContain('$SIZE$');
+      expect(messages.ocrDownloadProgress?.message, locale).toContain('$PERCENT$');
+      expect(messages.ocrDownloadFailed?.message, locale).toBeTruthy();
+    }
+    for (const locale of ['ja', 'zh_CN', 'zh_TW']) {
+      expect(readMessages(locale).ocrDownloadRequired?.message, locale).toContain('PDF');
+      expect(readMessages(locale).ocrDownloadRequired?.message, locale).not.toContain('PDFs');
+    }
+  });
+
+  /**
+   * Reinstalling with PLaMo already on disk leaves only the OCR bundle to fetch. Its line must
+   * name the purpose and size of that extra download and carry its own percent progress, while
+   * the PLaMo line says the translation model is already there.
+   */
+  it('labels the two onboarding downloads separately', () => {
+    expect(ja.onboardingPlamoReady?.message).toBe('翻訳モデル（PLaMo）：取得済み');
+    expect(ja.onboardingOcrDownloading?.message).toBe(
+      'OCRモデル（スキャンPDF・画像用、約$SIZE$）をダウンロードしています（$PERCENT$%）',
+    );
+    expect(ja.onboardingOcrReady?.message).toBe('OCRモデル：取得済み');
+
+    for (const locale of catalogs) {
+      const messages = readMessages(locale);
+      for (const key of [
+        'onboardingPlamoReady',
+        'onboardingOcrDownloading',
+        'onboardingOcrReady',
+      ]) {
+        expect(messages[key]?.message, `${locale} ${key}`).toBeTruthy();
+      }
+      expect(messages.onboardingOcrDownloading?.message, locale).toContain('$SIZE$');
+      expect(messages.onboardingOcrDownloading?.message, locale).toContain('$PERCENT$');
+      expect(messages.onboardingPlamoReady?.message, locale).not.toBe(
+        messages.onboardingOcrReady?.message,
+      );
+    }
+
+    for (const locale of ['ja', 'zh_CN', 'zh_TW']) {
+      expect(readMessages(locale).onboardingOcrDownloading?.message, locale).toContain('PDF');
+      expect(readMessages(locale).onboardingOcrDownloading?.message, locale).not.toContain('PDFs');
+    }
+
+    // Both lines are rendered in the download panel, so an already-stored PLaMo cannot hide
+    // the OCR transfer behind a single combined progress sentence.
+    const onboarding = readFileSync(
+      new URL('../src/entrypoints/onboarding/App.svelte', import.meta.url),
+      'utf8',
+    );
+    expect(onboarding).toContain('{setupLines.plamo}');
+    expect(onboarding).toContain('{setupLines.ocr}');
   });
 
   it('has no copy left for a try control during the download', () => {

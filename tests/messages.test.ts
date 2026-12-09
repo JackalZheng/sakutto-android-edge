@@ -2,17 +2,24 @@ import { describe, expect, it } from 'vitest';
 import { isEngineCapabilities } from '@/shared/capabilities';
 import { isEngineStatus } from '@/shared/engine-status';
 import {
+  isCaptionPlayerResponseRequest,
+  isCaptionTimedtextRequest,
   isEngineProbeResponse,
   isEngineStatusRequest,
   isWebGpuDebugQuery,
   isModelCancelRequest,
   isModelDeleteRequest,
   isModelDownloadRequest,
+  isModelFolderAdoptRequest,
+  isModelFolderDeleteOpfsRequest,
+  isModelFolderReloadRequest,
+  isModelFolderToBrowserRequest,
   isModelProgressMessage,
   isModelUseRequest,
   isPageInfo,
   isPageInfoRequest,
   isPageViewState,
+  isShortcutQuery,
   isShortcutQueryResult,
   isShortcutSnapshot,
 } from '@/shared/messages';
@@ -33,9 +40,10 @@ const modelStatus = {
 
 describe('message validation', () => {
   it('accepts well-formed page info and rejects other shapes', () => {
+    expect(isPageInfo({ lang: 'en' })).toBe(true);
     expect(isPageInfo({ lang: 'en', translatableBlocks: 3 })).toBe(true);
-    expect(isPageInfo({ lang: 'en', translatableBlocks: '3' })).toBe(false);
-    expect(isPageInfo({ lang: 'en' })).toBe(false);
+    expect(isPageInfo({})).toBe(false);
+    expect(isPageInfo({ lang: 3 })).toBe(false);
     expect(isPageInfo(null)).toBe(false);
     expect(isPageInfo([])).toBe(false);
   });
@@ -49,7 +57,7 @@ describe('message validation', () => {
         'translate-compose': 'Alt+T',
       }),
     ).toBe(true);
-    // `null` is a command Chrome did not list; `''` is one the user unbound.
+    // `null` is a command Chrome did not list; `''` is an explicitly empty binding.
     expect(
       isShortcutSnapshot({
         'translate-page': null,
@@ -76,7 +84,12 @@ describe('message validation', () => {
     expect(isShortcutSnapshot(null)).toBe(false);
   });
 
-  it('validates the assigned map a page needs beside the snapshot', () => {
+  it('validates the shortcut query type', () => {
+    expect(isShortcutQuery({ type: 'commands:shortcuts' })).toBe(true);
+    expect(isShortcutQuery({ type: 'commands:other' })).toBe(false);
+  });
+
+  it('validates the assigned map used for Firefox restoration', () => {
     const snapshot = {
       'translate-page': 'Alt+A',
       'toggle-bilingual': '',
@@ -90,6 +103,8 @@ describe('message validation', () => {
       'translate-compose': false,
     };
     expect(isShortcutQueryResult({ snapshot, assigned })).toBe(true);
+    expect(isShortcutQueryResult({ snapshot, assigned, allSitesAccess: true })).toBe(true);
+    expect(isShortcutQueryResult({ snapshot, assigned, allSitesAccess: 'yes' })).toBe(false);
     expect(isShortcutQueryResult({ snapshot })).toBe(false);
     expect(
       isShortcutQueryResult({ snapshot, assigned: { ...assigned, 'translate-page': 1 } }),
@@ -118,6 +133,13 @@ describe('message validation', () => {
   });
 
   it('validates the engine status request and payload', () => {
+    expect(isCaptionTimedtextRequest({ type: 'captions:timedtext', url: '/api/timedtext' })).toBe(
+      true,
+    );
+    expect(isCaptionTimedtextRequest({ type: 'captions:timedtext', url: '' })).toBe(false);
+    expect(isCaptionTimedtextRequest({ type: 'engine:status' })).toBe(false);
+    expect(isCaptionPlayerResponseRequest({ type: 'captions:player-response' })).toBe(true);
+    expect(isCaptionPlayerResponseRequest({ type: 'captions:timedtext' })).toBe(false);
     expect(isEngineStatusRequest({ type: 'engine:status' })).toBe(true);
     expect(isEngineStatusRequest({ type: 'engine:status', extra: true })).toBe(true);
     expect(isEngineStatusRequest({ type: 'engine:probe' })).toBe(false);
@@ -135,6 +157,7 @@ describe('message validation', () => {
         chromeSupported: true,
         active: 'chrome',
         gpuFallback: true,
+        gpuFallbackReason: 'output',
         gpuDiagnostic: {
           vendor: 'amd',
           architecture: 'rdna3',
@@ -159,6 +182,48 @@ describe('message validation', () => {
     expect(
       isEngineStatus({
         model: modelStatus,
+        backend: 'cpu-wasm',
+        tier: 'c8',
+        threads: 8,
+        parallel: 1,
+        plamoReady: false,
+        chromeSupported: true,
+        active: null,
+        gpuFallback: true,
+        gpuFallbackReason: 'device',
+      }),
+    ).toBe(true);
+    expect(
+      isEngineStatus({
+        model: modelStatus,
+        backend: 'cpu-wasm',
+        tier: 'c8',
+        threads: 8,
+        parallel: 1,
+        plamoReady: false,
+        chromeSupported: true,
+        active: null,
+        gpuFallback: true,
+        gpuFallbackReason: 'adapter',
+      }),
+    ).toBe(true);
+    expect(
+      isEngineStatus({
+        model: modelStatus,
+        backend: 'cpu-wasm',
+        tier: 'c8',
+        threads: 8,
+        parallel: 1,
+        plamoReady: false,
+        chromeSupported: true,
+        active: null,
+        gpuFallback: true,
+        gpuFallbackReason: 'unknown',
+      }),
+    ).toBe(false);
+    expect(
+      isEngineStatus({
+        model: modelStatus,
         backend: 'unknown',
         tier: 'c8',
         threads: 8,
@@ -180,6 +245,78 @@ describe('message validation', () => {
         active: null,
       }),
     ).toBe(false);
+    expect(
+      isEngineStatus({
+        model: modelStatus,
+        backend: 'cpu-wasm',
+        tier: 'c8',
+        threads: 8,
+        parallel: 1,
+        plamoReady: true,
+        chromeSupported: true,
+        active: null,
+        modelFallback: true,
+      }),
+    ).toBe(true);
+    expect(
+      isEngineStatus({
+        model: modelStatus,
+        backend: 'cpu-wasm',
+        tier: 'c8',
+        threads: 8,
+        parallel: 1,
+        plamoReady: true,
+        chromeSupported: true,
+        active: null,
+        modelFallback: 'yes',
+      }),
+    ).toBe(false);
+    expect(
+      isEngineStatus({
+        model: modelStatus,
+        backend: 'local-server',
+        tier: null,
+        threads: 1,
+        parallel: 4,
+        plamoReady: true,
+        chromeSupported: true,
+        active: 'plamo',
+        engineSource: 'local-server',
+      }),
+    ).toBe(true);
+    expect(
+      isEngineStatus({
+        model: modelStatus,
+        backend: 'cpu-wasm',
+        tier: 'c8',
+        threads: 8,
+        parallel: 1,
+        plamoReady: true,
+        chromeSupported: true,
+        active: null,
+        sharedFolder: {
+          supported: true,
+          configured: true,
+          permission: 'prompt',
+          name: 'Models',
+          opfsCopies: [],
+          integrityIssues: [],
+        },
+      }),
+    ).toBe(true);
+    expect(
+      isEngineStatus({
+        model: modelStatus,
+        backend: 'cpu-wasm',
+        tier: 'c8',
+        threads: 8,
+        parallel: 1,
+        plamoReady: true,
+        chromeSupported: true,
+        active: null,
+        sharedFolder: { supported: true },
+      }),
+    ).toBe(false);
   });
 
   it('validates model commands and progress broadcasts', () => {
@@ -197,6 +334,20 @@ describe('message validation', () => {
 
     expect(isModelUseRequest({ type: 'model:use', modelId: modelStatus.id })).toBe(true);
     expect(isModelUseRequest({ type: 'model:use' })).toBe(false);
+
+    expect(isModelFolderReloadRequest({ type: 'model-folder:reload' })).toBe(true);
+    expect(isModelFolderReloadRequest({ type: 'model-folder:clear' })).toBe(false);
+    expect(
+      isModelFolderDeleteOpfsRequest({
+        type: 'model-folder:delete-opfs',
+        modelId: modelStatus.id,
+      }),
+    ).toBe(true);
+    expect(isModelFolderDeleteOpfsRequest({ type: 'model-folder:delete-opfs' })).toBe(false);
+    expect(isModelFolderAdoptRequest({ type: 'model-folder:adopt' })).toBe(true);
+    expect(isModelFolderAdoptRequest({ type: 'model-folder:to-browser' })).toBe(false);
+    expect(isModelFolderToBrowserRequest({ type: 'model-folder:to-browser' })).toBe(true);
+    expect(isModelFolderToBrowserRequest({ type: 'model-folder:move' })).toBe(false);
 
     expect(isModelProgressMessage({ type: 'model:progress', status: modelStatus })).toBe(true);
     expect(

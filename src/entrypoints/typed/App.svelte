@@ -1,9 +1,14 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { browser } from 'wxt/browser';
-  import { DEFAULT_MODEL_ID } from '@/engine/model/catalog';
-  import { isEngineError } from '@/engine/errors';
-  import type { EngineStatus } from '@/shared/engine-status';
+  import { DEFAULT_MODEL_ID } from '@sakutto/models/catalog';
+  import { sharedFolderNeedsUserAction, type EngineStatus } from '@/shared/engine-status';
+  import FolderPermissionRestore from '@/ui/FolderPermissionRestore.svelte';
+  import {
+    isEngineError,
+    isLocalServerError,
+    isModelChangedError,
+  } from '@sakutto/core/engine/errors';
   import { hasBuiltInTranslatorUi } from '@/shared/browser';
   import { currentUiLanguage, t } from '@/shared/i18n';
   import {
@@ -18,11 +23,20 @@
     requestModelDownload,
     requestModelInspect,
   } from '@/shared/messages';
+  import { currentExtensionOrigin } from '@/engine/local-server/permissions';
   import { hasLicenseConsent } from '@/shared/agreement';
   import type { Settings } from '@/shared/settings';
   import { loadSettings, saveSettings, subscribeSettings } from '@/shared/storage';
   import {
+    applyPlainTextLineBreaks,
+    plainTextTranslationInput,
+    preparePlainTextForModel,
+    type PlainTextBreakMap,
+  } from '@/shared/plain-text-line-breaks';
+  import {
     MAX_TYPED_CHARS,
+    applyTypedChunk,
+    canCopyTypedResult,
     copyTranslation,
     isTranslateShortcut,
     normalizeTypedInput,
@@ -31,15 +45,28 @@
     type TypedReadiness,
   } from '@/shared/typed-translation';
   import LanguageField from '@/ui/LanguageField.svelte';
+  import { displayTargetLanguage } from '@/ui/language-label';
   import { typedEngine } from './engine';
+  import SourceBreakMarks from './SourceBreakMarks.svelte';
 
   let settings = $state<Settings | null>(null);
   let uiLanguage = $state(currentUiLanguage());
   let engineStatus = $state<EngineStatus | null>(null);
   let sourceText = $state('');
+  let sourceEl = $state<HTMLTextAreaElement | null>(null);
   let result = $state('');
+  let resultRaw = $state('');
+  let resultMap = $state<PlainTextBreakMap | null>(null);
   let translating = $state(false);
   let resultError = $state(false);
+  let resultErrorKey = $state<
+    | 'typedFailed'
+    | 'localServerUnreachable'
+    | 'localServerTimeout'
+    | 'localServerModelMissing'
+    | 'localServerOllamaOrigins'
+    | 'localServerFailed'
+  >('typedFailed');
   let copied = $state(false);
   let copyFailed = $state(false);
   let downloadBusy = $state(false);
@@ -55,14 +82,21 @@
       consent: hasLicenseConsent(settings),
       modelState: engineStatus?.model.state ?? 'absent',
       plamoReady: engineStatus?.plamoReady ?? false,
+      engineSource: settings?.engineSource ?? engineStatus?.engineSource ?? 'in-browser',
     }),
+  );
+  let folderNeedsAction = $derived(
+    engineStatus ? sharedFolderNeedsUserAction(engineStatus) : false,
   );
   let chromeOnlyTarget = $derived(hasBuiltInTranslatorUi() && isChromeOnlyLanguage(targetLanguage));
   let canTranslate = $derived(
     !translating && trimmed.length > 0 && !tooLong && !chromeOnlyTarget && readiness === 'ready',
   );
-  let targetLabel = $derived(displayLanguage(targetLanguage, uiLanguage));
+  let targetLabel = $derived(displayTargetLanguage(targetLanguage, uiLanguage));
   let hasAnything = $derived(sourceText.length > 0 || result.length > 0);
+  /* `wider` marks every hard line break in the source box so pasted OCR breaks are
+     visible before translating; the translation itself is formatted like `keep`. */
+  let widerMode = $derived(settings?.plainTextLineBreaks === 'wider');
 
   async function refreshEngine() {
     engineStatus = await requestEngineStatus();
@@ -92,11 +126,65 @@
     resetResult();
   }
 
+  function applyResult(raw: string) {
+    resultRaw = raw;
+    if (!resultMap) {
+      result = raw;
+      return;
+    }
+    result = applyPlainTextLineBreaks(
+      resultMap.modelText,
+      raw,
+      resultMap,
+      settings?.plainTextLineBreaks ?? 'none',
+    );
+  }
+
+  /**
+   * Refreshes the existing translation after the display setting changes. Switching away
+   * from `none` may not have a break map yet because that mode sends the source as-is; build
+   * it from the same typed snapshot then remap, without asking the engine again.
+   */
+  function refreshResultForLineBreaks() {
+    if (resultError || resultRaw.trim().length === 0) return;
+    const mode = settings?.plainTextLineBreaks ?? 'none';
+    if (mode !== 'none' && !resultMap) {
+      resultMap = preparePlainTextForModel(trimmed).breakMap;
+    }
+    applyResult(resultRaw);
+  }
+
   function resetResult() {
     result = '';
+    resultRaw = '';
+    resultMap = null;
     resultError = false;
+    resultErrorKey = 'typedFailed';
     copied = false;
     copyFailed = false;
+  }
+
+  function typedServerErrorKey(
+    error: unknown,
+  ):
+    | 'typedFailed'
+    | 'localServerUnreachable'
+    | 'localServerTimeout'
+    | 'localServerModelMissing'
+    | 'localServerOllamaOrigins'
+    | 'localServerFailed' {
+    if (!isLocalServerError(error)) return 'typedFailed';
+    if (error.code === 'server-unavailable') return 'localServerUnreachable';
+    if (error.code === 'server-timeout') return 'localServerTimeout';
+    if (error.code === 'server-model-missing') return 'localServerModelMissing';
+    if (error.code === 'server-ollama-origins') return 'localServerOllamaOrigins';
+    return 'localServerFailed';
+  }
+
+  function resultErrorMessage(): string {
+    return resultErrorKey === 'localServerOllamaOrigins'
+      ? t(resultErrorKey, [currentExtensionOrigin()])
+      : t(resultErrorKey);
   }
 
   function clearBoth() {
@@ -114,9 +202,12 @@
     abortController = controller;
     translating = true;
     resetResult();
-    let text = '';
+    const mode = settings?.plainTextLineBreaks ?? 'none';
+    const { engineText, breakMap } = plainTextTranslationInput(trimmed, mode);
+    resultMap = breakMap;
+    let folded = { text: '', failed: false };
     try {
-      const segments = [{ id: 'typed', text: trimmed }];
+      const segments = [{ id: 'typed', text: engineText }];
       for await (const chunk of typedEngine.translate(segments, {
         tgt: targetLanguage,
         form: settings?.form ?? 'polite',
@@ -124,18 +215,16 @@
         signal: controller.signal,
         ...(settings && settings.glossary.length > 0 ? { glossary: settings.glossary } : {}),
       })) {
-        if (chunk.textDelta !== undefined) {
-          text = chunk.restart === true ? chunk.textDelta : text + chunk.textDelta;
-          result = text;
-        } else if (chunk.final !== undefined) {
-          text = chunk.final;
-          result = text;
-        }
+        folded = applyTypedChunk(folded, chunk);
+        applyResult(folded.text);
+        if (folded.failed) resultError = true;
       }
-      if (text.trim().length === 0) resultError = true;
+      if (folded.text.trim().length === 0) resultError = true;
     } catch (error) {
       if (!controller.signal.aborted) {
         resultError = true;
+        if (isModelChangedError(error)) result = '';
+        resultErrorKey = typedServerErrorKey(error);
         if (isEngineError(error)) await refreshEngine();
       }
     } finally {
@@ -160,11 +249,13 @@
   }
 
   async function copyResult() {
+    if (!canCopyTypedResult(result, resultError)) return;
     copyFailed = false;
     copied = false;
     const ok = await copyTranslation(
       result,
       typeof navigator === 'undefined' ? null : navigator.clipboard,
+      resultError,
     );
     if (ok) copied = true;
     else copyFailed = true;
@@ -212,6 +303,7 @@
   onMount(() => {
     const unsubscribeSettings = subscribeSettings((next) => {
       settings = next;
+      refreshResultForLineBreaks();
     });
     const onMessage = (message: unknown) => {
       if (!isModelProgressMessage(message)) return;
@@ -272,14 +364,21 @@
             {t('typedClear')}
           </button>
         </div>
-        <textarea
-          bind:value={sourceText}
-          aria-labelledby="typed-source-title"
-          aria-describedby="typed-counter"
-          spellcheck="false"
-          placeholder={t('typedPlaceholder')}
-          onkeydown={onSourceKeydown}></textarea>
+        <div class="source-box" class:break-marks={widerMode}>
+          <textarea
+            bind:this={sourceEl}
+            bind:value={sourceText}
+            aria-labelledby="typed-source-title"
+            aria-describedby="typed-counter"
+            spellcheck="false"
+            placeholder={t('typedPlaceholder')}
+            onkeydown={onSourceKeydown}></textarea>
+          <SourceBreakMarks text={sourceText} enabled={widerMode} source={sourceEl} />
+        </div>
         <div class="pane-foot">
+          {#if widerMode && sourceText.length > 0}
+            <p class="legend">{t('typedSourceBreakLegend')}</p>
+          {/if}
           <p id="typed-counter" class="counter" class:over={tooLong}>
             {t('typedCounter', [String(trimmed.length), String(MAX_TYPED_CHARS)])}
           </p>
@@ -301,7 +400,7 @@
             class="pane-action"
             type="button"
             onclick={copyResult}
-            disabled={result.trim().length === 0}
+            disabled={!canCopyTypedResult(result, resultError)}
           >
             {copied ? t('typedCopied') : t('typedCopy')}
           </button>
@@ -331,11 +430,11 @@
         {:else if readiness === 'model-error'}
           <p class="error note" role="alert">{t('typedModelError')}</p>
         {:else if resultError}
-          <p class="error note" role="alert">{t('typedFailed')}</p>
+          <p class="error note" role="alert">{resultErrorMessage()}</p>
         {:else if result.trim().length > 0}
-          <output class="result" lang={targetLanguage} aria-labelledby="typed-result-title"
-            >{result}</output
-          >
+          <output class="result" lang={targetLanguage} aria-labelledby="typed-result-title">
+            {result}
+          </output>
         {:else}
           <p class="muted empty">{t('typedResultEmpty')}</p>
         {/if}
@@ -362,6 +461,15 @@
       {/if}
     </div>
   </section>
+
+  {#if folderNeedsAction}
+    <FolderPermissionRestore
+      folder={engineStatus?.sharedFolder}
+      modelId={DEFAULT_MODEL_ID}
+      compact
+      onRestored={refreshEngine}
+    />
+  {/if}
 
   <footer class="footer">
     <button class="link-button" type="button" onclick={openOptions}>{t('openOptions')}</button>
@@ -461,6 +569,7 @@
     padding-bottom: 8px;
     font-size: 12px;
   }
+
   .compare {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -524,7 +633,12 @@
     opacity: 1;
   }
 
+  .source-box {
+    position: relative;
+  }
+
   textarea {
+    display: block;
     width: 100%;
     min-height: 240px;
     padding: 4px 0 0;
@@ -534,6 +648,17 @@
     font: inherit;
     line-height: 1.75;
     resize: vertical;
+  }
+
+  /* A gutter keeps the `wider` chips off the text, so a chip never covers the end of
+     a line — the very place the reader is asked to inspect. The marks mirror reads the
+     same value and matches the textarea's wrap width. */
+  .source-box.break-marks {
+    --source-break-gutter: 2em;
+  }
+
+  .source-box.break-marks textarea {
+    padding-right: var(--source-break-gutter);
   }
 
   .result {
@@ -562,6 +687,12 @@
     display: flex;
     justify-content: flex-end;
     min-height: 18px;
+  }
+
+  .legend {
+    margin-right: auto;
+    color: var(--muted);
+    font-size: 12px;
   }
 
   .counter,

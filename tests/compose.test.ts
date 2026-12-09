@@ -15,6 +15,15 @@ import {
 } from '@/dom/compose';
 import type { PageEngine } from '@/dom/session';
 import type { ComposePreferences } from '@/dom/compose';
+import { modelChangedError } from '@sakutto/core/engine/errors';
+
+vi.mock('wxt/browser', () => ({
+  browser: {
+    i18n: {
+      getMessage: () => '',
+    },
+  },
+}));
 
 const labels: ComposeLabels = {
   title: 'Draft translation',
@@ -179,10 +188,7 @@ describe('compose controller', () => {
     const field = document.querySelector('#box');
     if (!(field instanceof HTMLTextAreaElement)) throw new Error('missing textarea');
     field.focus();
-    start();
-    field.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 't', altKey: true, code: 'KeyT', bubbles: true }),
-    );
+    start().handleShortcut();
     await vi.waitFor(() => {
       expect(panelText()).toContain('§ja§See you tomorrow.');
     });
@@ -435,6 +441,91 @@ describe('compose controller', () => {
     field.dispatchEvent(new InputEvent('input', { bubbles: true }));
     expect(panelButton('Replace').disabled).toBe(true);
     expect(panelText()).toContain('The draft changed');
+  });
+
+  it('retries compose after a model-changed error and never offers the partial as Replace', async () => {
+    document.body.innerHTML = '<textarea id="box">Hello.</textarea>';
+    const field = document.querySelector('#box');
+    if (!(field instanceof HTMLTextAreaElement)) throw new Error('missing textarea');
+    field.focus();
+    let calls = 0;
+    let release: (() => void) | undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const engine: PageEngine = {
+      async *translate(segments, options) {
+        calls += 1;
+        if (calls === 1) {
+          yield { id: segments[0]!.id, textDelta: 'こん', engine: 'plamo' };
+          throw modelChangedError();
+        }
+        await gate;
+        for (const segment of segments) {
+          yield { id: segment.id, final: `§${options.tgt}§${segment.text}`, engine: 'plamo' };
+        }
+      },
+    };
+    const controller = start(engine);
+    controller.handleShortcut();
+    await vi.waitFor(() => {
+      expect(calls).toBe(2);
+    });
+    expect(panelButton('Replace').disabled).toBe(true);
+    expect(panelText()).not.toContain('こん');
+    expect(panelText()).toContain('Translating');
+    release?.();
+    await vi.waitFor(() => {
+      expect(panelText()).toContain('§ja§Hello.');
+    });
+    expect(panelButton('Replace').disabled).toBe(false);
+  });
+
+  it('marks compose failed when a model-changed retry also fails', async () => {
+    document.body.innerHTML = '<textarea id="box">Hello.</textarea>';
+    const field = document.querySelector('#box');
+    if (!(field instanceof HTMLTextAreaElement)) throw new Error('missing textarea');
+    field.focus();
+    const engine: PageEngine = {
+      async *translate(segments) {
+        yield { id: segments[0]!.id, textDelta: 'こん', engine: 'plamo' };
+        throw modelChangedError();
+      },
+    };
+    const controller = start(engine);
+    controller.handleShortcut();
+    await vi.waitFor(() => {
+      expect(panelText()).toContain('Could not translate this draft.');
+    });
+    expect(panelText()).not.toContain('こん');
+    expect(panelButton('Replace').disabled).toBe(true);
+  });
+
+  it('marks compose failed when a block could not be translated', async () => {
+    document.body.innerHTML = '<textarea id="box">Hello.</textarea>';
+    const field = document.querySelector('#box');
+    if (!(field instanceof HTMLTextAreaElement)) throw new Error('missing textarea');
+    field.focus();
+    const engine: PageEngine = {
+      async *translate(segments) {
+        yield { id: segments[0]!.id, textDelta: ',3', engine: 'plamo' };
+        yield {
+          id: segments[0]!.id,
+          textDelta: 'Hello.',
+          engine: 'plamo',
+          restart: true,
+        };
+        yield { id: segments[0]!.id, final: 'Hello.', engine: 'plamo', error: true };
+      },
+    };
+    const controller = start(engine);
+    controller.handleShortcut();
+    await vi.waitFor(() => {
+      expect(panelText()).toContain('Could not translate this draft.');
+    });
+    expect(panelText()).not.toContain(',3');
+    expect(field.value).toBe('Hello.');
+    expect(panelButton('Replace').disabled).toBe(true);
   });
 
   it('ignores input events while an IME composition is in progress', async () => {
@@ -848,7 +939,7 @@ describe('compose controller', () => {
     expect(panelText()).toContain('Type something to translate.');
   });
 
-  it('hears Alt+T on window capture even when the editor stops the event', async () => {
+  it('ignores Alt+T even when an editor stops the keydown event', () => {
     document.body.innerHTML = '<div id="slate" contenteditable="true" role="textbox"></div>';
     const field = document.querySelector('#slate');
     if (!(field instanceof HTMLElement)) throw new Error('missing editor');
@@ -857,7 +948,7 @@ describe('compose controller', () => {
       event.preventDefault();
     });
     field.focus();
-    start();
+    const controller = start();
     field.dispatchEvent(
       new KeyboardEvent('keydown', {
         key: '†',
@@ -870,16 +961,27 @@ describe('compose controller', () => {
     );
     const host = document.querySelector('sakutto-compose');
     if (!(host instanceof HTMLElement)) throw new Error('missing panel');
+    expect(host.hidden).toBe(true);
+    controller.handleShortcut(field);
     expect(host.hidden).toBe(false);
     expect(panelText()).toContain('Type something to translate.');
   });
 
-  it('opens from Alt+T even while the field is composing', () => {
+  it('routes an unassigned Alt+T keydown through the page command bridge', () => {
     document.body.innerHTML = '<textarea id="box"></textarea>';
     const field = document.querySelector('#box');
     if (!(field instanceof HTMLTextAreaElement)) throw new Error('missing textarea');
     field.focus();
-    start();
+    const sources: Array<EventTarget | null | undefined> = [];
+    const controller = new ComposeController(document, {
+      engine: immediate((text, tgt) => `§${tgt}§${text}`),
+      labels,
+      preferences: defaultPrefs,
+      previewMs: 20,
+      composeKey: (event) => event.altKey && event.code === 'KeyT',
+      onComposeCommand: (source) => sources.push(source),
+    });
+    controllers.push(controller);
     field.dispatchEvent(
       new KeyboardEvent('keydown', {
         key: '†',
@@ -887,11 +989,39 @@ describe('compose controller', () => {
         altKey: true,
         bubbles: true,
         cancelable: true,
-        isComposing: true,
       }),
     );
+    expect(sources).toEqual([field]);
+    expect((document.querySelector('sakutto-compose') as HTMLElement).hidden).toBe(true);
+  });
+
+  it('ignores Alt+T regardless of IME composition or key repeat', () => {
+    document.body.innerHTML = '<textarea id="box"></textarea>';
+    const field = document.querySelector('#box');
+    if (!(field instanceof HTMLTextAreaElement)) throw new Error('missing textarea');
+    field.focus();
+    const controller = start();
+    const press = (init: KeyboardEventInit): void => {
+      field.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          key: '†',
+          code: 'KeyT',
+          altKey: true,
+          bubbles: true,
+          cancelable: true,
+          ...init,
+        }),
+      );
+    };
+    press({ isComposing: true });
+    press({ repeat: true });
     const host = document.querySelector('sakutto-compose');
     if (!(host instanceof HTMLElement)) throw new Error('missing panel');
+    expect(host.hidden).toBe(true);
+
+    press({});
+    expect(host.hidden).toBe(true);
+    controller.handleShortcut(field);
     expect(host.hidden).toBe(false);
   });
 
@@ -910,25 +1040,17 @@ describe('compose controller', () => {
     expect(panelText()).toContain('Type something to translate.');
   });
 
-  it('keeps listening after the field is swapped like a SPA channel change', () => {
+  it('handles a native command after the field is swapped like a SPA channel change', () => {
     document.body.innerHTML = '<textarea id="old">hello</textarea>';
     const previous = document.querySelector('#old');
     if (!(previous instanceof HTMLTextAreaElement)) throw new Error('missing textarea');
     previous.focus();
-    start();
+    const controller = start();
     document.body.innerHTML = '<textarea id="new"></textarea>';
     const next = document.querySelector('#new');
     if (!(next instanceof HTMLTextAreaElement)) throw new Error('missing textarea');
     next.focus();
-    next.dispatchEvent(
-      new KeyboardEvent('keydown', {
-        key: 't',
-        code: 'KeyT',
-        altKey: true,
-        bubbles: true,
-        cancelable: true,
-      }),
-    );
+    controller.handleShortcut(next);
     const host = document.querySelector('sakutto-compose');
     if (!(host instanceof HTMLElement)) throw new Error('missing panel');
     expect(host.hidden).toBe(false);
@@ -990,10 +1112,7 @@ describe('compose controller', () => {
     const field = document.querySelector('#box');
     if (!(field instanceof HTMLTextAreaElement)) throw new Error('missing textarea');
     field.focus();
-    start();
-    field.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 't', altKey: true, code: 'KeyT', bubbles: true }),
-    );
+    start().handleShortcut();
     await vi.waitFor(() => {
       expect(panelText()).toContain('§ja§See you tomorrow.');
     });
@@ -1121,5 +1240,31 @@ describe('compose controller', () => {
     const host = document.querySelector('sakutto-compose');
     if (!(host instanceof HTMLElement)) throw new Error('missing panel');
     expect(host.dataset.placement).toBe('below');
+  });
+
+  it('scales only the translation preview with the popup size setting', async () => {
+    document.body.innerHTML = '<textarea id="box">Hello</textarea>';
+    const field = document.querySelector('#box');
+    if (!(field instanceof HTMLTextAreaElement)) throw new Error('missing textarea');
+    field.focus();
+    const controller = start(undefined, { popupSize: 150 });
+    controller.handleShortcut();
+    await vi.waitFor(() => {
+      expect(panelText()).toContain('§ja§');
+    });
+    const host = document.querySelector('sakutto-compose');
+    if (!(host instanceof HTMLElement)) throw new Error('missing panel');
+    expect(host.style.getPropertyValue('--sakutto-popup-scale')).toBe('1.5');
+    const card = composeShadow(host)?.querySelector('.card');
+    if (!(card instanceof HTMLElement)) throw new Error('missing compose card');
+    expect(card.style.getPropertyValue('--sakutto-popup-scale')).toBe('1.5');
+    const style = composeShadow(host)?.querySelector('style')?.textContent ?? '';
+    expect(style).toContain('font-size: calc(13px * var(--sakutto-popup-scale, 1))');
+
+    controller.setPreferences({ ...defaultPrefs, popupSize: 80 });
+    expect(host.style.getPropertyValue('--sakutto-popup-scale')).toBe('0.8');
+
+    controller.setPreferences({ ...defaultPrefs, popupSize: 300 });
+    expect(host.style.getPropertyValue('--sakutto-popup-scale')).toBe('2');
   });
 });

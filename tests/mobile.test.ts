@@ -81,12 +81,16 @@ describe('Edge for Android mobile target', () => {
       'toggle-bilingual',
       'translate-compose',
       'translate-page',
+      'translate-pdf',
       'translate-selection',
     ]);
-    expect(commands['translate-page'].suggested_key).toEqual({ default: 'Alt+A' });
-    expect(commands['toggle-bilingual'].suggested_key).toEqual({ default: 'Alt+B' });
-    expect(commands['translate-selection'].suggested_key).toEqual({ default: 'Alt+S' });
-    expect(commands['translate-compose'].suggested_key).toEqual({ default: 'Alt+T' });
+    expect(commands['translate-page'].suggested_key).toEqual({ default: 'Alt+A', mac: 'Alt+A' });
+    expect(commands['toggle-bilingual'].suggested_key).toEqual({ default: 'Alt+B', mac: 'Alt+B' });
+    expect(commands['translate-selection'].suggested_key).toEqual({
+      default: 'Alt+S',
+      mac: 'Alt+S',
+    });
+    expect(commands['translate-compose'].suggested_key).toEqual({ default: 'Alt+T', mac: 'Alt+T' });
     for (const command of Object.values(commands)) {
       expect(typeof command.description).toBe('string');
     }

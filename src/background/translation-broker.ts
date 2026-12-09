@@ -1,7 +1,9 @@
 import { browser, type Browser } from 'wxt/browser';
+import { bindPortDisconnectCleanup, readRuntimeLastError } from '@/shared/runtime-last-error';
 import {
   errorPayload,
   isTranslationCancelRequest,
+  isTranslationPingRequest,
   isTranslationStartRequest,
   deserializeTranslateOptions,
   TRANSLATION_PORT,
@@ -16,8 +18,10 @@ export class TranslationBroker {
 
   start(): void {
     browser.runtime.onConnect.addListener((port) => {
-      if (port.name !== TRANSLATION_PORT) return;
-      if (port.sender?.id !== browser.runtime.id) return;
+      if (port.name !== TRANSLATION_PORT || port.sender?.id !== browser.runtime.id) {
+        bindPortDisconnectCleanup(port);
+        return;
+      }
       this.attach(port);
     });
   }
@@ -37,6 +41,11 @@ export class TranslationBroker {
     this.tabs.delete(tabId);
   }
 
+  /** Drops every in-flight page translation, e.g. when its active model is deleted. */
+  cancelAll(): void {
+    for (const tabId of [...this.tabs.keys()]) this.cancelTab(tabId);
+  }
+
   private attach(port: Browser.runtime.Port): void {
     const controllers = new Map<string, AbortController>();
     const tabId = port.sender?.tab?.id;
@@ -52,9 +61,19 @@ export class TranslationBroker {
       } catch {
         // The caller went away; its requests are aborted by the disconnect handler.
       }
+      // Chrome reports a tab entering BFCache through runtime.lastError even after a
+      // synchronous throw. Reading it clears the unchecked-error warning.
+      readRuntimeLastError();
     };
 
     port.onMessage.addListener((message: unknown) => {
+      if (isTranslationPingRequest(message)) {
+        if (controllers.has(message.requestId)) {
+          post({ type: 'pong', requestId: message.requestId });
+        }
+        return;
+      }
+
       if (isTranslationCancelRequest(message)) {
         controllers.get(message.requestId)?.abort();
         controllers.delete(message.requestId);
@@ -64,6 +83,7 @@ export class TranslationBroker {
       if (!isTranslationStartRequest(message)) return;
 
       const requestId = message.requestId;
+      controllers.get(requestId)?.abort();
       const controller = new AbortController();
       controllers.set(requestId, controller);
 
@@ -79,13 +99,17 @@ export class TranslationBroker {
             post({ type: 'error', requestId, error: errorPayload(error) });
           }
         } finally {
-          controllers.delete(requestId);
+          if (controllers.get(requestId) === controller) controllers.delete(requestId);
         }
       })();
     });
 
-    port.onDisconnect.addListener(() => {
-      if (tabId !== undefined) this.tabs.get(tabId)?.delete(port);
+    bindPortDisconnectCleanup(port, () => {
+      if (tabId !== undefined) {
+        const group = this.tabs.get(tabId);
+        group?.delete(port);
+        if (group?.size === 0) this.tabs.delete(tabId);
+      }
       for (const controller of controllers.values()) controller.abort();
       controllers.clear();
     });

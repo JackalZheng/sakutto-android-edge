@@ -54,14 +54,14 @@ import {
   summarizeGpuStats,
   withPerfTimeout,
 } from '@/engine/debug-perf';
-import type { WllamaCompletionTimings } from '@/engine/wllama/module';
+import type { WllamaCompletionTimings } from '@sakutto/runtime-wllama/module';
 import {
   runWorkload,
   WORKLOAD_CONFIG_TIMEOUT_MS,
   WORKLOAD_KINDS,
   type WorkloadRun,
 } from '@/engine/debug-workload';
-import { modelPromptFormat } from '@/engine/model/catalog';
+import { modelPromptFormat } from '@sakutto/models/catalog';
 import {
   buildHarnessPrompt,
   describeHarnessModel,
@@ -90,8 +90,8 @@ import {
   withOpGroupTimeout,
 } from '@/engine/debug-op-diagnostics';
 import { createWllama } from '@/engine/wllama';
-import type { BackendSelection } from '@/engine/in-browser/backend';
-import { isEngineError } from '@/engine/errors';
+import type { BackendSelection } from '@sakutto/core/engine/in-browser/backend';
+import { isEngineError } from '@sakutto/core/engine/errors';
 import { OpfsModelFileStore } from '@/engine/model/file-store';
 import { ModelManager } from '@/engine/model/manager';
 import { probeCapabilities, probeWebGpuAdapter } from '@/shared/capabilities';

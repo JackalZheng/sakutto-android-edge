@@ -82,7 +82,7 @@ describe('title vs paragraph workload', () => {
     expect(lines).toContain('ttft avg');
   });
 
-  it('has the comparison configs: CPU 1 and 2 slots, Adreno WebGPU 1 (default), 2 and 4', () => {
+  it('has the comparison configs: CPU tier and 2 slots, Adreno WebGPU 1 (default), 2 and 4', () => {
     const probe = { webgpu: true, hardwareConcurrency: 8, sharedMemory: true, adreno: true };
     const configs = buildPerfConfigs(probe, true, 26);
     expect(workloadQueue(configs)).toEqual([...WORKLOAD_CONFIG_IDS]);
@@ -92,7 +92,7 @@ describe('title vs paragraph workload', () => {
         .map((c) => [c.id, [c.selection.backend, c.selection.nParallel, c.selection.nCtx]]),
     );
     expect(slots).toEqual({
-      cpu: ['cpu-wasm', 1, 2048],
+      cpu: ['cpu-wasm', 4, 4096],
       'cpu-2-slot': ['cpu-wasm', 2, 2048],
       'gpu-r6-r4': ['webgpu', 1, 2048],
       'gpu-r6-r4-2-slot': ['webgpu', 2, 2048],

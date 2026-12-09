@@ -1,16 +1,33 @@
-import type { ModelEntry, ModelId } from '@/engine/model/catalog';
-import type { ModelFileStore, ModelFileWriter, StorageEstimate } from '@/engine/model/file-store';
-import type { CompletionRequest, LlamaRuntime } from '@/engine/in-browser/runtime';
-import type { BackendKind } from '@/engine/in-browser/backend';
-import type { IdentifiedEngine, TranslationChunk } from '@/engine/types';
-import { abortError } from '@/engine/errors';
+import type { ModelEntry, ModelId } from '@sakutto/models/catalog';
+import type {
+  ModelFileStat,
+  ModelFileStore,
+  ModelFileWriter,
+  StorageEstimate,
+} from '@/engine/model/file-store';
+import type {
+  CompletionRequest,
+  CompletionResult,
+  LlamaRuntime,
+} from '@/engine/in-browser/runtime';
+import type { BackendKind } from '@sakutto/core/engine/in-browser/backend';
+import type { IdentifiedEngine, TranslationChunk } from '@sakutto/core/engine/types';
+import { abortError } from '@sakutto/core/engine/errors';
 
 export class MemoryFileStore implements ModelFileStore {
   readonly files = new Map<string, Uint8Array>();
+  readonly modified = new Map<string, number>();
   quota = 4 * 1024 * 1024 * 1024;
+  now = () => Date.now();
 
   async size(path: string): Promise<number> {
     return this.files.get(path)?.length ?? 0;
+  }
+
+  async stat(path: string): Promise<ModelFileStat | null> {
+    const data = this.files.get(path);
+    if (!data) return null;
+    return { size: data.length, lastModified: this.modified.get(path) ?? 0 };
   }
 
   async append(path: string, chunk: Uint8Array, offset: number): Promise<void> {
@@ -19,12 +36,18 @@ export class MemoryFileStore implements ModelFileStore {
     next.set(existing);
     next.set(chunk, offset);
     this.files.set(path, next);
+    this.modified.set(path, this.now());
   }
 
-  async createWriter(path: string, offset: number): Promise<ModelFileWriter> {
+  async createWriter(
+    path: string,
+    offset: number,
+    options?: { keepExistingData?: boolean },
+  ): Promise<ModelFileWriter> {
     const existing = this.files.get(path) ?? new Uint8Array(0);
-    let buffer = new Uint8Array(Math.max(existing.length, offset));
-    buffer.set(existing);
+    const keepExisting = options?.keepExistingData ?? offset > 0;
+    let buffer = new Uint8Array(keepExisting ? Math.max(existing.length, offset) : offset);
+    if (keepExisting) buffer.set(existing);
     this.files.set(path, buffer);
     let position = offset;
 
@@ -35,16 +58,19 @@ export class MemoryFileStore implements ModelFileStore {
       buffer = grown;
       this.files.set(path, buffer);
     };
+    const visibleLength = (): number => (keepExisting ? buffer.length : position);
 
     return {
       write: async (chunk: Uint8Array) => {
         ensure(position + chunk.length);
         buffer.set(chunk, position);
         position += chunk.length;
-        this.files.set(path, buffer.slice(0, position));
+        this.files.set(path, buffer.slice(0, visibleLength()));
+        this.modified.set(path, this.now());
       },
       close: async () => {
-        this.files.set(path, buffer.slice(0, position));
+        this.files.set(path, buffer.slice(0, visibleLength()));
+        this.modified.set(path, this.now());
       },
     };
   }
@@ -59,16 +85,22 @@ export class MemoryFileStore implements ModelFileStore {
     const data = this.files.get(from);
     if (!data) throw new DOMException(`Missing ${from}`, 'NotFoundError');
     this.files.set(to, data);
+    this.modified.set(to, this.modified.get(from) ?? this.now());
     this.files.delete(from);
+    this.modified.delete(from);
   }
 
   async remove(path: string): Promise<void> {
     this.files.delete(path);
+    this.modified.delete(path);
   }
 
   async removeDirectory(path: string): Promise<void> {
     for (const key of [...this.files.keys()]) {
-      if (key === path || key.startsWith(`${path}/`)) this.files.delete(key);
+      if (key === path || key.startsWith(`${path}/`)) {
+        this.files.delete(key);
+        this.modified.delete(key);
+      }
     }
   }
 
@@ -97,25 +129,36 @@ export function streamOf(chunks: readonly Uint8Array[]): ReadableStream<Uint8Arr
 }
 
 export class FakeRuntime implements LlamaRuntime {
-  readonly backend: BackendKind = 'cpu-wasm';
+  readonly backend: BackendKind;
   readonly threads = 8;
   readonly parallel: number;
   readonly requests: CompletionRequest[] = [];
   handler: (prompt: string) => string;
+  /** When true, stop at maxTokens and report a length finish, like a collapsed kernel. */
+  fillBudget = false;
 
-  constructor(handler: (prompt: string) => string, parallel = 1) {
+  constructor(
+    handler: (prompt: string) => string,
+    parallel = 1,
+    backend: BackendKind = 'cpu-wasm',
+  ) {
     this.handler = handler;
     this.parallel = parallel;
+    this.backend = backend;
   }
 
-  async complete(request: CompletionRequest): Promise<void> {
+  async complete(request: CompletionRequest): Promise<CompletionResult | void> {
     this.requests.push(request);
     const output = this.handler(request.prompt);
+    let emitted = 0;
     for (const character of output) {
       if (request.signal.aborted) throw abortError();
+      if (this.fillBudget && emitted >= request.maxTokens) return { hitMaxTokens: true };
       request.onToken(character);
+      emitted += 1;
       await Promise.resolve();
     }
+    return { hitMaxTokens: false };
   }
 
   async dispose(): Promise<void> {
@@ -147,7 +190,7 @@ export function fakeEngine(
 }
 
 export function makeEntry(overrides: Partial<ModelEntry> = {}): ModelEntry {
-  return {
+  const entry: Omit<ModelEntry, 'revisions'> = {
     id: 'plamo-3-translate-0.8b-q4_k_m',
     name: 'PLaMo 3 Translate 0.8B',
     params: '0.8B',
@@ -165,6 +208,12 @@ export function makeEntry(overrides: Partial<ModelEntry> = {}): ModelEntry {
     sha256: '0'.repeat(64),
     url: 'https://example.test/model.gguf',
     ...overrides,
+  };
+  return {
+    ...entry,
+    revisions: overrides.revisions ?? [
+      { commit: entry.commit, size: entry.size, sha256: entry.sha256 },
+    ],
   };
 }
 

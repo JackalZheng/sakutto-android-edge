@@ -36,6 +36,10 @@ test.describe('page bench', () => {
     const result = await runPageBench({
       mode: 'mock',
       samples: 1,
+      // The first-paint assertions below describe sentence mode: a held heading must
+      // not stand between the page's first token and its first painted word.
+      reveal: 'sentence',
+      captureTrace: true,
       writeHistory: false,
       writeSummary: false,
     });
@@ -67,6 +71,24 @@ test.describe('page bench', () => {
     const article = result.records.find((record) => record.page === 'long-article');
     expect(article?.metrics.blocks.prose).toBeGreaterThanOrEqual(20);
 
+    // Short cards and labels must not go to the engine one block at a time. The mock
+    // bench keeps the request shape deterministic; the first-visible assertions below
+    // keep the immediate first-heading / first-paragraph path intact.
+    const cards = result.records.find((record) => record.page === 'many-cards');
+    expect(cards?.metrics.engineWork.batches).toBeLessThanOrEqual(12);
+    expect(cards?.metrics.engineWork.batches).toBeGreaterThan(0);
+    const cardTrace = cards?.trace?.perf ?? [];
+    const lede = cardTrace.find((block) => block.benchId === 'lede');
+    const firstCardHeading = cardTrace.find((block) => block.benchId === 'c1-h');
+    const firstCardBody = cardTrace.find((block) => block.benchId === 'c1-p');
+    // The lede is the first visible prose block and must start outside the card-heading
+    // pack. Once it has started, the card heading and body share one packed request.
+    expect(firstCardHeading?.requestMs).not.toBe(lede?.requestMs);
+    expect(firstCardBody?.requestMs).toBe(firstCardHeading?.requestMs);
+    const mixed = result.records.find((record) => record.page === 'mixed-ui');
+    expect(mixed?.metrics.engineWork.batches).toBeLessThanOrEqual(12);
+    expect(mixed?.metrics.engineWork.batches).toBeGreaterThan(0);
+
     // The headline fixture must be identifiable and carry the two summary numbers.
     expect(article?.headline).toBe(true);
     expect(result.records.filter((record) => record.headline)).toHaveLength(1);
@@ -88,6 +110,30 @@ test.describe('page bench', () => {
     // late-mount fixture would silently measure only the first screen.
     const spa = result.records.find((record) => record.page === 'late-mount-spa');
     expect(spa?.metrics.lateBlocks).toBeGreaterThan(0);
+
+    // The first decoded chunk of an on-screen block paints in the decode turn on all
+    // three first-paint fixtures. A heading that held its chunk until a sentence ended
+    // made the engine's paint stage bimodal even while the first paragraph was on time.
+    for (const page of ['long-article', 'single-long-paragraph', 'late-mount-spa']) {
+      const target = result.records.find((record) => record.page === page);
+      expect(target?.trace, `${page} has no per-block trace`).toBeDefined();
+      const visible = (target?.trace?.perf ?? []).filter(
+        (block) => block.band === 'visible' && block.tokenMs !== null && block.writeMs !== null,
+      );
+      const first = [...visible].sort((a, b) => (a.tokenMs ?? 0) - (b.tokenMs ?? 0))[0];
+      expect(first, `${page} painted nothing visible`).toBeDefined();
+      if (first?.tokenMs === undefined || first.tokenMs === null || first.writeMs === null)
+        continue;
+      expect(
+        first.writeMs - first.tokenMs,
+        `${page} held the first token before its first write`,
+      ).toBeLessThanOrEqual(5);
+      const paint = target?.metrics.engineWork.paintMs;
+      expect(
+        paint === null || paint === undefined ? Infinity : paint,
+        `${page} has a paint tail`,
+      ).toBeLessThanOrEqual(5);
+    }
 
     expect(result.summary).toContain('Mock mode replaces the model');
     expect(result.summary).toContain('## Headline numbers (long-article)');

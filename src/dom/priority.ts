@@ -1,3 +1,6 @@
+import { hasSentenceTerminator } from '@sakutto/core/engine/text/sentences';
+import { shouldPreserveNewlines } from './x-post';
+
 export type VisibilityBand = 'visible' | 'near' | 'far';
 
 export type ContentKind = 'prose' | 'chrome';
@@ -94,6 +97,27 @@ export function contentKind(block: Element): ContentKind {
   return 'chrome';
 }
 
+/**
+ * Prose a reader actually waits for: a heading, or body copy that reads like a
+ * paragraph. Short tags, tabs, bylines and list labels are `prose` to the segment
+ * builder, but they are not what a first visible paint measures. Counting them
+ * spends the sentence-mode fast-path slots on chrome, and queuing them ahead of
+ * the main column lets a row of tags take the model slots the lead needs.
+ */
+export function isBodyProse(block: Element | undefined): boolean {
+  if (!block || isChromeBlock(block) || isMetadataBlock(block)) return false;
+  const tag = block.localName;
+  // X post copy is a div, not a prose tag. Its body carries the tweetText id (logged in)
+  // or paints raw pre-wrap newlines (guest); both are the lead a sentence-mode reader waits
+  // for, and treating them as chrome pushes them behind bylines and tabs on the page.
+  const xBody = block.matches('[data-testid="tweetText"]') || shouldPreserveNewlines(block);
+  if (!PROSE_TAGS.has(tag) && !xBody) return false;
+  const text = (block.textContent ?? '').trim();
+  if (HEADING.test(tag)) return text.length > 0;
+  if (text.length >= PARAGRAPH_CHARS) return true;
+  return hasSentenceTerminator(text);
+}
+
 export function bandForRect(
   rect: Pick<DOMRect, 'top' | 'bottom' | 'width' | 'height'>,
   viewportHeight: number,
@@ -106,9 +130,10 @@ export function bandForRect(
 }
 
 /**
- * Lower values run first. Selection is 0. Article prose in every band stays
- * ahead of navigation, infoboxes and reference lists, so a tall Wikipedia
- * sidebar cannot take the model before the next paragraph.
+ * Lower values run first. Selection is 0. Within each visibility band, article prose
+ * runs before navigation/infobox chrome, while visible chrome still completes ahead
+ * of off-screen near/far prose so the viewport becomes readable without waiting for
+ * the rest of a long page.
  */
 export function translationPriority(
   band: VisibilityBand | 'selection',
@@ -117,10 +142,10 @@ export function translationPriority(
 ): number {
   if (band === 'selection' || kind === 'selection') return 0;
 
-  const bandRank = band === 'visible' ? 0 : band === 'near' ? 1 : 2;
-  const kindBase = kind === 'prose' ? 10 : 50;
+  const bandBase = band === 'visible' ? 10 : band === 'near' ? 34 : 58;
+  const kindOffset = kind === 'prose' ? 0 : 12;
   const order = Math.min(Math.max(index, 0), 2000) * 0.004;
-  return Math.max(-100, Math.min(100, Number((kindBase + bandRank * 12 + order).toFixed(2))));
+  return Math.max(-100, Math.min(100, Number((bandBase + kindOffset + order).toFixed(2))));
 }
 
 /**
@@ -135,8 +160,49 @@ export function translationPriority(
  */
 export const LOOKAHEAD_SCREENS = 2;
 
-export function lookaheadScreens(pace: 'fast' | 'quality' = 'quality'): number {
-  return pace === 'fast' ? LOOKAHEAD_SCREENS + 1 : LOOKAHEAD_SCREENS;
+type LookaheadTier = 'g' | 'c8' | 'c4' | 'c1' | null;
+type LookaheadPace = 'fast' | 'quality';
+type LookaheadSource = 'in-browser' | 'local-server';
+
+/**
+ * One argument (`'fast'`, `'quality'`, or none) is the phone prefetch: the same two screens
+ * on every backend, three when the reader asked to look further ahead.
+ * A tier (and optional engine source) is the desktop schedule: GPU and a local server look
+ * two screens ahead, the wide CPU tier one, and the small CPU tiers half a screen.
+ */
+export function lookaheadScreens(pace?: LookaheadPace): number;
+export function lookaheadScreens(
+  tier: LookaheadTier,
+  pace?: LookaheadPace,
+  engineSource?: LookaheadSource,
+): number;
+export function lookaheadScreens(
+  tierOrPace?: LookaheadTier | LookaheadPace,
+  pace?: LookaheadPace,
+  engineSource?: LookaheadSource,
+): number {
+  if (
+    engineSource === undefined &&
+    pace === undefined &&
+    (tierOrPace === undefined || tierOrPace === 'fast' || tierOrPace === 'quality')
+  ) {
+    const forkPace: LookaheadPace = tierOrPace === 'fast' ? 'fast' : 'quality';
+    return forkPace === 'fast' ? LOOKAHEAD_SCREENS + 1 : LOOKAHEAD_SCREENS;
+  }
+  const tier: LookaheadTier =
+    tierOrPace === 'fast' || tierOrPace === 'quality' || tierOrPace === undefined
+      ? null
+      : tierOrPace;
+  const resolvedPace = pace ?? 'quality';
+  const base =
+    engineSource === 'local-server'
+      ? 2
+      : tier === 'g'
+        ? 2
+        : tier === 'c4' || tier === 'c1'
+          ? 0.5
+          : 1;
+  return resolvedPace === 'fast' ? base + 1 : base;
 }
 
 /**
@@ -146,6 +212,11 @@ export function lookaheadScreens(pace: 'fast' | 'quality' = 'quality'): number {
  * next. Few enough that a block scrolling into view waits behind at most one running request:
  * the waiting ones have not reached the model, so they can be overtaken (engine priority) or
  * handed back (`PageSession` preempts a prefetched request for visible text).
+ */
+/**
+ * One-slot page window (every phone backend): one request in the slot, plus two waiting in
+ * the engine queue so the model never sits idle, and few enough that a visible block can
+ * take a prefetched request back.
  */
 export const TRANSLATION_CONCURRENCY = 3;
 /**
@@ -166,3 +237,35 @@ export function pageRequestsInFlight(parallel: number | null | undefined): numbe
  * when it sits at least one band (12, see `translationPriority`) behind it.
  */
 export const PREEMPT_PRIORITY_GAP = 12;
+
+/** Page requests kept in flight on a single CPU tier before the engine reports its slot count. */
+const SINGLE_TIER_CONCURRENCY = 2;
+/** Page requests kept in flight on parallel CPU tiers (4 slots + 4 queued). */
+export const CPU_PARALLEL_CONCURRENCY = 8;
+/** Enough requests in flight on the GPU tier to fill a wave and have the next one waiting. */
+export const GPU_TRANSLATION_CONCURRENCY = 32;
+/**
+ * Page requests kept in flight toward a local HTTP server. The server itself is limited by
+ * `localServerParallel`; the page sends several extra so a finished slot is never idle
+ * waiting on the next round trip. Waves are a WebGPU concern and are not used here.
+ */
+export const LOCAL_SERVER_TRANSLATION_CONCURRENCY = 16;
+
+export function localServerPageConcurrency(parallel: number): number {
+  return Math.min(GPU_TRANSLATION_CONCURRENCY, Math.max(8, Math.round(parallel) * 4));
+}
+
+export function translationConcurrencyFor(
+  tier: 'g' | 'c8' | 'c4' | 'c1' | null,
+  engineSource: 'in-browser' | 'local-server' | undefined,
+  parallel?: number,
+): number {
+  if (engineSource === 'local-server') {
+    return parallel === undefined
+      ? LOCAL_SERVER_TRANSLATION_CONCURRENCY
+      : localServerPageConcurrency(parallel);
+  }
+  if (tier === 'g') return GPU_TRANSLATION_CONCURRENCY;
+  if (tier === 'c8' || tier === 'c4') return CPU_PARALLEL_CONCURRENCY;
+  return SINGLE_TIER_CONCURRENCY;
+}

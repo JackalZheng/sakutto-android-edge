@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   chunkForTranslation,
+  hasSentenceTerminator,
   joinTranslatedSentences,
   sentenceSeparator,
   splitForTranslation,
-} from '@/engine/text/sentences';
+} from '@sakutto/core/engine/text/sentences';
 
 const LONG_EN =
   'Modern browsers can translate pages on the device itself. ' +
@@ -78,6 +79,12 @@ describe('sentence splitting', () => {
     expect(parts[0]).toBe('ブラウザの中で翻訳すると、本文が端末の外に出ません。');
   });
 
+  it('protects punctuation in email addresses at the start and after a delimiter', () => {
+    const first = '山田。花子@example.jp に送ります。';
+    const second = '別の宛先は (佐藤。太郎@example.org) です。';
+    expect(splitForTranslation(first + second, { sentenceThreshold: 1 })).toEqual([first, second]);
+  });
+
   it('hard splits very long sentences at spaces', () => {
     const text = `${'word '.repeat(200)}end.`;
     const parts = splitForTranslation(text, { sentenceThreshold: 100, maxChunkChars: 120 });
@@ -98,7 +105,11 @@ describe('sentence splitting', () => {
   it('joins translated sentences with the target language spacing', () => {
     expect(joinTranslatedSentences([' First.', 'Second. '], 'en')).toBe('First. Second.');
     expect(joinTranslatedSentences(['最初。', '次。'], 'ja')).toBe('最初。次。');
+    expect(joinTranslatedSentences(['短くします。', '次です。'], 'ja-easy')).toBe(
+      '短くします。次です。',
+    );
     expect(sentenceSeparator('zh-hant')).toBe('');
+    expect(sentenceSeparator('ja-easy')).toBe('');
     expect(sentenceSeparator('ko')).toBe(' ');
   });
 
@@ -117,5 +128,16 @@ describe('sentence splitting', () => {
       expect(piece.split('. ').length).toBeGreaterThan(2);
     }
     expect(pieces.join(' ')).toBe(text);
+  });
+});
+
+describe('sentence terminators', () => {
+  it('detects a finished caption line, ignoring trailing closers', () => {
+    expect(hasSentenceTerminator('The train left.')).toBe(true);
+    expect(hasSentenceTerminator('The train left."')).toBe(true);
+    expect(hasSentenceTerminator('駅を出た。')).toBe(true);
+    expect(hasSentenceTerminator('駅を出た。」')).toBe(true);
+    expect(hasSentenceTerminator('The train left')).toBe(false);
+    expect(hasSentenceTerminator('')).toBe(false);
   });
 });

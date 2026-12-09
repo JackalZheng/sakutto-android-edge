@@ -1,0 +1,101 @@
+---
+title: npm SDK overview
+description: Roles, install commands, and license notes for the @sakutto/* packages published on npm.
+sidebar:
+  order: 2
+---
+
+import { Aside, CardGrid, LinkCard } from '@astrojs/starlight/components';
+
+The `@sakutto/*` packages are TypeScript libraries extracted from the Sakutto browser extension. They expose the translation pipeline, model management, browser inference, OCR, and PDF layout helpers for reuse. You do not need them just to use the extension.
+
+## Packages
+
+| Package | Purpose | Install |
+| --- | --- | --- |
+| [`@sakutto/core`](https://www.npmjs.com/package/@sakutto/core) | PFML3 prompts, translation pipeline, batching, caching, and the local-server client | `npm install @sakutto/core` |
+| [`@sakutto/models`](https://www.npmjs.com/package/@sakutto/models) | Verified PLaMo / PP-OCRv6 downloads, resumable files, OPFS / Node storage | `npm install @sakutto/models` |
+| [`@sakutto/runtime-wllama`](https://www.npmjs.com/package/@sakutto/runtime-wllama) | Run a verified PLaMo GGUF in the browser with Sakutto's patched wllama | `npm install @sakutto/runtime-wllama` |
+| [`@sakutto/ocr`](https://www.npmjs.com/package/@sakutto/ocr) | PP-OCRv6 pipeline and ONNX Runtime Web adapter | `npm install @sakutto/ocr onnxruntime-web` |
+| [`@sakutto/pdf`](https://www.npmjs.com/package/@sakutto/pdf) | Pure PDF line grouping, layout, and translated-text fitting helpers | `npm install @sakutto/pdf` |
+
+## Install by use case
+
+### Translate in a browser app
+
+```sh
+npm install @sakutto/core @sakutto/models @sakutto/runtime-wllama
+```
+
+This combination downloads and verifies the model, stores it in OPFS, runs it with wllama, and connects it to the translation pipeline.
+
+### Add OCR in a browser app
+
+```sh
+npm install @sakutto/core @sakutto/models @sakutto/ocr onnxruntime-web
+```
+
+`onnxruntime-web` is a peer dependency. Serve the OCR models and ONNX Runtime WASM / worker files from your own application origin.
+
+### Connect to a local inference server
+
+```sh
+npm install @sakutto/core
+```
+
+Use only the client that sends PFML3 prompts to an OpenAI-compatible raw `/v1/completions` endpoint.
+
+### Use PDF layout helpers only
+
+```sh
+npm install @sakutto/pdf
+```
+
+The package does not open or render PDFs. It groups extracted `TextPiece`s into lines, lays them out, and fits translations using a width-measurement callback for your font.
+
+## Minimal translation example
+
+```ts
+import { createTranslator } from '@sakutto/core';
+import { createModelManager, DEFAULT_MODEL_ID } from '@sakutto/models';
+import { openOpfsModelStore } from '@sakutto/models/browser';
+import { createWllamaRuntime } from '@sakutto/runtime-wllama';
+
+const store = await openOpfsModelStore('my-app');
+const models = createModelManager({ store });
+
+// Call this only after the user accepts the PLaMo Community License.
+await models.download(DEFAULT_MODEL_ID, { acceptLicense: 'plamo-community' });
+
+const runtime = await createWllamaRuntime(await models.open());
+try {
+  const translator = createTranslator({ runtime });
+  console.log(await translator.translateText('こんにちは', { src: 'ja', tgt: 'en' }));
+} finally {
+  await runtime.dispose();
+}
+```
+
+<Aside type="caution" title="Model license">
+  The npm package code is MIT-licensed, but PLaMo model weights are distributed under Preferred Networks' PLaMo Community License. The weights are not included in the packages. Check the commercial-use conditions and the “Built with PLaMo” attribution requirement yourself, and obtain explicit user consent before downloading the model.
+</Aside>
+
+## Next steps
+
+<CardGrid>
+  <LinkCard
+    title="Browser inference"
+    href="/en/docs/sdk/browser/"
+    description="Download the model in a Vite app and run translation plus OCR."
+  />
+  <LinkCard
+    title="Node / local server"
+    href="/en/docs/sdk/node/"
+    description="Connect safely to a local inference process with a minimal example."
+  />
+  <LinkCard
+    title="Example repository"
+    href="https://github.com/jammaru/sakutto/tree/main/examples"
+    description="Complete web-vite and node-server examples."
+  />
+</CardGrid>

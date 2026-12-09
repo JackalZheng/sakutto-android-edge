@@ -44,13 +44,13 @@ describe('page command source', () => {
   it('marks only browser keyboard commands as shortcuts', () => {
     const actions = read('../src/background/page-actions.ts');
     const messages = read('../src/shared/messages.ts');
-    const content = read('../src/entrypoints/content.ts');
+    const content = read('../src/content/main.ts');
     const popup = read('../src/entrypoints/popup/App.svelte');
     expect(actions).toContain("runOnActiveTab(SHORTCUT_PAGE_COMMANDS[command], 'shortcut')");
     expect(actions).toContain('void runCommand(tabId, pageCommand);');
     expect(messages).toContain("source: PageCommandSource = 'action'");
     expect(popup).toContain("requestPageCommand(tabId, view?.active ? 'restore' : 'toggle')");
-    expect(content).toContain('pageCommandAllowed(source,');
-    expect(content).toContain('run(message.command, message.source)');
+    expect(content).toContain('pageCommandAllowed(message.source,');
+    expect(content).toContain('run(message.command, selection)');
   });
 });

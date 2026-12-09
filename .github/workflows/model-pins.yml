@@ -2,6 +2,7 @@ name: Model pins
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
   schedule:
@@ -26,5 +27,5 @@ jobs:
         with:
           node-version: 24
 
-      - name: Range-check the pinned model URLs
+      - name: Check upstream revisions against the catalog pins
         run: node scripts/check-model-pins.ts

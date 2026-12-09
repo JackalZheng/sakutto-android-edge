@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 
+import { normalizeParallel } from '@sakutto/core/engine/local-server/url';
 import { ROOT, arg, has, log, type BenchTier } from './host.ts';
 import { runPageBench, type BenchMode } from './pages-runner.ts';
 
@@ -8,6 +9,15 @@ function mode(): BenchMode {
   const value = arg('--mode') ?? 'mock';
   if (value !== 'mock' && value !== 'live') {
     throw new Error(`--mode must be "mock" or "live", not "${value}".`);
+  }
+  return value;
+}
+
+function reveal(): 'smooth' | 'stream' | 'sentence' | undefined {
+  const value = arg('--reveal');
+  if (value === undefined) return undefined;
+  if (value !== 'smooth' && value !== 'stream' && value !== 'sentence') {
+    throw new Error(`--reveal must be smooth, stream or sentence, not "${value}".`);
   }
   return value;
 }
@@ -31,6 +41,9 @@ async function main(): Promise<void> {
     );
   }
 
+  const localServerUrl = arg('--local-server-url');
+  const localServerModel = arg('--local-server-model') ?? '';
+  const localServerParallel = arg('--local-server-parallel');
   const result = await runPageBench({
     mode: runMode,
     extension,
@@ -40,6 +53,18 @@ async function main(): Promise<void> {
     ...(arg('--compare') !== undefined ? { compare: arg('--compare') } : {}),
     ...(arg('--model') !== undefined ? { modelPath: arg('--model') } : {}),
     tier: tier(),
+    ...(reveal() === undefined ? {} : { reveal: reveal() }),
+    ...(localServerUrl === undefined
+      ? {}
+      : {
+          localServer: {
+            url: localServerUrl,
+            model: localServerModel,
+            ...(localServerParallel === undefined
+              ? {}
+              : { parallel: normalizeParallel(Number(localServerParallel)) }),
+          },
+        }),
     ...(arg('--history') !== undefined ? { historyPath: resolve(arg('--history') ?? '') } : {}),
     writeHistory: !has('--no-history'),
     writeSummary: !has('--no-summary'),
@@ -61,5 +86,5 @@ async function main(): Promise<void> {
 
 main().catch((error: unknown) => {
   console.error(error);
-  process.exitCode = 1;
+  process.exit(1);
 });

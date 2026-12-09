@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
-  InBrowserEngine,
   keepsInlineTags,
   packsLines,
+  SakuttoTranslationEngine,
   stripInlineTags,
-} from '@/engine/in-browser/engine';
-import type { TranslateOptions, TranslationChunk } from '@/engine/types';
+} from '@sakutto/core/engine/in-browser/engine';
+import type { TranslateOptions, TranslationChunk } from '@sakutto/core/engine/types';
 import { collectChunks, FakeRuntime } from './support/fakes';
 
 // Regression (1.3.0, POCO F5 Pro): "用 qwen3 0.6b，會翻譯三次". A short block went through a
@@ -51,7 +51,7 @@ describe('chat-model translation pipeline', () => {
 
   it('sends one request per short block for Qwen3, never a packed one', async () => {
     const runtime = new FakeRuntime(() => '譯文');
-    const engine = new InBrowserEngine(runtime, { format: 'qwen3' });
+    const engine = new SakuttoTranslationEngine(runtime, { format: 'qwen3' });
 
     const chunks = await collectChunks(engine.translate(LABELS, options()));
 
@@ -65,7 +65,7 @@ describe('chat-model translation pipeline', () => {
 
   it('still packs short blocks for PLaMo', async () => {
     const runtime = new FakeRuntime(() => '一\n二\n三');
-    const engine = new InBrowserEngine(runtime);
+    const engine = new SakuttoTranslationEngine(runtime);
 
     const chunks = await collectChunks(engine.translate(LABELS, options({ tgt: 'ja' })));
 
@@ -75,7 +75,7 @@ describe('chat-model translation pipeline', () => {
 
   it('gives a chat model the text without the inline tags or their glossary locks', async () => {
     const runtime = new FakeRuntime(() => '更新前請先閱讀版本說明。');
-    const engine = new InBrowserEngine(runtime, { format: 'gemma3' });
+    const engine = new SakuttoTranslationEngine(runtime, { format: 'gemma3' });
 
     await collectChunks(
       engine.translate(
@@ -99,7 +99,7 @@ describe('chat-model translation pipeline', () => {
 
   it('keeps the inline tags for PLaMo', async () => {
     const runtime = new FakeRuntime(() => '<i1>版本說明</i1>');
-    const engine = new InBrowserEngine(runtime);
+    const engine = new SakuttoTranslationEngine(runtime);
 
     await collectChunks(
       engine.translate([{ id: 'a', text: 'Read the <i1>release notes</i1>.' }], options()),

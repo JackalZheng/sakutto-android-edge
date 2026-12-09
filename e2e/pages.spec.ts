@@ -4,16 +4,20 @@ import {
   FIXTURE_ORIGIN,
   MARKER,
   commandPage,
+  injectContentScript,
+  invokeOnCommandPath,
+  openExtensionShadowRoots,
   readSiteDisplay,
   resetExtensionStorage,
   savePerf,
+  waitForContentSession,
   waitTranslated,
 } from './page';
 
 let extension: LoadedExtension;
 
-async function openFixture(path: string): Promise<Page> {
-  await resetExtensionStorage(extension.worker);
+async function openFixture(path: string, options: { targetLanguage?: string } = {}): Promise<Page> {
+  await resetExtensionStorage(extension.worker, options);
   const page = await extension.context.newPage();
   await page.goto(`${FIXTURE_ORIGIN}${path}`);
   await commandPage(extension.worker, page, 'toggle');
@@ -101,6 +105,113 @@ test.describe('in-page translation', () => {
     }
   });
 
+  test('keeps the page bar dismissed across tabs until the setting is turned back on', async () => {
+    await resetExtensionStorage(extension.worker, { targetLanguage: 'en' });
+    const page = await extension.context.newPage();
+    try {
+      await page.goto(`${FIXTURE_ORIGIN}/article.html`);
+      // The product keeps the bar's shadow root closed, so open it before the content
+      // script runs and the close control becomes addressable from the test.
+      await openExtensionShadowRoots(extension.worker, page);
+      await injectContentScript(extension.worker, page);
+      await waitForContentSession(extension.worker, page);
+      await invokeOnCommandPath(extension.worker, page, 'toggle');
+      await waitTranslated(page);
+
+      const bar = page.locator('sakutto-bar');
+      await expect(bar).toBeVisible();
+      await bar.locator('.close').click();
+      await expect(bar).toBeHidden();
+      await expect
+        .poll(async () =>
+          extension.worker.evaluate(async () => {
+            const chrome = (
+              globalThis as unknown as {
+                chrome: {
+                  storage: { local: { get(k: string): Promise<Record<string, unknown>> } };
+                };
+              }
+            ).chrome;
+            const stored = await chrome.storage.local.get('settings');
+            return (stored.settings as { showPageBar?: boolean } | undefined)?.showPageBar;
+          }),
+        )
+        .toBe(false);
+
+      // A new tab reads the saved setting and stays free of the normal progress bar.
+      const second = await extension.context.newPage();
+      try {
+        // A distinct URL keeps tab lookup from targeting the first page.
+        await second.goto(`${FIXTURE_ORIGIN}/article.html?tab=2`);
+        await commandPage(extension.worker, second, 'toggle');
+        await waitTranslated(second);
+        await expect(second.locator('sakutto-bar')).toBeHidden();
+      } finally {
+        await second.close();
+      }
+
+      // Turning the switch back on updates the page that is already open.
+      const options = await extension.context.newPage();
+      try {
+        await options.goto(`chrome-extension://${extension.extensionId}/options.html#s-translate`);
+        const toggle = options.locator('[data-sakutto="page-bar-switch"]');
+        await expect(toggle).not.toBeChecked();
+        await toggle.check();
+      } finally {
+        await options.close();
+      }
+      await expect(bar).toBeVisible();
+    } finally {
+      await page.close();
+    }
+  });
+
+  test('shows the sample page bar again when the setting is turned back on', async () => {
+    await resetExtensionStorage(extension.worker, { targetLanguage: 'en' });
+    const page = await extension.context.newPage();
+    try {
+      await page.goto(`chrome-extension://${extension.extensionId}/sample.html?to=en`);
+      await waitTranslated(page);
+
+      const bar = page.locator('sakutto-bar');
+      await expect(bar).toBeVisible();
+      await bar.locator('.close').click();
+      await expect(bar).toBeHidden();
+
+      const options = await extension.context.newPage();
+      try {
+        await options.goto(`chrome-extension://${extension.extensionId}/options.html#s-translate`);
+        const toggle = options.locator('[data-sakutto="page-bar-switch"]');
+        await expect(toggle).not.toBeChecked();
+        await toggle.check();
+      } finally {
+        await options.close();
+      }
+      await expect(bar).toBeVisible();
+    } finally {
+      await page.close();
+    }
+  });
+
+  test('coalesces ten identical blocks into one engine request', async () => {
+    const page = await openFixture('/duplicates.html');
+    try {
+      const duplicates = page.locator('.dup');
+      await expect(duplicates).toHaveCount(10);
+      for (const block of await duplicates.all()) {
+        await expect(block).toContainText(`${MARKER}同じ案内文です。`);
+      }
+      const raw = await page.evaluate(
+        () => document.querySelector('sakutto-perf')?.textContent ?? '{}',
+      );
+      const perf = JSON.parse(raw) as { batches?: number; pieces?: number };
+      expect(perf.batches).toBe(1);
+      expect(perf.pieces).toBe(1);
+    } finally {
+      await page.close();
+    }
+  });
+
   test('leaves code blocks untouched', async () => {
     const page = await openFixture('/docs.html');
     try {
@@ -158,6 +269,21 @@ test.describe('in-page translation', () => {
     }
   });
 
+  test('translates laughs, chants, marks and a table rule without stalling the page', async () => {
+    const page = await openFixture('/repeats.html', { targetLanguage: 'ja' });
+    try {
+      const translated = ['haha', 'no', 'go', 'aaah', 'normal'];
+      for (const id of translated) {
+        await expect(page.locator(`#${id}`)).toHaveAttribute('data-sakutto-engine', 'plamo');
+        await expect(page.locator(`#${id}`)).toContainText('§ja§');
+      }
+      await expect(page.locator('[data-sakutto-pending="1"]')).toHaveCount(0);
+      await expect(page.locator('html')).toHaveAttribute('data-sakutto-state', 'translated');
+    } finally {
+      await page.close();
+    }
+  });
+
   test('translates a Chinese page', async () => {
     const page = await openFixture('/cjk.html');
     try {
@@ -168,7 +294,7 @@ test.describe('in-page translation', () => {
   });
 
   test('translates a Wikipedia-like article without leaking markup', async () => {
-    const page = await openFixture('/wiki.html');
+    const page = await openFixture('/wiki.html', { targetLanguage: 'ja' });
     try {
       await expect(page.locator('#lead')).toContainText('§ja§');
       await expect(page.locator('#lead .IPA')).toHaveText('oːsaka');
@@ -211,7 +337,7 @@ test.describe('in-page translation', () => {
     // one request, and the translation was written into the whitespace between the cells.
     // Each of those runs became an anonymous grid item, so every cell after it moved one
     // slot along and the row became a vertical pile.
-    await resetExtensionStorage(extension.worker);
+    await resetExtensionStorage(extension.worker, { targetLanguage: 'ja' });
     const page = await extension.context.newPage();
     try {
       await page.goto(`${FIXTURE_ORIGIN}/ranking.html`);
@@ -260,7 +386,7 @@ test.describe('in-page translation', () => {
       );
 
       // Row text is PLaMo's, and no row was stamped as a Chrome translation. The fixture is
-      // English, so the target adjusts to Japanese and PLaMo's fake marker is `§ja§`.
+      // English; the test sets Japanese as the global target so the fake marker is `§ja§`.
       await expect(page.locator('#rows > li').first()).toContainText('§ja§');
       await expect(page.locator('[data-sakutto-engine="chrome"]')).toHaveCount(0);
       await expect(page.locator('sakutto-note')).toHaveCount(0);
@@ -353,7 +479,9 @@ test.describe('faded translation and skipped sidebar', () => {
       await expect(page.locator('html')).toHaveAttribute('data-sakutto-state', 'translated');
 
       // The reported bug: Japanese rendered paler than the English it replaced. The
-      // translated paragraph must keep the host color at full opacity.
+      // translated paragraph must keep the host color at full opacity. A translation
+      // fades in when it is swapped in, so the colors are read once that has ended.
+      await page.waitForFunction(() => document.getAnimations().length === 0);
       const contrast = await page.evaluate(() => {
         const lead = document.querySelector('#lead');
         if (!lead) return null;
@@ -434,6 +562,8 @@ test.describe('faded translation and skipped sidebar', () => {
     const page = await openFixture('/app-shell.html');
     try {
       await expect(page.locator('#downloads')).toContainText(MARKER);
+      // A translation fades in to the opacity the page gave its block.
+      await page.waitForFunction(() => document.getAnimations().length === 0);
       const opacity = await page.evaluate(() => {
         const slide = document.querySelector<HTMLElement>('#slide');
         const disabled = document.querySelector<HTMLElement>('#disabled');

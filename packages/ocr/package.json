@@ -1,0 +1,68 @@
+{
+  "name": "@sakutto/ocr",
+  "version": "1.14.2",
+  "type": "module",
+  "description": "Pure PP-OCRv6 pipeline and ONNX Runtime Web adapter for Sakutto.",
+  "keywords": [
+    "sakutto",
+    "ocr",
+    "pp-ocrv6",
+    "onnxruntime",
+    "image",
+    "typescript"
+  ],
+  "homepage": "https://github.com/jammaru/sakutto/tree/main/packages/ocr",
+  "bugs": {
+    "url": "https://github.com/jammaru/sakutto/issues"
+  },
+  "license": "MIT",
+  "author": "jammaru",
+  "engines": {
+    "node": ">=20.3.0"
+  },
+  "sideEffects": false,
+  "files": [
+    "dist",
+    "CHANGELOG.md",
+    "README.md",
+    "LICENSE"
+  ],
+  "exports": {
+    ".": "./src/index.ts",
+    "./web": "./src/web.ts",
+    "./ctc": "./src/ctc.ts",
+    "./db": "./src/db.ts",
+    "./image": "./src/image.ts",
+    "./order": "./src/order.ts",
+    "./pipeline": "./src/pipeline.ts",
+    "./preprocess": "./src/preprocess.ts",
+    "./runtime-assets": "./src/runtime-assets.ts",
+    "./types": "./src/types.ts"
+  },
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js"
+      },
+      "./web": {
+        "types": "./dist/web.d.ts",
+        "import": "./dist/web.js"
+      },
+      "./assets/*": "./dist/assets/*"
+    }
+  },
+  "dependencies": {
+    "@sakutto/core": "workspace:*",
+    "@sakutto/models": "workspace:*"
+  },
+  "peerDependencies": {
+    "onnxruntime-web": "1.31.1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jammaru/sakutto.git",
+    "directory": "packages/ocr"
+  }
+}

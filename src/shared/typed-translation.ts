@@ -1,4 +1,7 @@
 import { MAX_SEGMENT_TEXT } from '@/engine/offscreen/protocol';
+import { sanitizeTranslationInput } from '@sakutto/core/engine/text/sanitize';
+import type { TranslationChunk } from '@sakutto/core/engine/types';
+import type { EngineSource } from './engine-status';
 import { isChromeOnlyLanguage, isTargetLanguage, type TargetLanguage } from './languages';
 
 export type TypedDirection = 'to-ja' | 'to-other';
@@ -46,6 +49,8 @@ export interface TypedReadinessInput {
   modelState:
     'absent' | 'partial' | 'downloading' | 'verifying' | 'ready' | 'loading' | 'loaded' | 'error';
   plamoReady: boolean;
+  /** Local-server requests do not wait on the packaged GGUF file. */
+  engineSource?: EngineSource;
 }
 
 /**
@@ -57,9 +62,13 @@ export interface TypedReadinessInput {
  * only for languages PLaMo cannot translate, and typed text is not a page, so there is no
  * half-supported direction to cover. Returning `ready` for one would make this box look like
  * a PLaMo translation while another engine wrote it.
+ *
+ * A local server does not use the packaged GGUF file, so download state is ignored then —
+ * the same rule the popup uses via `translationStartBlocked`.
  */
 export function typedReadiness(input: TypedReadinessInput): TypedReadiness {
   if (!input.consent) return 'no-consent';
+  if (input.engineSource === 'local-server') return 'ready';
   if (input.modelState === 'error') return 'model-error';
   if (input.modelState === 'downloading' || input.modelState === 'verifying') return 'model-busy';
   if (input.modelState === 'loading') return 'model-busy';
@@ -105,8 +114,7 @@ export const MAX_TYPED_CHARS = MAX_SEGMENT_TEXT;
  * line break because the user typed it as structure.
  */
 export function normalizeTypedInput(value: string): string {
-  return value
-    .replace(/\r\n?/gu, '\n')
+  return sanitizeTranslationInput(value)
     .replace(/[ \t]+/gu, ' ')
     .trim();
 }
@@ -115,12 +123,36 @@ export interface CopyTarget {
   writeText(text: string): Promise<void>;
 }
 
+/** Apply one engine chunk to the typed box. An `error` final is a failure, not a result. */
+export function applyTypedChunk(
+  state: { text: string; failed: boolean },
+  chunk: TranslationChunk,
+): { text: string; failed: boolean } {
+  if (chunk.textDelta !== undefined) {
+    return {
+      text: chunk.restart === true ? chunk.textDelta : state.text + chunk.textDelta,
+      failed: false,
+    };
+  }
+  if (chunk.final !== undefined) {
+    if (chunk.error === true) return { text: '', failed: true };
+    return { text: chunk.final, failed: false };
+  }
+  return state;
+}
+
+/** True when the typed box has a translation that is allowed to be copied. */
+export function canCopyTypedResult(text: string, failed: boolean): boolean {
+  return !failed && text.trim().length > 0;
+}
+
 /** Copies the result, reporting failure instead of throwing so the button can show it. */
 export async function copyTranslation(
   text: string,
   clipboard: CopyTarget | null | undefined,
+  failed = false,
 ): Promise<boolean> {
-  if (text.trim().length === 0) return false;
+  if (!canCopyTypedResult(text, failed)) return false;
   if (!clipboard) return false;
   try {
     await clipboard.writeText(text);

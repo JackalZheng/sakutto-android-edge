@@ -1,9 +1,9 @@
 import { pageRequestsInFlight } from '@/dom/priority';
-import type { PromptFormat } from './model/catalog';
-import { InBrowserEngine } from './in-browser/engine';
+import type { PromptFormat } from '@sakutto/models/catalog';
+import { SakuttoTranslationEngine } from '@sakutto/core/engine/in-browser/engine';
 import type { CompletionRequest, LlamaRuntime } from './in-browser/runtime';
-import type { TranslateSegment } from './types';
-import type { WllamaCompletionTimings } from './wllama/module';
+import type { TranslateSegment } from '@sakutto/core/engine/types';
+import type { WllamaCompletionTimings } from '@sakutto/runtime-wllama/module';
 
 /**
  * Title vs paragraph workload (debug harness, 1.3.0).
@@ -177,7 +177,7 @@ export async function runWorkload(
   const requests: WorkloadRequest[] = [];
   const concurrency = { now: 0, max: 0 };
   const started = now();
-  const engine = new InBrowserEngine(
+  const engine = new SakuttoTranslationEngine(
     instrumentRuntime(runtime, started, requests, concurrency, now),
     { format: options.format, contextTokens: options.contextTokens },
   );

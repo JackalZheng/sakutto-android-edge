@@ -1,8 +1,10 @@
 import { defineConfig } from 'wxt';
+import { reproducibleEntryStylesheets } from './scripts/reproducible-entry-stylesheets.ts';
 import {
   CHROME_PERMISSIONS,
   EDGE_PERMISSIONS,
   FIREFOX_PERMISSIONS,
+  MAIL_HOST_PATTERNS,
   OPTIONAL_HOST_PERMISSIONS,
   commandSuggestions,
   edgeCommands,
@@ -24,8 +26,18 @@ const RELEASE_ENTRYPOINTS = [
 
 const fixtureHostPermissions =
   process.env.SAKUTTO_FAKE_ENGINE === '1' || process.env.SAKUTTO_E2E_REAL === '1'
-    ? ['http://127.0.0.1/*', 'http://localhost/*']
-    : null;
+    ? [
+        'http://127.0.0.1/*',
+        'http://localhost/*',
+        'https://x.com/*',
+        'https://www.x.com/*',
+        // Mail hosts are runtime optional in the release build. The e2e fixture build grants
+        // them at install so the banner specs can open mail pages without a native prompt.
+        ...MAIL_HOST_PATTERNS,
+      ]
+    : [];
+
+const hostPermissions = [...new Set(fixtureHostPermissions)];
 
 /**
  * SAKUTTO_DEBUG_BUILD=1 (`pnpm build:debug`, `pnpm zip:debug`): include the GPU harness page
@@ -44,6 +56,11 @@ export default defineConfig({
   imports: false,
   manifestVersion: 3,
   vite: () => ({
+    // Vite picks the order of the injected <link rel="stylesheet"> tags per HTML entry from a
+    // cache shared across entries and filled by whichever entry finishes transforming first,
+    // so the same commit can zip differently between runs. The plugin normalizes each entry's
+    // tags to the order its own chunk graph defines.
+    plugins: [reproducibleEntryStylesheets()],
     define: {
       __SAKUTTO_FAKE_ENGINE__: JSON.stringify(process.env.SAKUTTO_FAKE_ENGINE === '1'),
       __SAKUTTO_DEBUG_BUILD__: JSON.stringify(debugBuild),
@@ -65,9 +82,10 @@ export default defineConfig({
         ...(firefox ? FIREFOX_PERMISSIONS : edge ? EDGE_PERMISSIONS : CHROME_PERMISSIONS),
       ],
       optional_host_permissions: [...OPTIONAL_HOST_PERMISSIONS],
-      // Release builds ask for site access only when auto-translate is turned on.
-      // The e2e build may script the local fixtures directly.
-      ...(fixtureHostPermissions ? { host_permissions: fixtureHostPermissions } : {}),
+      // Release builds ask for no install-time host access. Mail banners, like YouTube
+      // captions, request their origin at runtime and register their scripts after a grant.
+      // The e2e fixture build may script the local and mail fixtures directly.
+      host_permissions: hostPermissions,
       commands: edge ? edgeCommands() : commandSuggestions(firefox ? 'firefox' : 'chrome'),
       ...(firefox
         ? {
@@ -88,6 +106,10 @@ export default defineConfig({
         48: 'icon/48.png',
         128: 'icon/128.png',
       },
+      // folder-enable.html is opened only as a top-level extension tab (tabs.create). It must
+      // not appear in web_accessible_resources with use_dynamic_url, or Chrome blocks the static
+      // runtime.getURL() used for that tab (ERR_BLOCKED_BY_CLIENT).
+      web_accessible_resources: [],
     };
   },
 });

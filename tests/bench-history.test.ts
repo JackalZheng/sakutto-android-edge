@@ -7,7 +7,9 @@ import {
   headlineFor,
   headlineSection,
   isBenchRecord,
+  isUnmeasuredRecord,
   markdownComparison,
+  measurableRecords,
   medianMetric,
   modeOfRun,
   parseHistory,
@@ -91,6 +93,32 @@ describe('bench history records', () => {
     expect(isBenchRecord({ ...record(), schema: 2 })).toBe(false);
   });
 
+  it('accepts the latency breakdown and rejects a non-numeric field', () => {
+    const withLatency = record({
+      metrics: {
+        ...record().metrics,
+        engineWork: {
+          batches: 12,
+          pieces: 26,
+          engineMs: 3800,
+          requestMs: 14,
+          ttfbMs: 60,
+          paintMs: 8,
+          domWriteMs: 82,
+        },
+      },
+    });
+    expect(isBenchRecord(withLatency)).toBe(true);
+
+    const broken = record({
+      metrics: {
+        ...record().metrics,
+        engineWork: { ...withLatency.metrics.engineWork, paintMs: 'soon' as unknown as number },
+      },
+    });
+    expect(isBenchRecord(broken)).toBe(false);
+  });
+
   it('round-trips through the JSONL history', () => {
     const text = [record(), record({ page: 'many-cards', sample: 2, samples: 2 })]
       .map(serializeRecord)
@@ -107,6 +135,22 @@ describe('bench history records', () => {
     const { records, problems } = parseHistory(text);
     expect(records.map((item) => item.page)).toEqual(['long-article', 'mixed-ui']);
     expect(problems).toHaveLength(1);
+  });
+
+  it('does not keep rows that have no timing', () => {
+    const empty = record({
+      metrics: {
+        ...record().metrics,
+        firstTextMs: null,
+        firstVisibleTextMs: null,
+        viewportDoneMs: null,
+        fullPageMs: null,
+        timedOut: true,
+      },
+    });
+    expect(isUnmeasuredRecord(empty)).toBe(true);
+    expect(isUnmeasuredRecord(record())).toBe(false);
+    expect(measurableRecords([empty, record()]).map((item) => item.page)).toEqual(['long-article']);
   });
 });
 
@@ -222,6 +266,10 @@ describe('headline numbers', () => {
     expect(acceleratorFor({ mode: 'live', backend: 'webgpu' })).toEqual({
       accelerator: 'webgpu',
       accelerateLabel: 'WebGPU',
+    });
+    expect(acceleratorFor({ mode: 'live', backend: 'local-server' })).toEqual({
+      accelerator: 'local-server',
+      accelerateLabel: 'local server',
     });
     expect(acceleratorFor({ mode: 'mock', backend: null }).accelerator).toBe('mock');
     expect(acceleratorFor({ mode: 'live', backend: null }).accelerator).toBe('unknown');

@@ -19,7 +19,46 @@ const ADAPTER_PREFERENCES: ReadonlyArray<RequestAdapterPreference> = [
   'low-power',
 ];
 
+/** One `requestAdapter()` call gets this long before the next preference is tried. */
+export const ADAPTER_ATTEMPT_TIMEOUT_MS = 4000;
+/** All preferences together are bounded, so a wedged adapter cannot stall startup. */
+export const ADAPTER_OVERALL_TIMEOUT_MS = 8000;
+/**
+ * First-load bound for an adapter whose vendor is not known yet, or a vendor that is known
+ * to be slow. Radeon Vega / wave64 iGPUs can spend more than the NVIDIA fast bound just
+ * bringing the adapter up; falling back to the CPU while that call is still making headway
+ * was the v1.5.1 regression. A healthy adapter resolves immediately and never sees this.
+ */
+export const ADAPTER_FIRST_ATTEMPT_TIMEOUT_MS = 20_000;
+export const ADAPTER_FIRST_OVERALL_TIMEOUT_MS = 30_000;
+
 type RequestAdapterPreference = 'high-performance' | 'low-power' | 'default';
+
+export interface AdapterRequestTimeouts {
+  attemptMs?: number;
+  overallMs?: number;
+  /**
+   * Vendor seen by an earlier probe, when there is one. Unknown vendors get the generous
+   * first-load budget; NVIDIA keeps the short bound that #85 introduced.
+   */
+  vendor?: string | null;
+}
+
+export interface AdapterTimeouts {
+  attemptMs: number;
+  overallMs: number;
+}
+
+/** NVIDIA's measured fast path keeps the short deadline; everything else gets more room. */
+export function adapterTimeoutsForVendor(vendor: string | null | undefined): AdapterTimeouts {
+  if (typeof vendor === 'string' && /nvidia/i.test(vendor)) {
+    return { attemptMs: ADAPTER_ATTEMPT_TIMEOUT_MS, overallMs: ADAPTER_OVERALL_TIMEOUT_MS };
+  }
+  return {
+    attemptMs: ADAPTER_FIRST_ATTEMPT_TIMEOUT_MS,
+    overallMs: ADAPTER_FIRST_OVERALL_TIMEOUT_MS,
+  };
+}
 
 export interface NavigatorGpu {
   requestAdapter(options?: {
@@ -54,6 +93,24 @@ const FAST_BATCH_VENDORS: ReadonlySet<string> = new Set(['nvidia']);
 export function supportsFastBatches(vendor: unknown, dotProduct: unknown): boolean {
   if (webGpuDebugProfile() === 'amd-rdna3' || webGpuDebugProfile() === 'intel-arc') return false;
   return dotProduct === true && typeof vendor === 'string' && FAST_BATCH_VENDORS.has(vendor);
+}
+
+const AMD_VENDOR_PATTERN = /^(?:amd|ati)$/i;
+const AMD_ARCHITECTURE_PATTERN = /^(?:gcn-|rdna-|gfx)/i;
+
+/**
+ * Mirrors the wasm vendor gate (wllama patch 0015): AMD/ATI adapters, the wave64
+ * hardware whose subgroup shuffles have miscompiled, take the v1.3.0-safe kernels
+ * (tile-shader decode, logits readback, no masked-tile skip). NVIDIA, Apple, Intel,
+ * and unknown vendors keep the fast paths of main. The correctness probe inside the
+ * wasm is authoritative; this only keeps the TypeScript diagnostics and tests in sync
+ * with it.
+ */
+export function amdWave64SafePath(vendor: unknown, architecture?: unknown): boolean {
+  if (typeof vendor === 'string' && AMD_VENDOR_PATTERN.test(vendor.trim())) {
+    return true;
+  }
+  return typeof architecture === 'string' && AMD_ARCHITECTURE_PATTERN.test(architecture.trim());
 }
 
 function featureNames(features: AdapterSnapshot['features']): string[] {
@@ -151,23 +208,93 @@ function preferenceOptions(
   return { powerPreference: preference };
 }
 
+function timeoutMessage(ms: number): string {
+  return `requestAdapter timed out after ${String(ms)}ms`;
+}
+
+/**
+ * Chrome on Linux/Wayland has been seen to leave `requestAdapter()` pending forever.
+ * A WebGPU call cannot be cancelled, so bound the wait instead of letting the engine
+ * host stay in its probe forever.
+ */
+function requestAdapterWithin(
+  gpu: NavigatorGpu,
+  preference: RequestAdapterPreference,
+  timeoutMs: number,
+): Promise<AdapterSnapshot | null> {
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const timer = setTimeout(
+      () => {
+        if (settled) return;
+        settled = true;
+        reject(new Error(timeoutMessage(timeoutMs)));
+      },
+      Math.max(1, timeoutMs),
+    );
+
+    const finish = (): void => {
+      settled = true;
+      clearTimeout(timer);
+    };
+
+    let request: Promise<unknown>;
+    try {
+      request = gpu.requestAdapter(preferenceOptions(preference));
+    } catch (caught: unknown) {
+      finish();
+      reject(caught);
+      return;
+    }
+
+    request.then(
+      (value) => {
+        if (settled) return;
+        finish();
+        resolve(value as AdapterSnapshot | null);
+      },
+      (caught: unknown) => {
+        if (settled) return;
+        finish();
+        reject(caught);
+      },
+    );
+  });
+}
+
 /**
  * Ask for a discrete GPU first. Chrome's default pick on a machine with an AMD iGPU and
  * a Radeon dGPU can miss shader-f16 (ggml-org/llama.cpp#21744).
+ *
+ * Each request is bounded, and the whole search stops at the overall deadline. Unknown and
+ * non-NVIDIA adapters get a longer first-load budget because a slow iGPU is still progress,
+ * not a hang. A healthy adapter resolves on the first call and pays nothing for these timers.
  */
 export async function requestAdapterWithPreferences(
   gpu: NavigatorGpu,
+  timeouts: AdapterRequestTimeouts = {},
 ): Promise<{ adapter: AdapterSnapshot | null; attempts: string[]; error: string | null }> {
   const attempts: string[] = [];
   let first: AdapterSnapshot | null = null;
   let firstWithF16: AdapterSnapshot | null = null;
   let error: string | null = null;
+  const defaults = adapterTimeoutsForVendor(timeouts.vendor);
+  const attemptMs = timeouts.attemptMs ?? defaults.attemptMs;
+  const overallMs = timeouts.overallMs ?? defaults.overallMs;
+  const deadline = Date.now() + overallMs;
 
   for (const preference of ADAPTER_PREFERENCES) {
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) {
+      error ??= timeoutMessage(overallMs);
+      break;
+    }
     attempts.push(preference);
     try {
-      const adapter = (await gpu.requestAdapter(
-        preferenceOptions(preference),
+      const adapter = (await requestAdapterWithin(
+        gpu,
+        preference,
+        Math.min(attemptMs, remaining),
       )) as AdapterSnapshot | null;
       if (!adapter) continue;
       if (!first) first = adapter;

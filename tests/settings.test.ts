@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { MAX_GLOSSARY_ENTRIES } from '@/shared/glossary';
+import { DEFAULT_MODEL_ID, HIGH_QUALITY_MODEL_ID } from '@sakutto/models/catalog';
+import { MAX_GLOSSARY_ENTRIES } from '@sakutto/core/shared/glossary';
 import { displayLanguage, resolveTargetLanguage } from '@/shared/languages';
 import { defaultShortcutEnabled } from '@/shared/shortcuts';
 import {
@@ -9,10 +10,23 @@ import {
   PLAMO_NOTICE_VERSION,
   SETTINGS_SCHEMA_VERSION,
   createDefaultSettings,
+  gmailTranslateLanguagePreference,
   isAdrenoGpuProfile,
+  isGmailAutoTranslateLanguage,
+  isGmailNeverTranslateLanguage,
   isTierPreference,
+  normalizeGmailLanguageList,
+  normalizePlainTextLineBreaks,
+  normalizeTranslationReveal,
+  normalizeTranslationPopupSize,
+  normalizeTranslationPopupWidth,
+  normalizeVideoCaptionSize,
+  normalizeVideoCaptionPositions,
   needsLicenseReconsent,
   normalizeSettings,
+  removeGmailTranslateLanguage,
+  toggleGmailAutoTranslateLanguage,
+  toggleGmailNeverTranslateLanguage,
   type Settings,
 } from '@/shared/settings';
 
@@ -22,20 +36,46 @@ function stored(overrides: Partial<Settings> = {}): Settings {
     targetLanguage: 'en',
     form: 'polite',
     display: 'replace',
+    githubCodeCommentsOnly: true,
+    translationPopupSize: 100,
+    translationPopupWidth: 0,
+    imagePopupWidth: 0,
+    showPageBar: true,
+    plainTextLineBreaks: 'none',
+    translationReveal: 'sentence',
     consent: null,
     highQualityDismissed: false,
+    sharedFolderOfferDismissed: false,
     glossary: [],
     idleMinutes: 5,
     tier: 'auto',
-    modelId: 'plamo-3-translate-0.8b-q4_k_m',
     pace: 'quality',
     composeIcon: true,
     shortcutsEnabled: defaultShortcutEnabled(),
     composeTargetLanguage: null,
     composeInstantReplace: false,
     composePlacement: 'above',
-    fabEverywhere: true,
+    selectedModelId: DEFAULT_MODEL_ID,
+    selectedOcrTier: 'standard',
+    engineSource: 'in-browser',
+    localServerUrl: 'http://127.0.0.1:8080/v1',
+    localServerModel: '',
+    localServerApiKey: '',
+    localServerTimeoutMs: 120_000,
+    localServerAllowRemote: false,
+    localServerParallel: 8,
+    localServerExperimentalAck: false,
+    translateVideoCaptions: false,
+    videoCaptionDisplay: 'bilingual',
+    videoCaptionSize: 80,
+    videoCaptionOriginalToggle: true,
+    videoCaptionPositions: {},
+    captionCustomHosts: [],
+    gmailTranslateBanner: true,
+    gmailAutoTranslateLangs: [],
+    gmailNeverTranslateLangs: [],
     gpuProfile: 'optimized',
+    fabEverywhere: true,
     ...overrides,
   };
 }
@@ -62,6 +102,14 @@ describe('settings defaults', () => {
   it('uses the UI language with polite form and replacement display', () => {
     expect(createDefaultSettings('fr-FR')).toEqual(stored({ targetLanguage: 'fr' }));
     expect(DEFAULT_SETTINGS.targetLanguage).toBe('en');
+  });
+
+  it('enables the GitHub comment preset for older settings and preserves an explicit opt-out', () => {
+    const older = { schemaVersion: SETTINGS_SCHEMA_VERSION, targetLanguage: 'en' };
+    expect(normalizeSettings(older, 'en').githubCodeCommentsOnly).toBe(true);
+    expect(
+      normalizeSettings({ ...older, githubCodeCommentsOnly: false }, 'en').githubCodeCommentsOnly,
+    ).toBe(false);
   });
 
   it('falls back to English when the UI language is not supported', () => {
@@ -102,6 +150,23 @@ describe('settings defaults', () => {
     expect(displayLanguage('en', 'ja')).toBe('英語');
     expect(displayLanguage('not-a-language', 'en')).toBe('not-a-language');
     expect(displayLanguage('', 'en')).toBe('');
+  });
+
+  it('leaves the shared-folder move offer visible until the user hides it', () => {
+    expect(
+      normalizeSettings({ schemaVersion: SETTINGS_SCHEMA_VERSION, targetLanguage: 'en' }, 'en-US')
+        .sharedFolderOfferDismissed,
+    ).toBe(false);
+    expect(
+      normalizeSettings(
+        {
+          schemaVersion: SETTINGS_SCHEMA_VERSION,
+          targetLanguage: 'en',
+          sharedFolderOfferDismissed: true,
+        },
+        'en-US',
+      ).sharedFolderOfferDismissed,
+    ).toBe(true);
   });
 
   it('defaults shortcuts on, compose target automatic, and instant replace off', () => {
@@ -162,6 +227,403 @@ describe('settings defaults', () => {
         'en-US',
       ).composeTargetLanguage,
     ).toBeNull();
+  });
+
+  it('keeps a selected high-accuracy model and repairs a missing one', () => {
+    expect(
+      normalizeSettings(
+        {
+          schemaVersion: SETTINGS_SCHEMA_VERSION,
+          targetLanguage: 'ja',
+        },
+        'ja-JP',
+      ).selectedModelId,
+    ).toBe(DEFAULT_MODEL_ID);
+    expect(
+      normalizeSettings(
+        {
+          schemaVersion: SETTINGS_SCHEMA_VERSION,
+          targetLanguage: 'ja',
+          selectedModelId: HIGH_QUALITY_MODEL_ID,
+        },
+        'ja-JP',
+      ).selectedModelId,
+    ).toBe(HIGH_QUALITY_MODEL_ID);
+    expect(
+      normalizeSettings(
+        {
+          schemaVersion: SETTINGS_SCHEMA_VERSION,
+          targetLanguage: 'ja',
+          selectedModelId: 'not-a-model',
+        },
+        'ja-JP',
+      ).selectedModelId,
+    ).toBe(DEFAULT_MODEL_ID);
+  });
+
+  it('defaults to the built-in engine and a loopback mlx_lm.server URL', () => {
+    const settings = normalizeSettings(
+      { schemaVersion: SETTINGS_SCHEMA_VERSION, targetLanguage: 'en' },
+      'en-US',
+    );
+    expect(settings.engineSource).toBe('in-browser');
+    expect(settings.localServerUrl).toBe('http://127.0.0.1:8080/v1');
+    expect(settings.localServerModel).toBe('');
+    expect(settings.localServerApiKey).toBe('');
+    expect(settings.localServerTimeoutMs).toBe(120_000);
+    expect(settings.localServerAllowRemote).toBe(false);
+    expect(settings.localServerParallel).toBe(8);
+    expect(settings.localServerExperimentalAck).toBe(false);
+    expect(
+      normalizeSettings(
+        {
+          schemaVersion: SETTINGS_SCHEMA_VERSION,
+          targetLanguage: 'en',
+          engineSource: 'local-server',
+          localServerUrl: 'http://127.0.0.1:1234',
+          localServerModel: 'pfnet/plamo-3-translate-0.8b-MLX-4bit',
+          localServerAllowRemote: true,
+        },
+        'en-US',
+      ),
+    ).toMatchObject({
+      engineSource: 'local-server',
+      localServerUrl: 'http://127.0.0.1:1234/v1',
+      localServerModel: 'pfnet/plamo-3-translate-0.8b-MLX-4bit',
+      localServerAllowRemote: true,
+    });
+  });
+
+  it('defaults video caption translation off and bilingual display on', () => {
+    const settings = normalizeSettings(
+      {
+        schemaVersion: SETTINGS_SCHEMA_VERSION,
+        targetLanguage: 'en',
+      },
+      'en-US',
+    );
+    expect(settings.translateVideoCaptions).toBe(false);
+    expect(settings.videoCaptionDisplay).toBe('bilingual');
+    expect(settings.videoCaptionSize).toBe(80);
+    expect(settings.videoCaptionOriginalToggle).toBe(true);
+    expect(settings.videoCaptionPositions).toEqual({});
+    expect(settings.captionCustomHosts).toEqual([]);
+    expect(
+      normalizeSettings(
+        {
+          schemaVersion: SETTINGS_SCHEMA_VERSION,
+          targetLanguage: 'en',
+          translateVideoCaptions: true,
+          videoCaptionDisplay: 'replace',
+        },
+        'en-US',
+      ),
+    ).toMatchObject({ translateVideoCaptions: true, videoCaptionDisplay: 'replace' });
+    expect(
+      normalizeSettings(
+        {
+          schemaVersion: SETTINGS_SCHEMA_VERSION,
+          targetLanguage: 'en',
+          videoCaptionDisplay: 'side-by-side',
+        },
+        'en-US',
+      ).videoCaptionDisplay,
+    ).toBe('bilingual');
+  });
+
+  it('shows the page bar by default and keeps an explicit dismissal', () => {
+    const defaults = normalizeSettings(
+      {
+        schemaVersion: SETTINGS_SCHEMA_VERSION,
+        targetLanguage: 'en',
+      },
+      'en-US',
+    );
+    expect(defaults.showPageBar).toBe(true);
+    expect(DEFAULT_SETTINGS.showPageBar).toBe(true);
+    expect(
+      normalizeSettings(
+        {
+          schemaVersion: SETTINGS_SCHEMA_VERSION,
+          targetLanguage: 'en',
+          showPageBar: false,
+        },
+        'en-US',
+      ).showPageBar,
+    ).toBe(false);
+    expect(
+      normalizeSettings(
+        {
+          schemaVersion: SETTINGS_SCHEMA_VERSION,
+          targetLanguage: 'en',
+          showPageBar: 'off',
+        },
+        'en-US',
+      ).showPageBar,
+    ).toBe(true);
+  });
+
+  it('defaults the Gmail banner on and keeps an explicit opt-out', () => {
+    const defaults = normalizeSettings(
+      {
+        schemaVersion: SETTINGS_SCHEMA_VERSION,
+        targetLanguage: 'en',
+      },
+      'en-US',
+    );
+    expect(defaults.gmailTranslateBanner).toBe(true);
+    expect(
+      normalizeSettings(
+        {
+          schemaVersion: SETTINGS_SCHEMA_VERSION,
+          targetLanguage: 'en',
+          gmailTranslateBanner: false,
+        },
+        'en-US',
+      ).gmailTranslateBanner,
+    ).toBe(false);
+    expect(
+      normalizeSettings(
+        {
+          schemaVersion: SETTINGS_SCHEMA_VERSION,
+          targetLanguage: 'en',
+          gmailTranslateBanner: 'off',
+        },
+        'en-US',
+      ).gmailTranslateBanner,
+    ).toBe(true);
+  });
+
+  it('normalizes Gmail auto/never language lists and keeps them mutually exclusive', () => {
+    const settings = normalizeSettings(
+      {
+        schemaVersion: SETTINGS_SCHEMA_VERSION,
+        targetLanguage: 'en',
+        gmailAutoTranslateLangs: ['EN', 'fr', 'en', 'xx', 7],
+        gmailNeverTranslateLangs: ['fr', 'ja', 'ja'],
+      },
+      'en-US',
+    );
+    expect(settings.gmailAutoTranslateLangs).toEqual(['en']);
+    expect(settings.gmailNeverTranslateLangs).toEqual(['fr', 'ja']);
+  });
+
+  it('toggles language rules without allowing the same language in both lists', () => {
+    const empty = { auto: [] as string[], never: [] as string[] };
+    expect(normalizeGmailLanguageList(['pt-BR', 'zh-Hant'])).toEqual(['pt', 'zh-hant']);
+
+    const auto = toggleGmailAutoTranslateLanguage('en', empty);
+    expect(auto).toEqual({ auto: ['en'], never: [] });
+    expect(isGmailAutoTranslateLanguage('en', auto.auto)).toBe(true);
+    expect(isGmailNeverTranslateLanguage('en', auto.never)).toBe(false);
+    expect(gmailTranslateLanguagePreference('en', auto)).toBe('auto');
+
+    const never = toggleGmailNeverTranslateLanguage('en', auto);
+    expect(never).toEqual({ auto: [], never: ['en'] });
+    expect(gmailTranslateLanguagePreference('en', never)).toBe('never');
+
+    const backToAuto = toggleGmailAutoTranslateLanguage('en', never);
+    expect(backToAuto).toEqual({ auto: ['en'], never: [] });
+
+    expect(toggleGmailAutoTranslateLanguage('en', backToAuto)).toEqual({
+      auto: [],
+      never: [],
+    });
+    expect(toggleGmailNeverTranslateLanguage('en', never)).toEqual({
+      auto: [],
+      never: [],
+    });
+    expect(removeGmailTranslateLanguage('en', backToAuto)).toEqual({
+      auto: [],
+      never: [],
+    });
+  });
+
+  it('clamps caption size and keeps only valid custom hosts', () => {
+    expect(normalizeVideoCaptionSize(undefined)).toBe(80);
+    expect(normalizeVideoCaptionSize(200)).toBe(150);
+    expect(normalizeVideoCaptionSize(10)).toBe(50);
+    expect(
+      normalizeSettings(
+        {
+          schemaVersion: SETTINGS_SCHEMA_VERSION,
+          targetLanguage: 'en',
+          videoCaptionSize: 91.4,
+          captionCustomHosts: ['Example.COM', 'file://nope', '*.ok.dev', 'https://ok.dev/path'],
+        },
+        'en-US',
+      ),
+    ).toMatchObject({
+      videoCaptionSize: 91,
+      captionCustomHosts: ['example.com', '*.ok.dev'],
+    });
+  });
+
+  it('defaults translation popup text to 100% and clamps stored values', () => {
+    expect(DEFAULT_SETTINGS.translationPopupSize).toBe(100);
+    expect(
+      normalizeSettings(
+        {
+          schemaVersion: SETTINGS_SCHEMA_VERSION,
+          targetLanguage: 'en',
+        },
+        'en-US',
+      ).translationPopupSize,
+    ).toBe(100);
+    expect(normalizeTranslationPopupSize(undefined)).toBe(100);
+    expect(normalizeTranslationPopupSize(50)).toBe(80);
+    expect(normalizeTranslationPopupSize(250)).toBe(200);
+    expect(normalizeTranslationPopupSize('135.6')).toBe(136);
+    expect(
+      normalizeSettings(
+        {
+          schemaVersion: SETTINGS_SCHEMA_VERSION,
+          targetLanguage: 'en',
+          translationPopupSize: 165,
+        },
+        'en-US',
+      ).translationPopupSize,
+    ).toBe(165);
+  });
+
+  it('defaults pasted line breaks to none and keeps only the known modes', () => {
+    expect(DEFAULT_SETTINGS.plainTextLineBreaks).toBe('none');
+    expect(
+      normalizeSettings(
+        {
+          schemaVersion: SETTINGS_SCHEMA_VERSION,
+          targetLanguage: 'en',
+        },
+        'en-US',
+      ).plainTextLineBreaks,
+    ).toBe('none');
+    expect(normalizePlainTextLineBreaks(undefined)).toBe('none');
+    expect(normalizePlainTextLineBreaks('keep')).toBe('keep');
+    expect(normalizePlainTextLineBreaks('blank')).toBe('blank');
+    expect(normalizePlainTextLineBreaks('wider')).toBe('wider');
+    expect(normalizePlainTextLineBreaks('side-by-side')).toBe('none');
+    expect(
+      normalizeSettings(
+        {
+          schemaVersion: SETTINGS_SCHEMA_VERSION,
+          targetLanguage: 'en',
+          plainTextLineBreaks: 'blank',
+        },
+        'en-US',
+      ).plainTextLineBreaks,
+    ).toBe('blank');
+    expect(
+      normalizeSettings(
+        {
+          schemaVersion: SETTINGS_SCHEMA_VERSION,
+          targetLanguage: 'en',
+          plainTextLineBreaks: 'invalid',
+        },
+        'en-US',
+      ).plainTextLineBreaks,
+    ).toBe('none');
+  });
+
+  it('reveals sentences by default and keeps every explicit choice', () => {
+    expect(DEFAULT_SETTINGS.translationReveal).toBe('sentence');
+    expect(normalizeTranslationReveal(undefined)).toBe('sentence');
+    expect(normalizeTranslationReveal('smooth')).toBe('smooth');
+    expect(normalizeTranslationReveal('stream')).toBe('stream');
+    expect(normalizeTranslationReveal('sentence')).toBe('sentence');
+    expect(normalizeTranslationReveal('typewriter')).toBe('sentence');
+    expect(
+      normalizeSettings(
+        {
+          schemaVersion: SETTINGS_SCHEMA_VERSION,
+          targetLanguage: 'en',
+        },
+        'en-US',
+      ).translationReveal,
+    ).toBe('sentence');
+    expect(
+      normalizeSettings(
+        {
+          schemaVersion: SETTINGS_SCHEMA_VERSION,
+          targetLanguage: 'en',
+          translationReveal: 'stream',
+        },
+        'en-US',
+      ).translationReveal,
+    ).toBe('stream');
+  });
+
+  it('stores a selection popup width in em and treats zero as automatic', () => {
+    expect(DEFAULT_SETTINGS.translationPopupWidth).toBe(0);
+    expect(normalizeTranslationPopupWidth(undefined)).toBe(0);
+    expect(normalizeTranslationPopupWidth('nope')).toBe(0);
+    expect(normalizeTranslationPopupWidth(0)).toBe(0);
+    expect(normalizeTranslationPopupWidth(8)).toBe(14);
+    expect(normalizeTranslationPopupWidth('21.456')).toBe(21.46);
+    expect(
+      normalizeSettings(
+        {
+          schemaVersion: SETTINGS_SCHEMA_VERSION,
+          targetLanguage: 'en',
+          translationPopupWidth: 18,
+        },
+        'en-US',
+      ).translationPopupWidth,
+    ).toBe(18);
+  });
+
+  it('keeps caption overlay positions per site without bumping the schema', () => {
+    expect(SETTINGS_SCHEMA_VERSION).toBe(1);
+    expect(normalizeVideoCaptionPositions(undefined)).toEqual({});
+    expect(
+      normalizeSettings(
+        {
+          schemaVersion: SETTINGS_SCHEMA_VERSION,
+          targetLanguage: 'en',
+          videoCaptionPositions: {
+            youtube: { x: 25.44, y: 40.12 },
+            x: { x: -10, y: 180 },
+            other: { x: 'nope' },
+            vimeo: { x: 10, y: 10 },
+          },
+        },
+        'en-US',
+      ).videoCaptionPositions,
+    ).toEqual({
+      youtube: { x: 25.4, y: 40.1 },
+      x: { x: 0, y: 100 },
+    });
+    expect(
+      normalizeSettings(
+        {
+          schemaVersion: SETTINGS_SCHEMA_VERSION,
+          targetLanguage: 'en',
+          videoCaptionPositions: {},
+        },
+        'en-US',
+      ).videoCaptionPositions,
+    ).toEqual({});
+  });
+
+  it('defaults the on-player original toggle on for a record that predates the setting', () => {
+    expect(
+      normalizeSettings(
+        {
+          schemaVersion: SETTINGS_SCHEMA_VERSION,
+          targetLanguage: 'en',
+        },
+        'en-US',
+      ).videoCaptionOriginalToggle,
+    ).toBe(true);
+    expect(
+      normalizeSettings(
+        {
+          schemaVersion: SETTINGS_SCHEMA_VERSION,
+          targetLanguage: 'en',
+          videoCaptionOriginalToggle: false,
+        },
+        'en-US',
+      ).videoCaptionOriginalToggle,
+    ).toBe(false);
   });
 
   it('defaults the compose icon on for a record that predates the setting', () => {
@@ -287,6 +749,18 @@ describe('settings defaults', () => {
         highQualityDismissed: true,
       }),
     );
+  });
+
+  it('keeps Easy Japanese as a saved target', () => {
+    expect(
+      normalizeSettings(
+        {
+          schemaVersion: SETTINGS_SCHEMA_VERSION,
+          targetLanguage: 'ja-easy',
+        },
+        'en-US',
+      ).targetLanguage,
+    ).toBe('ja-easy');
   });
 
   it('keeps a 5000-entry glossary when repairing other settings', () => {
@@ -420,13 +894,22 @@ describe('Adreno GPU profile', () => {
         profile,
       );
     }
-    expect(DEFAULT_SETTINGS.modelId).toBe('plamo-3-translate-0.8b-q4_k_m');
+    expect(DEFAULT_SETTINGS.selectedModelId).toBe('plamo-3-translate-0.8b-q4_k_m');
+    expect(DEFAULT_SETTINGS.fabEverywhere).toBe(true);
     expect(
-      normalizeSettings({ ...DEFAULT_SETTINGS, modelId: 'qwen3-1.7b-q4_k_m' }, 'en').modelId,
+      normalizeSettings({ ...DEFAULT_SETTINGS, selectedModelId: 'qwen3-1.7b-q4_k_m' }, 'en')
+        .selectedModelId,
     ).toBe('qwen3-1.7b-q4_k_m');
-    expect(normalizeSettings({ ...DEFAULT_SETTINGS, modelId: 'nope' }, 'en').modelId).toBe(
-      'plamo-3-translate-0.8b-q4_k_m',
-    );
+    expect(
+      normalizeSettings({ ...DEFAULT_SETTINGS, selectedModelId: 'nope' }, 'en').selectedModelId,
+    ).toBe('plamo-3-translate-0.8b-q4_k_m');
+    const legacyModel = { ...DEFAULT_SETTINGS } as { selectedModelId?: string; modelId?: string };
+    delete legacyModel.selectedModelId;
+    legacyModel.modelId = 'qwen3-1.7b-q4_k_m';
+    expect(normalizeSettings(legacyModel, 'en').selectedModelId).toBe('qwen3-1.7b-q4_k_m');
+    expect(
+      normalizeSettings({ ...DEFAULT_SETTINGS, fabEverywhere: false }, 'en').fabEverywhere,
+    ).toBe(false);
   });
 
   it('migrates the removed hybrid profile to optimized and keeps compat', () => {

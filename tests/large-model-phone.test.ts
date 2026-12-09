@@ -8,8 +8,8 @@ import {
   phoneKeepsOffGpu,
   resolveSelection,
   type BackendProbe,
-} from '@/engine/in-browser/backend';
-import { getModel, LARGE_MODEL_BYTES, MODEL_LIST } from '@/engine/model/catalog';
+} from '@sakutto/core/engine/in-browser/backend';
+import { getModel, LARGE_MODEL_BYTES, MODEL_LIST } from '@sakutto/models/catalog';
 import { isMobileModelAllowed } from '@/shared/mobile';
 
 // Issue (1.3.0, POCO F5 Pro): Hy-MT2 1.8B and PLaMo 3 2B closed Edge for Android while loading
@@ -135,7 +135,8 @@ describe('large models on a phone', () => {
     const { readFileSync } = await import('node:fs');
     const host = readFileSync(new URL('../src/engine/offscreen/host.ts', import.meta.url), 'utf8');
     expect(host).toContain('fitSelectionToModel(selection, runtime)');
-    expect(host).toContain('if (android) await markModelLoad(modelId, fitted.backend);');
+    expect(host).toContain("fitted.backend === 'webgpu' || fitted.backend === 'cpu-wasm'");
+    expect(host).toContain('await markModelLoad(modelId, fitted.backend)');
     expect(host).toContain('if (android) await markModelLoad(null);');
     expect(host).toContain('requestCrashedModelLoad()');
     expect(host).toContain('runtime.modelBytes = getModel(modelId).size;');

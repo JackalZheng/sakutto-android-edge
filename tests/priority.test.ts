@@ -1,9 +1,16 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
-import { bandForRect, contentKind, lookaheadScreens, translationPriority } from '@/dom/priority';
+import {
+  bandForRect,
+  contentKind,
+  isBodyProse,
+  lookaheadScreens,
+  translationConcurrencyFor,
+  translationPriority,
+} from '@/dom/priority';
 
 describe('translation priority', () => {
-  it('finishes article prose before navigation and infoboxes', () => {
+  it('finishes visible prose and visible chrome before off-screen prose and chrome', () => {
     const visibleProse = translationPriority('visible', 2000, 'prose');
     const nearProse = translationPriority('near', 0, 'prose');
     const farProse = translationPriority('far', 2000, 'prose');
@@ -11,10 +18,10 @@ describe('translation priority', () => {
     const farChrome = translationPriority('far', 0, 'chrome');
 
     expect(translationPriority('selection', 0, 'prose')).toBe(0);
-    expect(visibleProse).toBeLessThan(nearProse);
+    expect(visibleProse).toBeLessThan(visibleChrome);
+    expect(visibleChrome).toBeLessThan(nearProse);
     expect(nearProse).toBeLessThan(farProse);
-    expect(farProse).toBeLessThan(visibleChrome);
-    expect(visibleChrome).toBeLessThan(farChrome);
+    expect(farProse).toBeLessThan(farChrome);
   });
 
   it('classifies article text as prose and navigation as chrome', () => {
@@ -115,6 +122,25 @@ describe('translation priority', () => {
     expect(bandForRect({ top: 0, bottom: 0, width: 0, height: 0 }, 800)).toBe('far');
   });
 
+  it('treats X post bodies as body prose for sentence-mode prioritization', () => {
+    document.body.innerHTML = `
+      <article>
+        <div id="guest" lang="ja" dir="auto" class="r-whitespace-pre-wrap">最初の行には十分な長さの日本語の本文が書かれています。二行目も続いています。</div>
+        <div id="logged" data-testid="tweetText" lang="ja" class="r-whitespace-pre-wrap">ログイン済みの投稿本文です。こちらも十分な長さの文章を用意しています。</div>
+        <div id="stray" lang="ja" dir="auto" class="text-lead">ただの見出しのような短い文字列</div>
+      </article>
+    `;
+
+    const guest = document.querySelector('#guest');
+    const logged = document.querySelector('#logged');
+    const stray = document.querySelector('#stray');
+    if (!guest || !logged || !stray) throw new Error('missing X bodies');
+
+    expect(isBodyProse(guest)).toBe(true);
+    expect(isBodyProse(logged)).toBe(true);
+    expect(isBodyProse(stray)).toBe(false);
+  });
+
   it('prefetches more of the page for PLaMo when the look-ahead is widened', () => {
     // The look-ahead is how much of the page is handed to PLaMo before it is on screen.
     // It used to decide how much Chrome drafted; now it is pure model prefetch.
@@ -122,5 +148,21 @@ describe('translation priority', () => {
     expect(lookaheadScreens('quality')).toBe(2);
     expect(lookaheadScreens()).toBe(2);
     expect(lookaheadScreens('fast')).toBe(3);
+    expect(lookaheadScreens('g', 'quality')).toBe(2);
+    expect(lookaheadScreens('c8', 'quality')).toBe(1);
+    expect(lookaheadScreens('c4', 'quality')).toBe(0.5);
+    expect(lookaheadScreens('c1', 'quality')).toBe(0.5);
+    expect(lookaheadScreens('g', 'fast')).toBeGreaterThan(lookaheadScreens('g', 'quality'));
+    expect(lookaheadScreens('c8', 'fast')).toBeGreaterThan(lookaheadScreens('c8', 'quality'));
+    expect(lookaheadScreens(null, 'fast')).toBeGreaterThan(lookaheadScreens(null, 'quality'));
+    expect(lookaheadScreens(null, 'quality', 'local-server')).toBe(2);
+    expect(lookaheadScreens('c1', 'quality', 'local-server')).toBe(2);
+  });
+
+  it('keeps more page requests in flight toward a local HTTP server than a CPU tier', () => {
+    expect(translationConcurrencyFor(null, 'local-server', 4)).toBe(16);
+    expect(translationConcurrencyFor('c8', 'local-server', 4)).toBe(16);
+    expect(translationConcurrencyFor('c8', 'in-browser')).toBe(8);
+    expect(translationConcurrencyFor('g', 'in-browser')).toBe(32);
   });
 });

@@ -11,12 +11,6 @@
     "message": "本地 LLM 可翻译您设备上的页面。免费，无需账号。",
     "description": "Extension description."
   },
-  "tagline": {
-    "message": "在您的设备上运行的页面翻译"
-  },
-  "settingsLabel": {
-    "message": "设置"
-  },
   "targetLanguageLabel": {
     "message": "转换为"
   },
@@ -24,34 +18,19 @@
     "message": "日语语调"
   },
   "formalityPolite": {
-    "message": "Polite (です・ます)"
+    "message": "敬体 (です・ます)"
   },
   "formalityPlain": {
-    "message": "Plain (だ・である)"
+    "message": "常体 (だ・である)"
   },
   "displayLabel": {
-    "message": "阅读风格"
+    "message": "原文的处理"
   },
   "displayReplace": {
     "message": "替换原件"
   },
   "displayBilingual": {
     "message": "双语"
-  },
-  "gestureHeading": {
-    "message": "触摸手势"
-  },
-  "gestureTap": {
-    "message": "点按悬浮按钮"
-  },
-  "gestureLongPress": {
-    "message": "长按悬浮按钮"
-  },
-  "gestureLongPressNote": {
-    "message": "未选中文本时，会打开正在输入的文本的翻译。"
-  },
-  "gestureBar": {
-    "message": "进度条中的双语按钮"
   },
   "statusChecking": {
     "message": "正在检查…"
@@ -152,19 +131,13 @@
     "message": "尚无 WebGPU 报告。"
   },
   "paceLabel": {
-    "message": "预判"
+    "message": "滚动前预先翻译"
   },
   "paceFast": {
     "message": "展望更远的未来"
   },
   "paceQuality": {
     "message": "可见第一"
-  },
-  "paceHelp": {
-    "message": "在段落滚动显示之前直接翻译。“Look ahead further”会在折叠线以下预加载更多内容，因此在滚动时文本就已准备就绪。对于 PLaMo 支持的语言，每一行均来自 PLaMo；Chrome 的草案绝不会被使用。"
-  },
-  "paceHelpFirefox": {
-    "message": "在段落滚动显示之前直接翻译。“Look ahead further”会在折叠线以下预加载更多内容，因此在滚动时文本就已准备就绪。对于 PLaMo 支持的语言，每一行均来自 PLaMo。"
   },
   "pageRate": {
     "message": "$TOKENS$ tok/s · $SEGMENTS$ seg/s",
@@ -183,17 +156,11 @@
   "unofficialNotice": {
     "message": "非官方。与 Preferred Networks 无关。由 PLaMo 构建。"
   },
-  "optionsTitle": {
-    "message": "设置"
-  },
-  "optionsLead": {
-    "message": "选择翻译工作方式、管理模型并设置每个站点的行为。更改将自动保存。"
-  },
   "privacyHeading": {
     "message": "隐私"
   },
   "privacyBody": {
-    "message": "此扩展不会向服务器发送页面文本。不提供遥测数据。"
+    "message": "默认情况下，网页内容和使用情况数据不会发送到任何外部服务器"
   },
   "privacyDestinations": {
     "message": "该扩展本身的请求是模型下载。它从 huggingface.co 开始，随后跟随 Hugging Face 重定向至其 CDN。页面文本不包含在内。Chrome 自行下载其语言包。"
@@ -209,9 +176,6 @@
   },
   "licensesHeading": {
     "message": "许可证"
-  },
-  "licensesBody": {
-    "message": "完整的 PLaMo 社区许可证以及本扩展的 MIT 许可证均随扩展一同提供。"
   },
   "licensePlaMoJa": {
     "message": "PLaMo 社区许可证（日语）"
@@ -229,7 +193,7 @@
     "message": "模型权重不会被打包。如果这些权重尚未存储在该设备上，则会从 Hugging Face 官方仓库下载。"
   },
   "openOnboarding": {
-    "message": "开放式入职"
+    "message": "打开入门引导"
   },
   "machineTranslationNotice": {
     "message": "译文是由 PLaMo 生成的机器翻译。"
@@ -238,7 +202,7 @@
     "message": "入门指南"
   },
   "onboardingLead": {
-    "message": "页面翻译在您的设备上运行。只有在 PLaMo 3 型号尚未存储在该设备上时，才会进行下载。"
+    "message": "页面翻译默认在此设备上进行。只有这里还没有保存 PLaMo 3 模型时才会下载。"
   },
   "onboardingSetupHeading": {
     "message": "关于此扩展"
@@ -253,13 +217,25 @@
     "message": "页面会保留原文本直到模型准备就绪，随后由 PLaMo 进行翻译。"
   },
   "onboardingPrivacyNote": {
-    "message": "此扩展不会将页面文本发送至服务器。"
+    "message": "内置引擎不会把页面正文发送到服务器。"
   },
   "onboardingClose": {
     "message": "关闭"
   },
   "onboardingStart": {
     "message": "同意许可协议并开始"
+  },
+  "onboardingStoreLegend": {
+    "message": "模型保存位置"
+  },
+  "onboardingStoreBrowser": {
+    "message": "保存在此浏览器中"
+  },
+  "onboardingStoreFolder": {
+    "message": "使用共享模型文件夹（Chromium 浏览器）"
+  },
+  "onboardingStoreFolderHelp": {
+    "message": "适合使用 Chrome、Edge 或其他 Chromium 浏览器的用户：这些浏览器共用同一份模型。"
   },
   "onboardingStartFailed": {
     "message": "无法启动设置。请重试。"
@@ -308,6 +284,18 @@
   "selectionIcon": {
     "message": "翻译所选文本"
   },
+  "selectionResizeHandle": {
+    "message": "调整翻译弹窗的宽度（双击重置）"
+  },
+  "selectionCopy": {
+    "message": "复制译文"
+  },
+  "selectionCopied": {
+    "message": "已复制"
+  },
+  "selectionCopyFailed": {
+    "message": "无法复制译文。请选择该内容并自行复制。"
+  },
   "close": {
     "message": "关闭"
   },
@@ -331,9 +319,6 @@
   },
   "restoreThisPage": {
     "message": "还原原件"
-  },
-  "pageStartBlocked": {
-    "message": "页面翻译将等待 PLaMo 模型完成下载并加载。打开上手引导以查看进度。"
   },
   "pageTranslating": {
     "message": "翻译…"
@@ -392,32 +377,17 @@
   "sameLanguageHint": {
     "message": "本页已用目标语言编写。"
   },
-  "displaySiteHint": {
-    "message": "此选项将被记住。"
-  },
   "displayNowBilingual": {
     "message": "本站已开启双语视图。"
   },
   "displayNowReplace": {
     "message": "本站已开启替换视图。"
   },
-  "optionsDefaultHint": {
-    "message": "这些是默认设置。你翻译的网站可以保留自己的语言和阅读风格。"
-  },
-  "optionsSiteLive": {
-    "message": "此处的语言和阅读风格遵循网站规范。当网站没有自定义选项时，将使用上述设置。"
-  },
   "alwaysTranslateSite": {
-    "message": "请始终翻译本站"
+    "message": "始终翻译此网站"
   },
   "shortcutHeading": {
     "message": "键盘快捷键"
-  },
-  "shortcutHelp": {
-    "message": "取消勾选即可在 Sakutto 中关闭该命令。“更改快捷键”会打开 Chrome 自己的编辑器。在那里清除按键后，Sakutto 也不再使用它。仅当安装时 Chrome 从未指定快捷键（例如冲突）时，页面上才使用默认键。"
-  },
-  "shortcutHelpFirefox": {
-    "message": "取消勾选即可在 Sakutto 中关闭该命令。“更改快捷键”会打开 Firefox 自己的编辑器。在那里清除按键后，Sakutto 也不再使用它。仅当安装时 Firefox 从未指定快捷键（例如冲突）时，页面上才使用默认键。"
   },
   "shortcutChange": {
     "message": "更改快捷键"
@@ -425,41 +395,17 @@
   "shortcutUnset": {
     "message": "未设置"
   },
+  "shortcutUnsetNotice": {
+    "message": "快捷键未设置"
+  },
+  "shortcutOpenSettings": {
+    "message": "打开快捷键设置"
+  },
   "shortcutUse": {
     "message": "使用此快捷键"
   },
   "shortcutOff": {
     "message": "关闭"
-  },
-  "shortcutFallbackNote": {
-    "message": "安装时 Chrome 未为此命令指定快捷键，因此页面上使用默认键。"
-  },
-  "shortcutFallbackNoteFirefox": {
-    "message": "安装时 Firefox 未为此命令指定快捷键，因此页面上使用默认键。"
-  },
-  "shortcutTranslate": {
-    "message": "$KEY$ 可转换页面或还原原件。",
-    "placeholders": {
-      "key": {
-        "content": "$1"
-      }
-    }
-  },
-  "shortcutBilingual": {
-    "message": "$KEY$ 可在替换视图和双语视图之间切换，并记住本站的选择。",
-    "placeholders": {
-      "key": {
-        "content": "$1"
-      }
-    }
-  },
-  "shortcutSelection": {
-    "message": "$KEY$ 可转换所选文本。",
-    "placeholders": {
-      "key": {
-        "content": "$1"
-      }
-    }
   },
   "runtimePreparing": {
     "message": "准备 $PERCENT$%",
@@ -498,6 +444,15 @@
   "runtimePlamoGpuFallback": {
     "message": "PLaMo · CPU (WebGPU 无法加载模型)"
   },
+  "runtimePlamoGpuFallbackOutput": {
+    "message": "PLaMo · CPU（WebGPU 输出异常）"
+  },
+  "runtimePlamoGpuFallbackDevice": {
+    "message": "PLaMo · CPU（WebGPU 设备故障）"
+  },
+  "runtimePlamoGpuFallbackAdapter": {
+    "message": "PLaMo · CPU（WebGPU 适配器不可用——请重启 Chrome）"
+  },
   "runtimeChrome": {
     "message": "Chrome 内置的翻译"
   },
@@ -512,6 +467,12 @@
   },
   "chromeOnlySuffix": {
     "message": "(Chrome 内置)"
+  },
+  "jaEasyName": {
+    "message": "简易日语"
+  },
+  "plamoOnlySuffix": {
+    "message": "（PLaMo）"
   },
   "onboardingStartNotice": {
     "message": "点击“同意许可证并开始”，即表示您同意整个 PLaMo 社区许可证。"
@@ -599,7 +560,7 @@
     }
   },
   "onboardingReadyContext": {
-    "message": "右键单击页面并选择“翻译此页面”。对于选定的文本，选择“翻译选定文本”。"
+    "message": "右键单击页面并选择“翻译此页面”。对于选定的文本，选择“翻译所选文本”。"
   },
   "onboardingTry": {
     "message": "试用示例页面"
@@ -641,6 +602,12 @@
   "modelHeading": {
     "message": "模型"
   },
+  "translationModelsHeading": {
+    "message": "翻译"
+  },
+  "modelStorageHeading": {
+    "message": "存储"
+  },
   "modelStandard": {
     "message": "标准 (0.8B)"
   },
@@ -656,8 +623,167 @@
   "modelDownload": {
     "message": "下载"
   },
+  "modelVerifying": {
+    "message": "正在检查下载的文件…"
+  },
   "modelDelete": {
     "message": "删除"
+  },
+  "modelDeleteSharedFolder": {
+    "message": "从此浏览器中移除"
+  },
+  "modelDeleteSharedFolderHint": {
+    "message": "对于共享文件夹，此操作只会从此浏览器中移除该模型。文件仍保留在共享文件夹中。如需删除文件本身，请在资源管理器（Explorer）或 Finder 中删除。"
+  },
+  "modelFolderBravePermissionHint": {
+    "message": "在 Brave 中，关闭授权标签页或重启浏览器后，文件夹访问权限可能会失效。当浏览器询问时，请选择“每次访问时均允许”（日文版 Chrome：「サイトアクセス時は常に許可」）。如果已允许访问但此提示仍然存在，请返回此处重新授权。如果共享文件夹选择器未出现，请将 brave://flags/#file-system-access-api 设置为 Enabled。"
+  },
+  "modelSelectionFallback": {
+    "message": "所选模型不在此设备上，因此 Sakutto 已改用已安装的模型。"
+  },
+  "modelSelectionMissing": {
+    "message": "尚未安装翻译模型。请先下载才能翻译。"
+  },
+  "modelStorageLegend": {
+    "message": "模型保存位置"
+  },
+  "storageOptionRecommended": {
+    "message": "推荐"
+  },
+  "modelStorageFolder": {
+    "message": "共享文件夹"
+  },
+  "modelStorageBrowser": {
+    "message": "保存在此浏览器中"
+  },
+  "modelStorageCopyFolder": {
+    "message": "从共享文件夹复制"
+  },
+  "modelStorageFilesNote": {
+    "message": "PLaMo 翻译模型（GGUF）和端侧 OCR 模型（ONNX）都保存在此处。OCR 文件位于 ocr-* 子文件夹中；未选择共享文件夹时，两者都保存在此浏览器中。",
+    "description": "Where the PLaMo and OCR files are stored, for both folder and browser choices."
+  },
+  "modelStorageBrowserOnlyHint": {
+    "message": "此浏览器无法使用共享文件夹，因此模型将保存在此浏览器中。"
+  },
+  "modelStorageBraveEnableFsaHint": {
+    "message": "在 Brave 中，将 brave://flags/#file-system-access-api 设置为 Enabled 并重启，即可使用共享文件夹。"
+  },
+  "modelStorageFirefoxCopyHint": {
+    "message": "点击开始后，请选择包含模型的文件夹并确认“上传”。Firefox 会将模型复制到 Firefox 中，而不会继续链接该文件夹。"
+  },
+  "modelStorageFirefoxImport": {
+    "message": "从共享文件夹导入"
+  },
+  "modelStorageFirefoxImportHint": {
+    "message": "从其他浏览器（例如 Chrome）下载的文件夹复制 PLaMo 文件，无需再次下载。"
+  },
+  "modelStorageMoveFailed": {
+    "message": "无法将模型移动到共享文件夹。浏览器中的副本已保留。"
+  },
+  "modelStorageMoveDone": {
+    "message": "模型现在保存在共享文件夹中。"
+  },
+  "modelStorageCopyDone": {
+    "message": "模型现在保存在此浏览器中。"
+  },
+  "modelStorageCopyFailed": {
+    "message": "无法复制模型。已保留之前的存储选择。"
+  },
+  "modelStorageSomeCopiesFailed": {
+    "message": "部分模型无法复制。其现有副本已保留。"
+  },
+  "modelStorageNoModels": {
+    "message": "在该文件夹中未找到官方 PLaMo 模型。"
+  },
+  "modelStorageWorking": {
+    "message": "正在准备模型文件夹…"
+  },
+  "modelFolderReading": {
+    "message": "正在读取文件夹…"
+  },
+  "modelStorageProgressLabel": {
+    "message": "模型传输进度"
+  },
+  "modelFolderPickerHint": {
+    "message": "点击开始后，文件夹选择对话框会在“文档”中打开。请创建或选择“文档/Sakutto”；如果其他浏览器已有模型，请选择现有的文件夹。也可以选择任何有写入权限的文件夹。"
+  },
+  "modelFolderChoose": {
+    "message": "选择模型文件夹"
+  },
+  "modelFolderUsing": {
+    "message": "正在使用文件夹 $NAME$。",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "modelFolderPermissionNeeded": {
+    "message": "Sakutto 需要读取共享模型文件夹的权限。"
+  },
+  "modelFolderPermissionPresent": {
+    "message": "模型已在文件夹中。允许访问即可使用。"
+  },
+  "modelFolderPermissionGrant": {
+    "message": "允许访问文件夹"
+  },
+  "modelFolderPermissionPage": {
+    "message": "Sakutto 会打开一个授权标签页。在 Edge 中请选择“Ask every time I access”（equivalent to Chrome’s “Allow on every visit”; despite the name, no later prompts）；在 Chrome 中请选择“每次访问时都允许”。"
+  },
+  "modelFolderPersistentHint": {
+    "message": "当浏览器询问时，请在 Chrome 中选择“每次访问时都允许”，在 Edge 中选择“Ask every time I access”（日文 Chrome：「サイトアクセス時は常に許可」，日文 Edge：「アクセスするたびに確認する」; equivalent to Chrome’s “Allow on every visit”; despite the name, no later prompts）。重启后无需再次点击。"
+  },
+  "modelFolderPickFailed": {
+    "message": "无法选择该文件夹。"
+  },
+  "modelFolderIntegrityFailed": {
+    "message": "文件 $FILE$ 不是官方 PLaMo 模型，因此 Sakutto 不会使用它。",
+    "placeholders": {
+      "file": {
+        "content": "$1"
+      }
+    }
+  },
+  "modelFolderIntegrityUnknownRevision": {
+    "message": "文件 $FILE$ 的 SHA-256 值 Sakutto 尚不支持。它可能是较新的官方 PLaMo 模型，请更新 Sakutto。",
+    "placeholders": {
+      "file": {
+        "content": "$1"
+      }
+    }
+  },
+  "modelFolderEnableTabTitle": {
+    "message": "重启后仍保留文件夹访问权限"
+  },
+  "modelFolderEnableTabBody": {
+    "message": "在 Edge 中请选择“Ask every time I access”（equivalent to Chrome’s “Allow on every visit”; despite the name, no later prompts）。在 Chrome 中请选择“每次访问时都允许”（日文 Chrome：「サイトアクセス時は常に許可」，日文 Edge：「アクセスするたびに確認する」）。选择其中任一长期选项后，重启后此文件夹仍保持允许，无需额外点击。"
+  },
+  "modelFolderEnableTabHint": {
+    "message": "仅限本次的授权只在重启前有效。重启后请回到这里再次授权。翻译仍会使用浏览器中的副本继续进行。"
+  },
+  "modelFolderEnableTabDone": {
+    "message": "文件夹访问已就绪。此标签页会自动关闭。"
+  },
+  "modelFolderEnableOneClick": {
+    "message": "启用 Sakutto"
+  },
+  "modelFolderBenefitsLead": {
+    "message": "使用共享文件夹："
+  },
+  "modelFolderBenefitShare": {
+    "message": "其他个人资料和其他 Chromium 浏览器可以直接使用，无需再次下载。"
+  },
+  "modelFolderBenefitSpace": {
+    "message": "磁盘上只有一份，节省空间（$SIZE$）。",
+    "placeholders": {
+      "size": {
+        "content": "$1"
+      }
+    }
+  },
+  "modelFolderBenefitKeep": {
+    "message": "清除此浏览器的数据后文件仍会保留。再次选择同一个文件夹即可免去下载。"
   },
   "highQualityOffer": {
     "message": "你可以尝试精度更高的模型（2B，约 1.81 GB）。速度取决于这款设备。"
@@ -672,7 +798,7 @@
     "message": "术语表"
   },
   "glossaryHelp": {
-    "message": "每行写一对“源码、译文”。选择一个站点，仅在该站点使用此列表。"
+    "message": "每行输入一组“原文,译文”"
   },
   "glossaryGlobal": {
     "message": "所有站点"
@@ -689,6 +815,9 @@
   "siteRulesHeading": {
     "message": "站点翻译"
   },
+  "githubCodeCommentsOnly": {
+    "message": "在 GitHub 文件中仅翻译代码注释"
+  },
   "siteRuleAsk": {
     "message": "每次都询问"
   },
@@ -698,8 +827,11 @@
   "siteRuleNever": {
     "message": "绝不要翻译"
   },
+  "siteRuleRemove": {
+    "message": "移除"
+  },
   "noSiteRules": {
-    "message": "暂无站点设置。"
+    "message": "添加的网站会显示在这里"
   },
   "siteHostLabel": {
     "message": "主机名"
@@ -729,22 +861,19 @@
     "message": "从不"
   },
   "tierLabel": {
-    "message": "计算后端"
+    "message": "性能模式"
   },
   "tierAuto": {
-    "message": "自动（推荐）"
+    "message": "自动"
   },
   "tierGpu": {
-    "message": "GPU (WebGPU)"
+    "message": "WebGPU"
   },
   "tierCpu8": {
     "message": "CPU（8 个或更多线程）"
   },
   "tierCpu4": {
     "message": "CPU (4 线程)"
-  },
-  "tierHelp": {
-    "message": "自动选择适合该电脑的模式。"
   },
   "slowDeviceHint": {
     "message": "这台电脑上的 PLaMo 运行缓慢。每个段落都显示在模型完成时。"
@@ -759,10 +888,10 @@
     "message": "适用于"
   },
   "listSeparator": {
-    "message": ","
+    "message": "、"
   },
   "openTyped": {
-    "message": "翻译打字文本"
+    "message": "翻译输入的文本"
   },
   "typedLead": {
     "message": "输入或粘贴文本，并使用页面翻译所采用的相同 PLaMo 模型进行翻译。该文本不会离开本设备。"
@@ -822,7 +951,7 @@
     "message": "停止"
   },
   "typedClear": {
-    "message": "清晰"
+    "message": "清除"
   },
   "typedCopy": {
     "message": "复制"
@@ -882,19 +1011,131 @@
       }
     }
   },
+  "openPdf": {
+    "message": "翻译此 PDF"
+  },
+  "contextTranslatePdf": {
+    "message": "用 Sakutto 翻译此 PDF"
+  },
+  "commandPdf": {
+    "message": "在 Sakutto 中打开 PDF"
+  },
+  "pdfReaderTitle": {
+    "message": "PDF"
+  },
+  "pdfUntitled": {
+    "message": "文档.pdf"
+  },
+  "pdfPreparing": {
+    "message": "正在读取文档…"
+  },
+  "pdfReading": {
+    "message": "正在读取第 $PAGE$ 页，共 $TOTAL$ 页",
+    "placeholders": {
+      "page": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
+  "pdfTranslated": {
+    "message": "已翻译"
+  },
+  "pdfPageNoText": {
+    "message": "此页是扫描件或图片，没有可选择的文字，因此无法翻译。"
+  },
+  "pdfRenderFailed": {
+    "message": "无法绘制此页。",
+    "description": "Shown on a page whose canvas could not be drawn."
+  },
+  "pdfNoText": {
+    "message": "此文档是扫描件或一组图片，没有可翻译的文字层。请打开含真实文字的 PDF，或先进行文字识别。"
+  },
+  "pdfTranslateFailed": {
+    "message": "此部分无法翻译。"
+  },
+  "pdfMissing": {
+    "message": "文档已不可用。请从对应的标签页重新打开 PDF。"
+  },
+  "pdfBroken": {
+    "message": "无法打开文档。文件可能已损坏，或受到密码保护。"
+  },
+  "pdfTooLarge": {
+    "message": "此文件超过 200 MB，这是阅读器可打开的最大文档大小。",
+    "description": "Shown when a local PDF is larger than the reader will open."
+  },
+  "pdfModelMissing": {
+    "message": "页面已显示，但翻译需要 PLaMo 模型。下载模型即可翻译此文档。"
+  },
+  "pdfOpenFailed": {
+    "message": "无法打开此 PDF。请重新加载页面后再试。"
+  },
+  "pdfFileAccessDenied": {
+    "message": "这份 PDF 是本机上的文件。请在浏览器的扩展程序设置中允许访问文件网址，或在阅读器中选择该文件。"
+  },
+  "pdfCompare": {
+    "message": "并排比较"
+  },
+  "pdfBilingual": {
+    "message": "双语显示"
+  },
+  "pdfOriginalPane": {
+    "message": "原文"
+  },
+  "pdfTranslatedPane": {
+    "message": "译文"
+  },
+  "pdfDownloadTranslated": {
+    "message": "下载翻译后的 PDF",
+    "description": "Toolbar button that saves the translated document as a PDF."
+  },
+  "pdfExporting": {
+    "message": "正在生成 PDF…"
+  },
+  "pdfExportFailed": {
+    "message": "无法生成 PDF，请重试。"
+  },
+  "pdfExportWaiting": {
+    "message": "正在完成 PDF 翻译：$DONE$ / $TOTAL$ 页",
+    "placeholders": {
+      "done": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
+  "pdfChooseFile": {
+    "message": "选择 PDF 文件"
+  },
+  "pdfKeptAsIs": {
+    "message": "有 $COUNT$ 处保持页面原有排版：公式、坐标刻度和代码仍按原文排版。",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "pdfSelectHint": {
+    "message": "在页面上选择文字，即可只翻译该部分。"
+  },
+  "pdfSelectTranslate": {
+    "message": "翻译所选内容"
+  },
+  "pdfSelectFailed": {
+    "message": "无法翻译此部分。"
+  },
+  "pdfSelectClear": {
+    "message": "显示原文"
+  },
   "commandCompose": {
     "message": "翻译正在输入的文本"
   },
   "contextTranslateCompose": {
     "message": "翻译正在输入的内容"
-  },
-  "shortcutCompose": {
-    "message": "按 $KEY$ 翻译当前输入框中的文本。",
-    "placeholders": {
-      "key": {
-        "content": "$1"
-      }
-    }
   },
   "onboardingReadyCompose": {
     "message": "在消息框中输入时按 $KEY$，即可预览译文并选择是否替换。",
@@ -903,9 +1144,6 @@
         "content": "$1"
       }
     }
-  },
-  "composeHelp": {
-    "message": "消息框处于焦点时，あA 按钮（或快捷键）会预览正在输入内容的译文。日语草稿译成英语（或上方所选目标语言）；其他草稿使用该目标语言。在选择“替换”之前不会改动正文。"
   },
   "composeTitle": {
     "message": "正在输入的翻译"
@@ -954,28 +1192,51 @@
     }
   },
   "composeIconSetting": {
-    "message": "在消息框上显示 あA 按钮"
+    "message": "在输入框中显示翻译按钮"
   },
-  "composeIconSettingHelp": {
-    "message": "隐藏按钮后，快捷键和右键菜单仍然可用。"
+  "composeHowToWatch": {
+    "message": "观看使用方法"
+  },
+  "composeIconDialogTitle": {
+    "message": "在所有网站上启用"
+  },
+  "composeIconDialogOnHeading": {
+    "message": "开启后"
+  },
+  "composeIconDialogOnItems": {
+    "message": "选中输入框即可出现翻译按钮\n选中文字即可出现划词翻译按钮\n将网站加入自动翻译时无需逐个网站授权"
+  },
+  "composeIconDialogOffHeading": {
+    "message": "保持关闭时"
+  },
+  "composeIconDialogOffItems": {
+    "message": "每次打开页面都需要用快捷键或右键菜单调用"
+  },
+  "composeIconDialogNote": {
+    "message": "浏览器会请求访问所有网站的权限。"
+  },
+  "composeIconDialogEnable": {
+    "message": "启用"
+  },
+  "composeIconDialogCancel": {
+    "message": "取消"
   },
   "composeTargetSetting": {
-    "message": "输入时翻译的目标语言"
+    "message": "所写内容的翻译语言"
   },
   "composeTargetAuto": {
-    "message": "自动（日语草稿译成语言对的另一侧，其余译成页面目标语言）"
-  },
-  "composeTargetSettingHelp": {
-    "message": "在预览中选择的语言会记在这里。"
+    "message": "自动（$PAIR$）",
+    "placeholders": {
+      "pair": {
+        "content": "$1"
+      }
+    }
   },
   "composeTargetLabel": {
     "message": "目标"
   },
   "composeInstantSetting": {
-    "message": "按一次快捷键即翻译并替换"
-  },
-  "composeInstantSettingHelp": {
-    "message": "不显示预览：按一次快捷键翻译草稿并替换。仍可撤销。"
+    "message": "不预览直接替换"
   },
   "composeNeedSetup": {
     "message": "PLaMo 尚未就绪。请打开设置以同意许可并下载模型。"
@@ -1018,10 +1279,7 @@
     "message": "自动"
   },
   "composePlacementSetting": {
-    "message": "输入时翻译条位置"
-  },
-  "composePlacementSettingHelp": {
-    "message": "所有网站的默认值。拖动栏左侧的 ⋮⋮ 即可在本页任意位置停放。⋯ 菜单也可以只覆盖当前网站。"
+    "message": "翻译条位置"
   },
   "composePlacementAbove": {
     "message": "输入框上方"
@@ -1051,10 +1309,713 @@
     "message": "拖动即可把栏放到任意位置"
   },
   "engineFirefoxSingleThread": {
-    "message": "Firefox extension pages cannot use wasm threads, so CPU translation uses one thread."
+    "message": "Firefox 的扩展页面无法使用 wasm 线程，因此 CPU 翻译只使用一个线程。"
+  },
+  "engineLinuxWebGpuHintUnsupported": {
+    "message": "Linux 上的 Chrome 通常需要在 chrome://flags/#enable-unsafe-webgpu 中启用 WebGPU 和 Vulkan 功能，然后重启 Chrome。在此期间将使用 CPU 翻译。"
+  },
+  "engineLinuxWebGpuHintUnavailable": {
+    "message": "WebGPU 已启用，但未找到可用的 GPU 适配器。GPU 翻译需要 shader-f16，请检查驱动和 Vulkan 支持，例如在 chrome://gpu 中查看。在此期间将使用 CPU 翻译。"
   },
   "tierCpu1": {
-    "message": "CPU (1 thread)"
+    "message": "CPU (1 线程)"
+  },
+  "runtimeLocalServer": {
+    "message": "本地服务器（实验性）"
+  },
+  "engineSourceLabel": {
+    "message": "翻译引擎"
+  },
+  "engineSourceInBrowser": {
+    "message": "内置（本机）"
+  },
+  "engineSourceLocalServer": {
+    "message": "本地服务器（实验性）"
+  },
+  "localServerUrlLabel": {
+    "message": "服务器 URL"
+  },
+  "localServerModelLabel": {
+    "message": "模型"
+  },
+  "localServerApiKeyLabel": {
+    "message": "API 密钥（可选）"
+  },
+  "localServerTimeoutLabel": {
+    "message": "超时（秒）"
+  },
+  "localServerTestButton": {
+    "message": "测试连接"
+  },
+  "localServerTestOk": {
+    "message": "已连接。"
+  },
+  "localServerTestFail": {
+    "message": "无法使用此服务器。"
+  },
+  "localServerModelsEmpty": {
+    "message": "（列表为空 — 请输入名称）"
+  },
+  "localServerPresetMlx": {
+    "message": "mlx_lm.server"
+  },
+  "localServerPresetLmStudio": {
+    "message": "LM Studio"
+  },
+  "localServerPresetOllama": {
+    "message": "Ollama"
+  },
+  "localServerPresetHelp": {
+    "message": "预设只填写 URL。"
+  },
+  "localServerNonLocalWarning": {
+    "message": "此地址不是本机。页面文本将会发往那里。我了解。"
+  },
+  "localServerPermissionDenied": {
+    "message": "浏览器未授予访问此地址的权限。"
+  },
+  "localServerHelp": {
+    "message": "把 Sakutto 的提示发送到这台电脑上的 OpenAI 兼容服务器，例如 mlx_lm.server、LM Studio 或 Ollama。"
+  },
+  "localServerUnreachable": {
+    "message": "无法连接本地服务器。请打开设置并确认它正在运行。"
+  },
+  "localServerModelMissing": {
+    "message": "服务器上没有匹配的模型。请加载模型或在设置中选择。"
+  },
+  "localServerOllamaOrigins": {
+    "message": "Ollama 拒绝了此浏览器扩展的 Origin。请设置 OLLAMA_ORIGINS=$ORIGIN$，重启 Ollama 后再试。",
+    "placeholders": {
+      "origin": {
+        "content": "$1"
+      }
+    }
+  },
+  "localServerTimeout": {
+    "message": "本地服务器超时。已保留原文。"
+  },
+  "localServerFailed": {
+    "message": "本地服务器无法翻译。请打开设置。已保留原文。"
+  },
+  "diagBackendLocalServer": {
+    "message": "本地服务器（实验性）"
+  },
+  "privacyBodyLocalServer": {
+    "message": "实验性功能。选择本地服务器后，文本只发到你设置的地址（默认是这台电脑）。不保证翻译准确，结果可能与内置引擎不同，包括误译。开发者不会收到这些文本。"
+  },
+  "localServerLicenseNote": {
+    "message": "你在该服务器上加载的其他模型的许可由你负责。PLaMo 权重仍适用 PLaMo Community License。"
+  },
+  "localServerParallelLabel": {
+    "message": "并发请求数"
+  },
+  "localServerParallelHelp": {
+    "message": "服务器可同时运行的补全数（1–16）。默认值为 8。页面会预先准备额外的请求，避免空出的槽位闲置。"
+  },
+  "localServerTestOkUnlisted": {
+    "message": "已连接。Completions 可以使用。服务器没有列出任何模型，将沿用你输入的模型名称；该名称未经 /v1/models 验证。"
+  },
+  "localServerExperimental": {
+    "message": "实验性功能：不保证翻译准确。结果可能与内置引擎不同，并可能出现误译。"
+  },
+  "localServerExperimentalConfirm": {
+    "message": "此引擎是实验性功能。不保证准确，结果可能与内置引擎不同，并可能出现误译。仍要使用本地服务器吗？"
+  },
+  "localServerExperimentalUse": {
+    "message": "使用本地服务器"
+  },
+  "localServerExperimentalKeep": {
+    "message": "继续用内置引擎"
+  },
+  "localServerDetails": {
+    "message": "详情"
+  },
+  "localServerAdvanced": {
+    "message": "高级设置"
+  },
+  "localServerRemoteConfirmRequired": {
+    "message": "这个地址不在这台电脑上。测试连接前，请勾选下方的确认。"
+  },
+  "onboardingLocalServerNote": {
+    "message": "可以在设置中打开实验性的本地服务器。那时正文只发到你设置的地址，并且不保证准确。"
+  },
+  "localServerUrlHelp": {
+    "message": "mlx_lm.server 默认端口是 8080，LM Studio 是 1234，Ollama 是 11434。"
+  },
+  "localServerModelHelp": {
+    "message": "该服务器上已加载的模型名称。"
+  },
+  "diagConcurrent": {
+    "message": "并发请求"
+  },
+  "diagRuntime": {
+    "message": "状态"
+  },
+  "videoCaptionsSetting": {
+    "message": "翻译视频字幕"
+  },
+  "videoCaptionsDisplayLabel": {
+    "message": "字幕显示"
+  },
+  "videoCaptionsBilingual": {
+    "message": "原文和译文"
+  },
+  "videoCaptionsReplace": {
+    "message": "仅显示译文"
+  },
+  "videoCaptionsLabel": {
+    "message": "翻译字幕"
+  },
+  "videoCaptionsPending": {
+    "message": "正在翻译字幕…"
+  },
+  "videoCaptionsShowOriginal": {
+    "message": "显示原字幕"
+  },
+  "videoCaptionsHideOriginal": {
+    "message": "隐藏原字幕"
+  },
+  "videoCaptionsPermissionDenied": {
+    "message": "未获准访问 YouTube 和 X。"
+  },
+  "videoCaptionsShowOriginalSetting": {
+    "message": "同时显示原字幕"
+  },
+  "videoCaptionsOriginalToggleSetting": {
+    "message": "在播放器上显示原字幕按钮"
+  },
+  "videoCaptionsSizeLabel": {
+    "message": "字幕大小"
+  },
+  "translationPopupSizeLabel": {
+    "message": "翻译弹窗文字大小"
+  },
+  "settingsPageBar": {
+    "message": "显示页面翻译栏"
+  },
+  "settingsPageBarDescription": {
+    "message": "关闭后，常规进度和完成消息保持隐藏。需要注意的错误仍会显示。"
+  },
+  "pageBarHide": {
+    "message": "隐藏页面翻译栏"
+  },
+  "pageBarHidden": {
+    "message": "页面翻译栏已隐藏。您可以在设置中重新显示。"
+  },
+  "translationRevealLabel": {
+    "message": "页面译文的显示方式"
+  },
+  "translationRevealSmooth": {
+    "message": "逐段"
+  },
+  "translationRevealSentence": {
+    "message": "逐句"
+  },
+  "translationRevealStream": {
+    "message": "边译边显示"
+  },
+  "plainTextLineBreaksLabel": {
+    "message": "粘贴文本的换行"
+  },
+  "plainTextLineBreaksNone": {
+    "message": "不换行"
+  },
+  "plainTextLineBreaksKeep": {
+    "message": "段落之间换行"
+  },
+  "plainTextLineBreaksBlank": {
+    "message": "段落之间空一行"
+  },
+  "plainTextLineBreaksWider": {
+    "message": "段落之间换行并标出换行处"
+  },
+  "typedSourceBreakLegend": {
+    "message": "↵ 表示句子中间的换行；细线表示译文中保留的换行。"
+  },
+  "videoCaptionsCustomSitesLabel": {
+    "message": "其他视频网站"
+  },
+  "videoCaptionsCustomHostPlaceholder": {
+    "message": "example.com"
+  },
+  "videoCaptionsCustomHostAdd": {
+    "message": "添加"
+  },
+  "videoCaptionsCustomHostRemove": {
+    "message": "移除"
+  },
+  "videoCaptionsCustomHostSubdomains": {
+    "message": "包含子域名"
+  },
+  "videoCaptionsCustomHostInvalid": {
+    "message": "请输入 example.com 这样的域名。唯一允许的通配符是开头的 *。"
+  },
+  "videoCaptionsCustomHostDenied": {
+    "message": "未授予对该网站的访问权限。"
+  },
+  "videoCaptionsPositionReset": {
+    "message": "重置位置"
+  },
+  "pdfOverflow": {
+    "message": "有 $COUNT$ 处无法排进页面。打开标记即可阅读译文。",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "pdfFailedCount": {
+    "message": "有 $COUNT$ 处无法翻译。",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    },
+    "description": "Toolbar note when some blocks could not be translated."
+  },
+  "pdfOverflowOpen": {
+    "message": "显示译文"
+  },
+  "gmailBannerDetected": {
+    "message": "这封邮件似乎是用$LANG$写的。",
+    "placeholders": {
+      "lang": {
+        "content": "$1"
+      }
+    }
+  },
+  "gmailBannerTranslate": {
+    "message": "翻译成$TARGET$",
+    "placeholders": {
+      "target": {
+        "content": "$1"
+      }
+    }
+  },
+  "gmailBannerShowOriginal": {
+    "message": "显示原文"
+  },
+  "gmailBannerTranslating": {
+    "message": "正在翻译这封邮件…"
+  },
+  "gmailBannerFailed": {
+    "message": "无法翻译此电子邮件。"
+  },
+  "gmailBannerRegion": {
+    "message": "Gmail 邮件翻译"
+  },
+  "mailBannerEnableForSite": {
+    "message": "启用邮件翻译"
+  },
+  "mailBannerPermissionDenied": {
+    "message": "邮件翻译需要访问邮件网站的权限。"
+  },
+  "settingsGmailBanner": {
+    "message": "翻译 Gmail 和 Outlook 邮件"
+  },
+  "gmailBannerTranslated": {
+    "message": "已翻译：$SOURCE$ → $TARGET$",
+    "placeholders": {
+      "source": {
+        "content": "$1"
+      },
+      "target": {
+        "content": "$2"
+      }
+    }
+  },
+  "gmailBannerShowTranslation": {
+    "message": "显示译文"
+  },
+  "gmailBannerMenu": {
+    "message": "翻译设置"
+  },
+  "gmailBannerTranslateNow": {
+    "message": "翻译$LANG$",
+    "placeholders": {
+      "lang": {
+        "content": "$1"
+      }
+    }
+  },
+  "gmailBannerAlwaysTranslate": {
+    "message": "一律翻译$LANG$",
+    "placeholders": {
+      "lang": {
+        "content": "$1"
+      }
+    }
+  },
+  "gmailBannerNeverTranslate": {
+    "message": "一律不翻译$LANG$",
+    "placeholders": {
+      "lang": {
+        "content": "$1"
+      }
+    }
+  },
+  "settingsGmailAutoLangs": {
+    "message": "一律翻译这些语言"
+  },
+  "settingsGmailNeverLangs": {
+    "message": "一律不翻译这些语言"
+  },
+  "settingsGmailClearLangs": {
+    "message": "清空"
+  },
+  "settingsGmailRemoveLang": {
+    "message": "移除"
+  },
+  "allSitesSetting": {
+    "message": "在所有网站上启用 Sakutto（推荐）"
+  },
+  "allSitesSettingHelp": {
+    "message": "开启后，任何页面打开即可使用选中文本翻译"
+  },
+  "allSitesPermissionDenied": {
+    "message": "未授予所有网站的访问权限，此设置保持关闭。"
+  },
+  "allSitesPopupHint": {
+    "message": "开启所有网站访问后，无需先打开此弹出窗口，每次都能使用划词翻译按钮和快捷键。"
+  },
+  "allSitesPopupEnable": {
+    "message": "开启"
+  },
+  "popupAlwaysTranslate": {
+    "message": "始终翻译"
+  },
+  "popupModelMissing": {
+    "message": "无翻译模型。"
+  },
+  "popupFolderGrant": {
+    "message": "允许访问模型文件夹"
+  },
+  "popupAllSitesHelp": {
+    "message": "在“设置”中了解更多信息"
+  },
+  "ocrTierStandard": {
+    "message": "标准 OCR",
+    "description": "Label for the standard PP-OCR tier."
+  },
+  "ocrTierHigh": {
+    "message": "高精度 OCR",
+    "description": "Label for the high-accuracy PP-OCR tier."
+  },
+  "ocrModelsHeading": {
+    "message": "文字识别（OCR）",
+    "description": "Heading for PP-OCR model management."
+  },
+  "onboardingOcrNote": {
+    "message": "还会下载用于扫描版 PDFs 和图片的标准设备端 OCR 模型（$SIZE$）。",
+    "description": "Combined onboarding download note with OCR bundle size.",
+    "placeholders": {
+      "size": {
+        "content": "$1"
+      }
+    }
+  },
+  "pdfOcrReading": {
+    "message": "正在识别扫描版第 $PAGE$ 页，共 $TOTAL$ 页…",
+    "description": "Shown while OCR runs on a scanned PDF page.",
+    "placeholders": {
+      "page": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
+  "pdfOcrFailed": {
+    "message": "无法识别此扫描页面中的文字。",
+    "description": "Shown when a scanned PDF page cannot be recognized."
+  },
+  "ocrDownloadRequired": {
+    "message": "识别扫描版 PDF 和图片中的文字需要 OCR 模型。",
+    "description": "Shown when OCR is unavailable or its model download fails."
+  },
+  "ocrDownloadInline": {
+    "message": "下载 OCR 模型（约 $SIZE$）",
+    "description": "Inline button that downloads the selected OCR tier.",
+    "placeholders": {
+      "size": {
+        "content": "$1"
+      }
+    }
+  },
+  "ocrDownloadProgress": {
+    "message": "正在下载 OCR 模型：$PERCENT$%",
+    "description": "Inline progress shown while the OCR model downloads.",
+    "placeholders": {
+      "percent": {
+        "content": "$1"
+      }
+    }
+  },
+  "ocrDownloadFailed": {
+    "message": "OCR 模型下载失败，请重试。",
+    "description": "Shown when an inline OCR model download fails."
+  },
+  "imageFileAccessHeading": {
+    "message": "翻译本地图片",
+    "description": "Title of the page opened when the image context menu cannot reach a file URL."
+  },
+  "imageFileAccessBody": {
+    "message": "Sakutto 无法从页面读取此图片。请打开 chrome://extensions，选择 Sakutto 并开启“允许访问文件网址”（Allow access to file URLs）。也可以在下方选择图片文件并在此设备上翻译。",
+    "description": "Guidance when a local image action cannot inject into the tab."
+  },
+  "imageFileAccessChoose": {
+    "message": "选择图片文件",
+    "description": "Label for the local image picker."
+  },
+  "contextTranslateImage": {
+    "message": "使用 Sakutto 翻译图片",
+    "description": "Image context-menu action."
+  },
+  "imageTranslationHeading": {
+    "message": "图片翻译",
+    "description": "Title of the image translation panel."
+  },
+  "imageTranslating": {
+    "message": "正在识别并翻译图片中的文字…",
+    "description": "Shown while image OCR and translation run."
+  },
+  "imageTranslationFailed": {
+    "message": "无法翻译此图片。",
+    "description": "Shown when image OCR or translation fails."
+  },
+  "imageTranslationEmpty": {
+    "message": "未在此图片中识别到文字。",
+    "description": "Shown when OCR returns no text."
+  },
+  "imageTranslationClose": {
+    "message": "关闭图片翻译",
+    "description": "Accessible close-button label for the image panel."
+  },
+  "imageOriginalText": {
+    "message": "识别到的文字",
+    "description": "Label for OCR source text in the image panel."
+  },
+  "imageTranslationPermission": {
+    "message": "浏览器无法访问此图片。请尝试改为截取当前可见页面。",
+    "description": "Shown when image pixels cannot be read without extra permissions."
+  },
+  "pdfFileAccessBody": {
+    "message": "Sakutto 无法从页面读取此 PDF。请打开 chrome://extensions，选择 Sakutto 并开启“允许访问文件网址”（Allow access to file URLs）。也可以在下方选择 PDF 并在此阅读器中打开。",
+    "description": "Guidance when a local PDF cannot be read from a file:// tab."
+  },
+  "onboardingPlamoReady": {
+    "message": "翻译模型（PLaMo）：已在此设备上下载",
+    "description": "PLaMo line of the onboarding download status, shown when the translation model is already stored."
+  },
+  "onboardingOcrDownloading": {
+    "message": "正在下载 OCR 模型（用于扫描 PDF 和图片，约 $SIZE$）：$PERCENT$%",
+    "description": "OCR line of the onboarding download status, with the selected tier's size and its own percent progress.",
+    "placeholders": {
+      "size": {
+        "content": "$1"
+      },
+      "percent": {
+        "content": "$2"
+      }
+    }
+  },
+  "onboardingOcrReady": {
+    "message": "OCR 模型：已在此设备上下载",
+    "description": "OCR line of the onboarding download status, shown when the OCR model is already stored."
+  },
+  "privacyNetworkHeading": {
+    "message": "网络连接与数据去向"
+  },
+  "modelSharedFolderHeading": {
+    "message": "共享文件夹的工作方式"
+  },
+  "optionsNavLabel": {
+    "message": "目录"
+  },
+  "optionsNavTranslate": {
+    "message": "翻译"
+  },
+  "optionsNavSites": {
+    "message": "网站"
+  },
+  "optionsNavCompose": {
+    "message": "输入框翻译"
+  },
+  "optionsNavMail": {
+    "message": "邮件"
+  },
+  "optionsNavCaptions": {
+    "message": "视频字幕"
+  },
+  "optionsNavAbout": {
+    "message": "关于 Sakutto"
+  },
+  "siteRuleAutoLabel": {
+    "message": "自动翻译"
+  },
+  "cacheLabel": {
+    "message": "翻译缓存"
+  },
+  "videoCaptionsPositionLabel": {
+    "message": "字幕位置"
+  },
+  "optionsNavMedia": {
+    "message": "邮件和视频"
+  },
+  "optionsShortcutKeys": {
+    "message": "按键分配"
+  },
+  "optionsModelMissing": {
+    "message": "下载模型即可开始翻译"
+  },
+  "optionsOpenModels": {
+    "message": "下载模型"
+  },
+  "optionsFolderHint": {
+    "message": "出现询问时，请在 Chrome 中选择“每次访问时都允许”\n在 Edge 中，请选择“Ask every time I access”（之后会自动允许）"
+  },
+  "optionsNavTyped": {
+    "message": "文本翻译"
+  },
+  "optionsOnboardingLabel": {
+    "message": "入门指南"
+  },
+  "optionsPopupPreviewKicker": {
+    "message": "翻译"
+  },
+  "optionsPopupPreviewBody": {
+    "message": "这是翻译弹窗的预览。"
+  },
+  "optionsOpen": {
+    "message": "打开"
+  },
+  "developerHeading": {
+    "message": "开发者"
+  },
+  "developerFeedbackHeading": {
+    "message": "反馈"
+  },
+  "developerFeedbackIssue": {
+    "message": "GitHub Issue"
+  },
+  "developerFeedbackNote": {
+    "message": "如需报告问题或提出建议，欢迎通过 $ISSUE$、X 私信，或发布关于 Sakutto 的帖子联系我们。",
+    "placeholders": {
+      "issue": {
+        "content": "$1"
+      }
+    }
+  },
+  "tagline": {
+    "message": "在您的设备上运行的页面翻译"
+  },
+  "settingsLabel": {
+    "message": "设置"
+  },
+  "gestureHeading": {
+    "message": "触摸手势"
+  },
+  "gestureTap": {
+    "message": "点按悬浮按钮"
+  },
+  "gestureLongPress": {
+    "message": "长按悬浮按钮"
+  },
+  "gestureLongPressNote": {
+    "message": "未选中文本时，会打开正在输入的文本的翻译。"
+  },
+  "gestureBar": {
+    "message": "进度条中的双语按钮"
+  },
+  "paceHelp": {
+    "message": "在段落滚动显示之前直接翻译。“Look ahead further”会在折叠线以下预加载更多内容，因此在滚动时文本就已准备就绪。对于 PLaMo 支持的语言，每一行均来自 PLaMo；Chrome 的草案绝不会被使用。"
+  },
+  "paceHelpFirefox": {
+    "message": "在段落滚动显示之前直接翻译。“Look ahead further”会在折叠线以下预加载更多内容，因此在滚动时文本就已准备就绪。对于 PLaMo 支持的语言，每一行均来自 PLaMo。"
+  },
+  "optionsTitle": {
+    "message": "设置"
+  },
+  "optionsLead": {
+    "message": "选择翻译工作方式、管理模型并设置每个站点的行为。更改将自动保存。"
+  },
+  "licensesBody": {
+    "message": "完整的 PLaMo 社区许可证以及本扩展的 MIT 许可证均随扩展一同提供。"
+  },
+  "pageStartBlocked": {
+    "message": "页面翻译将等待 PLaMo 模型完成下载并加载。打开上手引导以查看进度。"
+  },
+  "displaySiteHint": {
+    "message": "此选项将被记住。"
+  },
+  "optionsDefaultHint": {
+    "message": "这些是默认设置。你翻译的网站可以保留自己的语言和阅读风格。"
+  },
+  "optionsSiteLive": {
+    "message": "此处的语言和阅读风格遵循网站规范。当网站没有自定义选项时，将使用上述设置。"
+  },
+  "shortcutHelp": {
+    "message": "取消勾选即可在 Sakutto 中关闭该命令。“更改快捷键”会打开 Chrome 自己的编辑器。在那里清除按键后，Sakutto 也不再使用它。仅当安装时 Chrome 从未指定快捷键（例如冲突）时，页面上才使用默认键。"
+  },
+  "shortcutHelpFirefox": {
+    "message": "取消勾选即可在 Sakutto 中关闭该命令。“更改快捷键”会打开 Firefox 自己的编辑器。在那里清除按键后，Sakutto 也不再使用它。仅当安装时 Firefox 从未指定快捷键（例如冲突）时，页面上才使用默认键。"
+  },
+  "shortcutFallbackNote": {
+    "message": "安装时 Chrome 未为此命令指定快捷键，因此页面上使用默认键。"
+  },
+  "shortcutFallbackNoteFirefox": {
+    "message": "安装时 Firefox 未为此命令指定快捷键，因此页面上使用默认键。"
+  },
+  "shortcutTranslate": {
+    "message": "$KEY$ 可转换页面或还原原件。",
+    "placeholders": {
+      "key": {
+        "content": "$1"
+      }
+    }
+  },
+  "shortcutBilingual": {
+    "message": "$KEY$ 可在替换视图和双语视图之间切换，并记住本站的选择。",
+    "placeholders": {
+      "key": {
+        "content": "$1"
+      }
+    }
+  },
+  "shortcutSelection": {
+    "message": "$KEY$ 可转换所选文本。",
+    "placeholders": {
+      "key": {
+        "content": "$1"
+      }
+    }
+  },
+  "tierHelp": {
+    "message": "自动选择适合该电脑的模式。"
+  },
+  "shortcutCompose": {
+    "message": "按 $KEY$ 翻译当前输入框中的文本。",
+    "placeholders": {
+      "key": {
+        "content": "$1"
+      }
+    }
+  },
+  "composeHelp": {
+    "message": "消息框处于焦点时，あA 按钮（或快捷键）会预览正在输入内容的译文。日语草稿译成英语（或上方所选目标语言）；其他草稿使用该目标语言。在选择“替换”之前不会改动正文。"
+  },
+  "composeIconSettingHelp": {
+    "message": "隐藏按钮后，快捷键和右键菜单仍然可用。"
+  },
+  "composeTargetSettingHelp": {
+    "message": "在预览中选择的语言会记在这里。"
+  },
+  "composeInstantSettingHelp": {
+    "message": "不显示预览：按一次快捷键翻译草稿并替换。仍可撤销。"
+  },
+  "composePlacementSettingHelp": {
+    "message": "所有网站的默认值。拖动栏左侧的 ⋮⋮ 即可在本页任意位置停放。⋯ 菜单也可以只覆盖当前网站。"
   },
   "tierGpuMobileWarning": {
     "message": "在手机 GPU 上使用 WebGPU 可能产生错误的翻译。如果出现乱码，Sakutto 会自动切回 CPU。"

@@ -5,6 +5,7 @@ import { emitArtifacts, type BuildInputs } from './artifacts.ts';
 import { buildWasm, emsdkTag } from './docker.ts';
 import { LLAMA_CPP_COMMIT, WLLAMA_COMMIT, WLLAMA_REPOSITORY } from './pins.ts';
 import { exists, log, readText, run, sha256 } from './support.ts';
+import { assertWave64ProbePlacement } from './webgpu-patch.ts';
 
 const ROOT_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const VENDOR_DIR = join(ROOT_DIR, 'vendor', 'wllama');
@@ -44,6 +45,66 @@ const PATCH_MARKERS: ReadonlyArray<readonly [string, string]> = [
   ['llama.cpp/ggml/src/ggml-webgpu/ggml-webgpu.cpp', 'ggml_webgpu_try_request_device'],
   ['llama.cpp/ggml/src/ggml-webgpu/ggml-webgpu.cpp', 'ggml_webgpu: device features:'],
   ['llama.cpp/ggml/src/ggml-webgpu/ggml-webgpu.cpp', 'ggml_webgpu_apply_granted_device_caps'],
+  ['llama.cpp/ggml/src/ggml-webgpu/ggml-webgpu.cpp', 'caps.flash_attn_vec'],
+  [
+    'llama.cpp/ggml/src/ggml-webgpu/ggml-webgpu.cpp',
+    'static const char * ggml_webgpu_probe_f16_sum_wgsl()',
+  ],
+  [
+    'llama.cpp/ggml/src/ggml-webgpu/ggml-webgpu-shader-lib.hpp',
+    'key.use_mmvq && context.supports_subgroups && context.vendor == "nvidia"',
+  ],
+  ['llama.cpp/common/sampling.cpp', 'if (common_sampler_takes_max(gsmpl, ctx)) {'],
+  ['llama.cpp/common/sampling.cpp', 'llama_get_argmax_ith(ctx, idx);'],
+  [
+    'llama.cpp/src/llama-context.cpp',
+    'res->t_argmax = ggml_argmax(res->get_ctx(), res->get_logits());',
+  ],
+  ['llama.cpp/src/llama-context.cpp', 'void llama_context::argmax_forget() {'],
+  [
+    'llama.cpp/tools/server/server-context.cpp',
+    'llama_set_argmax_only(ctx_tgt, slots_take_max());',
+  ],
+  [
+    'llama.cpp/ggml/src/ggml-webgpu/wgsl-shaders/argmax.wgsl',
+    'dst[params.offset_dst + wid.x] = max(shared_max[0].index, 0);',
+  ],
+  ['cpp/wllama-context.h', 'if (!next.first && rd.has_next())'],
+  [
+    'llama.cpp/ggml/src/ggml-webgpu/wgsl-shaders/flash_attn_tile.wgsl',
+    'if (bitcast<u32>(f32(mask[mask_idx])) != 0xff800000u) {',
+  ],
+  [
+    'llama.cpp/ggml/src/ggml-webgpu/ggml-webgpu.cpp',
+    'vec flash-attn off (wave64), tile shader only',
+  ],
+  ['llama.cpp/ggml/src/ggml-webgpu/ggml-webgpu.cpp', 'ok vendor=%s subgroups=%s subgroup_size=%u'],
+  [
+    'llama.cpp/ggml/src/ggml-webgpu/ggml-webgpu-shader-lib.hpp',
+    'inline bool ggml_webgpu_adapter_is_amd(',
+  ],
+  [
+    'llama.cpp/ggml/src/ggml-webgpu/ggml-webgpu.cpp',
+    'bool ggml_backend_webgpu_dev_is_amd(ggml_backend_dev_t dev) {',
+  ],
+  [
+    'llama.cpp/ggml/include/ggml-webgpu.h',
+    'GGML_BACKEND_API bool ggml_backend_webgpu_dev_is_amd(ggml_backend_dev_t dev);',
+  ],
+  ['llama.cpp/src/llama-context.cpp', '!ggml_backend_webgpu_dev_is_amd(model.dev_output())'],
+  [
+    'llama.cpp/ggml/src/ggml-webgpu/wgsl-shaders/flash_attn_tile.wgsl',
+    '#if defined(MASK) && defined(SKIP_MASKED_TILES)',
+  ],
+  [
+    'llama.cpp/ggml/src/ggml-webgpu/ggml-webgpu-shader-lib.hpp',
+    'defines.push_back("SKIP_MASKED_TILES");',
+  ],
+  [
+    'llama.cpp/ggml/src/ggml-webgpu/ggml-webgpu-shader-lib.hpp',
+    '!ggml_webgpu_adapter_is_amd(context.vendor, context.architecture)',
+  ],
+  ['llama.cpp/ggml/src/ggml-webgpu/ggml-webgpu.cpp', 'op.shader_lib_ctx.architecture'],
   ['src/utils.ts', 'webgpuDebug?: string'],
   ['src/worker.ts', '__SAKUTTO_WEBGPU_DEBUG__'],
   ['cpp/wllama-context.h', 'params.n_ctx_checkpoints = 0;'],
@@ -93,6 +154,17 @@ const PATCH_MARKERS: ReadonlyArray<readonly [string, string]> = [
     'ggml_webgpu_sakutto_mul_mat_swiglu(ctx, src0',
   ],
   ['llama.cpp/tests/test-backend-ops.cpp', '--sakutto-r6'],
+  [
+    'llama.cpp/tools/server/server-context.cpp',
+    'slot.mem.seq_cp(best_other->id, slot.id, 0, best_common);',
+  ],
+  ['llama.cpp/src/llama-vocab.cpp', 'std::unordered_map<std::string, piece_info> pieces;'],
+  ['llama.cpp/src/llama-vocab.cpp', 'std::vector<std::array<int32_t, 4>> table_;'],
+  ['cpp/wllama-context.h', 'safe_json_to_str(data_json)'],
+  ['CMakeLists.txt', 'mrelaxed-simd'],
+  ['llama.cpp/ggml/src/ggml-cpu/arch/wasm/quants.c', 'wasm_i32x4_relaxed_dot_i8x16_i7x16_add'],
+  ['llama.cpp/ggml/src/ggml-webgpu/wgsl-shaders/flash_attn_staging.tmpl', 'K_ROW_STRIDE'],
+  ['cpp/wllama-fs.h', 'js_file_read_sync'],
 ];
 
 function git(args: readonly string[], cwd = CHECKOUT_DIR): Promise<string> {
@@ -108,7 +180,7 @@ function git(args: readonly string[], cwd = CHECKOUT_DIR): Promise<string> {
 
 async function ensureCheckout(): Promise<void> {
   if (await exists(join(CHECKOUT_DIR, '.git'))) {
-    const origin = await git(['remote', 'get-url', 'origin']).catch(() => '');
+    const origin = await git(['config', '--get', 'remote.origin.url']).catch(() => '');
     if (origin && origin !== WLLAMA_REPOSITORY) {
       throw new Error(
         `${CHECKOUT_DIR} points at ${origin}, expected ${WLLAMA_REPOSITORY}. Remove the directory and retry.`,
@@ -239,6 +311,11 @@ async function applyPatches(): Promise<void> {
       );
     }
   }
+
+  const webgpu = await readText(
+    join(CHECKOUT_DIR, 'llama.cpp/ggml/src/ggml-webgpu/ggml-webgpu.cpp'),
+  );
+  assertWave64ProbePlacement(webgpu);
 }
 
 async function runNpm(args: readonly string[], env: NodeJS.ProcessEnv): Promise<void> {

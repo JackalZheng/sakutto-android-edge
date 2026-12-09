@@ -3,7 +3,9 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { UI_LOCALES } from '../src/shared/locales.ts';
 import {
+  INSTALL_HOST_PERMISSIONS_FORBIDDEN,
   REQUIRED_ENTRIES,
+  REQUIRED_INSTALL_HOSTS,
   REQUIRED_LOCALES,
   auditPackage,
   remoteCodeProblems,
@@ -26,6 +28,7 @@ function manifest(overrides: PackagedManifest = {}): PackagedManifest {
       'scripting',
       'contextMenus',
     ],
+    host_permissions: [...REQUIRED_INSTALL_HOSTS],
     optional_host_permissions: ['https://*/*', 'http://*/*'],
     ...overrides,
   };
@@ -34,6 +37,16 @@ function manifest(overrides: PackagedManifest = {}): PackagedManifest {
 describe('auditPackage', () => {
   it('accepts the required runtime, licenses, locales, and permissions', () => {
     expect(auditPackage(COMPLETE, manifest())).toEqual([]);
+  });
+
+  it('requires ONNX Runtime third-party notices in both packaged locations', () => {
+    for (const entry of [
+      'licenses/onnxruntime-ThirdPartyNotices.txt',
+      'ocr/ort/ThirdPartyNotices.txt',
+    ]) {
+      const entries = COMPLETE.filter((candidate) => candidate !== entry);
+      expect(auditPackage(entries, manifest())).toContain(`missing ${entry}`);
+    }
   });
 
   it('accepts a Firefox package without offscreen and with a pinned gecko id', () => {
@@ -106,7 +119,68 @@ describe('auditPackage', () => {
 
   it('rejects install-time host permissions', () => {
     const problems = auditPackage(COMPLETE, manifest({ host_permissions: ['https://*/*'] }));
-    expect(problems).toContain('host_permissions must stay empty');
+    expect(problems).toContain(
+      `host_permissions https://*/*: ${INSTALL_HOST_PERMISSIONS_FORBIDDEN}`,
+    );
+  });
+
+  it('rejects a tests path so fixtures cannot ship in the zip', () => {
+    const problems = auditPackage([...COMPLETE, 'tests/support/rotated-body-pdf.ts'], manifest());
+    expect(problems).toContain('unexpected tests/support/rotated-body-pdf.ts');
+  });
+
+  it('accepts a release manifest with no install-time host access', () => {
+    expect(REQUIRED_INSTALL_HOSTS).toEqual([]);
+    expect(auditPackage(COMPLETE, manifest({ host_permissions: [] }))).toEqual([]);
+  });
+
+  it('rejects any install-time host access, including GitHub and mail hosts', () => {
+    for (const hosts of [
+      ['https://*/*'],
+      ['https://mail.google.com/*'],
+      ['https://raw.githubusercontent.com/*'],
+      ['https://media.githubusercontent.com/*'],
+    ]) {
+      const problems = auditPackage(COMPLETE, manifest({ host_permissions: hosts }));
+      expect(problems).toContain(
+        `host_permissions ${hosts.join(',')}: ${INSTALL_HOST_PERMISSIONS_FORBIDDEN}`,
+      );
+    }
+  });
+
+  it('rejects a new manifest permission beyond the explicit allow-list', () => {
+    const problems = auditPackage(
+      COMPLETE,
+      manifest({
+        permissions: [
+          'offscreen',
+          'storage',
+          'unlimitedStorage',
+          'activeTab',
+          'scripting',
+          'contextMenus',
+          'downloads',
+        ],
+      }),
+    );
+    expect(problems).toContain(
+      `permissions offscreen,storage,unlimitedStorage,activeTab,scripting,contextMenus,downloads: expected only offscreen,storage,unlimitedStorage,activeTab,scripting,contextMenus; ${INSTALL_HOST_PERMISSIONS_FORBIDDEN}`,
+    );
+  });
+
+  it('rejects any static content script match in the release package', () => {
+    const problems = auditPackage(
+      COMPLETE,
+      manifest({
+        content_scripts: [
+          { matches: ['https://mail.google.com/*'] },
+          { matches: ['https://example.com/*'] },
+        ],
+      }),
+    );
+    expect(problems).toEqual([
+      `content_scripts matches https://mail.google.com/*,https://example.com/*: ${INSTALL_HOST_PERMISSIONS_FORBIDDEN}`,
+    ]);
   });
 
   /**

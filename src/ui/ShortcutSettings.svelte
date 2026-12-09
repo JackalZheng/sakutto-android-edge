@@ -1,16 +1,17 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { t, tForBrowser, type MessageKey } from '@/shared/i18n';
+  import { t, type MessageKey } from '@/shared/i18n';
   import { requestShortcutSnapshot, type ShortcutQueryResult } from '@/shared/messages';
   import { isAndroidEdgeRuntime } from '@/shared/mobile';
   import { openShortcutEditor } from '@/shared/shortcut-editor';
+  import ShortcutUnsetNotice from '@/ui/ShortcutUnsetNotice.svelte';
   import {
     SHORTCUT_COMMANDS,
     ariaShortcut,
     boundShortcut,
     defaultShortcutEnabled,
     displayShortcut,
-    usesInPageFallback,
+    showShortcutUnsetNotice,
     type ShortcutCommand,
     type ShortcutEnabled,
   } from '@/shared/shortcuts';
@@ -38,6 +39,7 @@
 
   let shortcutState = $state<ShortcutQueryResult | null>(null);
   let openFailed = $state(false);
+  let showShortcutChange = $derived(!showShortcutUnsetNotice(shortcutState?.snapshot ?? null));
 
   function isOn(command: ShortcutCommand): boolean {
     return enabled[command] !== false;
@@ -45,7 +47,6 @@
 
   function keyFor(command: ShortcutCommand): string {
     return boundShortcut(shortcutState?.snapshot ?? null, command, {
-      assigned: shortcutState?.assigned[command],
       enabled: isOn(command),
     });
   }
@@ -53,7 +54,8 @@
   function keyText(command: ShortcutCommand): string {
     if (!isOn(command)) return t('shortcutOff');
     const shortcut = keyFor(command);
-    return shortcut.length > 0 ? displayShortcut(shortcut) : t('shortcutUnset');
+    if (shortcut.length === 0) return t('shortcutUnset');
+    return displayShortcut(shortcut);
   }
 
   function aria(command: ShortcutCommand): string | undefined {
@@ -61,13 +63,6 @@
     const shortcut = keyFor(command);
     if (shortcut.length === 0) return undefined;
     return ariaShortcut(shortcut) ?? undefined;
-  }
-
-  function showsFallback(command: ShortcutCommand): boolean {
-    return (
-      isOn(command) &&
-      usesInPageFallback(shortcutState?.snapshot ?? null, command, shortcutState?.assigned[command])
-    );
   }
 
   function refresh(): void {
@@ -78,9 +73,8 @@
 
   /**
    * The browser owns the key bindings, so the only honest control is a button that opens
-   * its editor. The rows are read again when the reader comes back from that tab. Sakutto's
-   * own checkbox is one off switch; clearing a key in the browser is another. The in-page
-   * default only fills in when the browser never assigned the suggested key.
+   * its editor. The rows and unset notice are read again when the reader comes back from
+   * that tab. Sakutto's own checkbox is one off switch; clearing a browser key is another.
    */
   async function openEditor(): Promise<void> {
     openFailed = !(await openShortcutEditor());
@@ -88,10 +82,15 @@
 
   onMount(() => {
     refresh();
-    const onFocus = (): void => refresh();
+    let timer = 0;
+    const onFocus = (): void => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(refresh, 80);
+    };
     window.addEventListener('focus', onFocus);
     document.addEventListener('visibilitychange', onFocus);
     return () => {
+      window.clearTimeout(timer);
       window.removeEventListener('focus', onFocus);
       document.removeEventListener('visibilitychange', onFocus);
     };
@@ -99,7 +98,8 @@
 </script>
 
 {#if androidEdge}
-  <dl class="bindings">
+  <h3 class="gesture-heading">{t('gestureHeading')}</h3>
+  <dl class="gestures">
     <div>
       <dt>{t('gestureTap')}</dt>
       <dd>{t('commandTranslate')}</dd>
@@ -108,90 +108,126 @@
       <dt>{t('gestureLongPress')}</dt>
       <dd>{t('commandSelection')}</dd>
     </div>
-    <p class="fallback">{t('gestureLongPressNote')}</p>
+    <p class="gesture-note">{t('gestureLongPressNote')}</p>
     <div>
       <dt>{t('gestureBar')}</dt>
       <dd>{t('commandBilingual')}</dd>
     </div>
   </dl>
 {:else}
-  <dl class="bindings">
+  <ul class="bindings">
     {#each SHORTCUT_COMMANDS as command (command)}
-      <div>
-        <dt>{t(LABELS[command])}</dt>
-        <dd>
-          <label class="use">
-            <input
-              type="checkbox"
-              checked={isOn(command)}
-              onchange={(event) => {
-                const input = event.currentTarget as HTMLInputElement;
-                onToggle?.(command, input.checked);
-              }}
-            />
-            <span>{t('shortcutUse')}</span>
-          </label>
+      <li>
+        <label class="binding">
+          <span class="name">{t(LABELS[command])}</span>
           <kbd aria-keyshortcuts={aria(command)}>{keyText(command)}</kbd>
-        </dd>
-      </div>
-      {#if showsFallback(command)}
-        <p class="fallback">{tForBrowser('shortcutFallbackNote', 'shortcutFallbackNoteFirefox')}</p>
-      {/if}
+          <input
+            class="switch"
+            type="checkbox"
+            role="switch"
+            aria-label={`${t(LABELS[command])} ${t('shortcutUse')}`}
+            checked={isOn(command)}
+            onchange={(event) => {
+              const input = event.currentTarget as HTMLInputElement;
+              onToggle?.(command, input.checked);
+            }}
+          />
+        </label>
+      </li>
     {/each}
-  </dl>
-  <button class="button secondary" type="button" onclick={openEditor}>{t('shortcutChange')}</button>
+  </ul>
+  <ShortcutUnsetNotice snapshot={shortcutState?.snapshot ?? null} />
+  {#if showShortcutChange}
+    <div class="change">
+      <span class="name">{t('optionsShortcutKeys')}</span>
+      <button class="button secondary" type="button" onclick={openEditor}>
+        {t('shortcutChange')}
+      </button>
+    </div>
+  {/if}
   {#if openFailed}
-    <p class="error" role="alert">{t('errorAction')}</p>
+    <p class="setting-error" role="alert">{t('errorAction')}</p>
   {/if}
 {/if}
 
 <style>
-  .bindings {
-    display: grid;
-    gap: var(--space-2);
-    margin-bottom: var(--space-3);
+  .gesture-heading {
+    margin: 0;
+    padding: 8px 20px 0;
+    font-size: 13px;
+    font-weight: 650;
   }
 
-  .bindings div {
+  .gestures {
+    display: grid;
+    margin: 0;
+  }
+
+  .gestures div {
     display: flex;
     align-items: baseline;
     justify-content: space-between;
     gap: var(--space-3);
+    min-height: 44px;
+    padding: 6px 20px;
   }
 
-  dt {
+  .gestures dt {
     color: var(--muted);
     font-size: 12px;
   }
 
-  dd {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
+  .gestures dd {
     margin: 0;
   }
 
-  .use {
-    display: flex;
-    align-items: center;
-    gap: var(--space-1);
-    color: var(--muted);
-    font-size: 11px;
-  }
-
-  .fallback {
-    margin: -4px 0 4px;
+  .gesture-note {
+    margin: 0;
+    padding: 0 20px 8px;
     color: var(--muted);
     font-size: 11px;
     line-height: 1.45;
   }
 
+  .bindings {
+    display: grid;
+  }
+
+  .bindings li + li {
+    border-top: 1px solid var(--opt-separator, var(--hairline));
+  }
+
+  .binding {
+    display: grid;
+    grid-template-columns: minmax(min-content, 1fr) auto auto;
+    align-items: center;
+    gap: var(--space-4);
+    min-height: 48px;
+    padding: 6px 20px;
+    cursor: pointer;
+  }
+
+  .name {
+    font-size: 13px;
+  }
+
   kbd {
-    padding: 2px 7px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
+    min-width: 64px;
+    padding: 2px 8px;
+    border: 1px solid var(--opt-control-border, var(--border));
+    border-radius: 6px;
     background: var(--surface-muted);
     font-family: var(--font-mono);
     font-size: 12px;
+    text-align: center;
+  }
+
+  .change {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+    min-height: 48px;
+    padding: 6px 20px;
   }
 </style>
