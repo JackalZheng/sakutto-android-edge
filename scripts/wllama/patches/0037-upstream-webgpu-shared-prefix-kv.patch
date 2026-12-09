@@ -1,0 +1,67 @@
+Upstream Sakutto wllama patch 0019-webgpu-shared-prefix-kv.patch (jammaru/sakutto @4132e4b), ported onto our
+llama.cpp pin d7d1b632 and our patches 0001-0026 for Sakutto for Android Edge 1.4.0.
+Adreno/Qualcomm defaults from our patches keep precedence.
+
+diff --git a/llama.cpp/tools/server/server-context.cpp b/llama.cpp/tools/server/server-context.cpp
+index 7a63ec0..e58938f 100644
+--- a/llama.cpp/tools/server/server-context.cpp
++++ b/llama.cpp/tools/server/server-context.cpp
+@@ -4277,6 +4277,58 @@ private:
+                                     }
+                                 }
+                             }
++
++                            if (n_past == 0 && params_base.kv_unified && slots.size() > 1 &&
++                                !slot.task->is_stateless() && slot.task->n_tokens_shared == 0 &&
++                                !input_tokens.has_mtmd && n_decision_first < 0 &&
++                                slot.alora_invocation_start <= 0 &&
++                                llama_memory_can_shift(llama_get_memory(ctx_tgt))) {
++                                const llama_memory_t mem = llama_get_memory(ctx_tgt);
++                                const server_slot * best_other = nullptr;
++                                int32_t best_common = 0;
++
++                                for (const auto & other : slots) {
++                                    if (other.id == slot.id || other.prompt.n_tokens() == 0 ||
++                                        other.prompt.tokens.has_mtmd || other.alora_invocation_start > 0 ||
++                                        other.prompt.tokens.pos_next() != other.prompt.n_tokens()) {
++                                        continue;
++                                    }
++
++                                    if (other.task == nullptr || other.task->type != SERVER_TASK_TYPE_COMPLETION ||
++                                        (other.state != SLOT_STATE_GENERATING && other.state != SLOT_STATE_PROCESSING_PROMPT &&
++                                         other.state != SLOT_STATE_DONE_PROMPT)) {
++                                        continue;
++                                    }
++
++                                    const llama_pos p_min = llama_memory_seq_pos_min(mem, other.id);
++                                    const llama_pos p_max = llama_memory_seq_pos_max(mem, other.id);
++                                    if (p_min != 0 || p_max < 0) {
++                                        continue;
++                                    }
++
++                                    const int32_t common = std::min({
++                                        (int32_t) other.prompt.tokens.get_common_prefix(input_tokens),
++                                        (int32_t) p_max + 1,
++                                        (int32_t) slot.task->n_tokens() - 1,
++                                    });
++                                    if (common >= 4 && common > best_common) {
++                                        best_other = &other;
++                                        best_common = common;
++                                    }
++                                }
++
++                                if (best_other != nullptr) {
++                                    // With a unified KV cache, seq_cp shares the cells without copying their data.
++                                    slot.mem.seq_rm(slot.id, -1, -1);
++                                    slot.mem.seq_cp(best_other->id, slot.id, 0, best_common);
++
++                                    slot.prompt.tokens = best_other->prompt.tokens.clone();
++                                    slot.prompt.tokens.keep_first(best_common);
++                                    slot.prompt.checkpoints.clear();
++
++                                    n_past = best_common;
++                                }
++                            }
+                         }
+ 
+                         // [TAG_PROMPT_LOGITS]

@@ -99,7 +99,7 @@ const AMD_VENDOR_PATTERN = /^(?:amd|ati)$/i;
 const AMD_ARCHITECTURE_PATTERN = /^(?:gcn-|rdna-|gfx)/i;
 
 /**
- * Mirrors the wasm vendor gate (wllama patch 0015): AMD/ATI adapters, the wave64
+ * Mirrors the wasm vendor gate (wllama patch 0033): AMD/ATI adapters, the wave64
  * hardware whose subgroup shuffles have miscompiled, take the v1.3.0-safe kernels
  * (tile-shader decode, logits readback, no masked-tile skip). NVIDIA, Apple, Intel,
  * and unknown vendors keep the fast paths of main. The correctness probe inside the

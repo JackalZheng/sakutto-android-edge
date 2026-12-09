@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { buildTranslationPrompt } from '@sakutto/core/engine/prompt/pfml3';
 import { warmup } from '@/engine/offscreen/host';
@@ -9,16 +9,15 @@ const RUNTIME_SOURCE = readFileSync(
   new URL('../packages/runtime-wllama/src/runtime.ts', import.meta.url),
   'utf8',
 );
-function optionalPatch(name: string): string | null {
-  const url = new URL(`../scripts/wllama/patches/${name}`, import.meta.url);
-  // Upstream 0009-0022 are deleted on purpose and return later as 0027-0040.
-  return existsSync(url) ? readFileSync(url, 'utf8') : null;
+
+function readPatch(name: string): string {
+  return readFileSync(new URL(`../scripts/wllama/patches/${name}`, import.meta.url), 'utf8');
 }
 
-const PATCH_0015 = optionalPatch('0015-webgpu-wave64-vendor-gate.patch');
-const PATCH_0016 = optionalPatch('0016-webgpu-masked-tile-skip-vendor-gate.patch');
-const PATCH_0010 = optionalPatch('0010-webgpu-mat-vec-workgroup.patch');
-const PATCH_0014 = optionalPatch('0014-webgpu-flash-attn-skip-masked-tiles.patch');
+const PATCH_0033 = readPatch('0033-upstream-webgpu-wave64-vendor-gate.patch');
+const PATCH_0034 = readPatch('0034-upstream-webgpu-masked-tile-skip-vendor-gate.patch');
+const PATCH_0028 = readPatch('0028-upstream-webgpu-mat-vec-workgroup.patch');
+const PATCH_0032 = readPatch('0032-upstream-webgpu-flash-attn-skip-masked-tiles.patch');
 
 /**
  * The exact prompt the v1.3.0 warm-up built for a ja target. AMD/ATI WebGPU must keep
@@ -70,23 +69,21 @@ describe('v1.3.0 WebGPU inference parity on AMD/ATI adapters', () => {
   });
 
   it('gates the wave64-risk kernel paths so AMD keeps the v1.3.0 shaders', () => {
-    // 0015: vec flash-attn off and the GPU argmax off for AMD/ATI adapters only.
-    if (PATCH_0015 && PATCH_0016 && PATCH_0014 && PATCH_0010) {
-      expect(PATCH_0015).toContain('ggml_webgpu_adapter_is_amd(ctx->webgpu_global_ctx->vendor');
-      expect(PATCH_0015).toContain('!ggml_backend_webgpu_dev_is_amd(model.dev_output())');
-      // 0016: the masked-tile skip needs its define, and the define is off AMD only.
-      expect(PATCH_0016).toContain('#if defined(MASK) && defined(SKIP_MASKED_TILES)');
-      expect(PATCH_0016).toContain(
-        '!ggml_webgpu_adapter_is_amd(context.vendor, context.architecture)',
-      );
-      expect(PATCH_0016).toContain('defines.push_back("SKIP_MASKED_TILES");');
-      // 0014 keeps a no-skip fallback branch, and 0016 routes AMD into it: each tile
-      // staged and scored, a row bounded only by its own row_active, the v1.3.0 decode.
-      expect(PATCH_0014).toContain('+        let live_row = row_active;');
-      expect(PATCH_0014).toContain('+        let live_tile = true;');
-      // 0010 already keeps the smaller mat-vec workgroup off other vendors.
-      expect(PATCH_0010).toContain('context.vendor == "nvidia"');
-    }
+    // 0033: vec flash-attn off and the GPU argmax off for AMD/ATI adapters only.
+    expect(PATCH_0033).toContain('ggml_webgpu_adapter_is_amd(ctx->webgpu_global_ctx->vendor');
+    expect(PATCH_0033).toContain('!ggml_backend_webgpu_dev_is_amd(model.dev_output())');
+    // 0034: the masked-tile skip needs its define, and the define is off AMD only.
+    expect(PATCH_0034).toContain('#if defined(MASK) && defined(SKIP_MASKED_TILES)');
+    expect(PATCH_0034).toContain(
+      '!ggml_webgpu_adapter_is_amd(context.vendor, context.architecture)',
+    );
+    expect(PATCH_0034).toContain('defines.push_back("SKIP_MASKED_TILES");');
+    // 0032 keeps a no-skip fallback branch, and 0034 routes AMD into it: each tile
+    // staged and scored, a row bounded only by its own row_active, the v1.3.0 decode.
+    expect(PATCH_0032).toContain('+        let live_row = row_active;');
+    expect(PATCH_0032).toContain('+        let live_tile = true;');
+    // 0028 already keeps the smaller mat-vec workgroup off other vendors.
+    expect(PATCH_0028).toContain('context.vendor == "nvidia"');
 
     // The TypeScript mirror agrees on which vendors take the safe path.
     expect(amdWave64SafePath('amd')).toBe(true);

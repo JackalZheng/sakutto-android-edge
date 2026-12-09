@@ -151,8 +151,8 @@ after the ramp. Once the small foreground batch finishes, the hold lifts for the
 period. Free-slot refill then avoids waiting for the longest job in a wave before starting more
 work.
 
-This refill path requires `0013-get-result-pending-first.patch` and
-`0014-webgpu-flash-attn-skip-masked-tiles.patch` in addition to `0005`. The first returns a waiting
+This refill path requires `0031-upstream-get-result-pending-first.patch` and
+`0032-upstream-webgpu-flash-attn-skip-masked-tiles.patch` in addition to `0005`. The first returns a waiting
 result before decoding another step; the second skips fully masked flash-attention tiles. Together
 they let a prompt join the running sequences at a cost of about one step. See
 `refillsFreeSlots` in `src/engine/in-browser/backend.ts`.
@@ -282,7 +282,7 @@ failure after a device exists, is still possible for issue #48.
 
 ## Wide subgroups and flash-attn vec
 
-`0009-webgpu-wave64-flash-attn.patch` is aimed at a Radeon iGPU of the Vega
+`0027-upstream-webgpu-wave64-flash-attn.patch` is aimed at a Radeon iGPU of the Vega
 generation (GCN, 64-lane wavefronts). It has not been run on that GPU. What
 follows is what the pinned shaders do, and what this tree changed.
 
@@ -359,7 +359,7 @@ length cutoff and is left alone.
 
 ## The mat-vec workgroup size
 
-`0010-webgpu-mat-vec-workgroup.patch` changes how many threads the k-quant integer mat-vec shader
+`0028-upstream-webgpu-mat-vec-workgroup.patch` changes how many threads the k-quant integer mat-vec shader
 starts. Patch `0004` sends batched decodes through that shader.
 
 The shader runs in workgroups of 256 threads, and a thread reads 16 values of a row. A row of K
@@ -392,7 +392,7 @@ types.
 
 ### Measurements (2026-11-16)
 
-RTX 4090, subgroup size 32. Both builds are this tree's patched sources, with and without `0010`.
+RTX 4090, subgroup size 32. Both builds are this tree's patched sources, with and without `0028`.
 
 The translations are the same text. `long-article` was translated in a bare wllama page
 (Chromium 156), two to four rounds per build, and each round was compared with the same round of
@@ -445,7 +445,7 @@ page and the next two on WebGPU (two runs each).
 
 ## The greedy sampling path
 
-`0011-greedy-sample-scan.patch` changes `llama.cpp/common/sampling.cpp`. It is CPU work between
+`0029-upstream-greedy-sample-scan.patch` changes `llama.cpp/common/sampling.cpp`. It is CPU work between
 two decode steps, so it does not depend on the GPU.
 
 Sakutto sends `temperature: 0`. llama.cpp then ends the sampler chain in its greedy sampler, and no
@@ -478,25 +478,25 @@ partial sort is not specified.
 
 ### Measurements (2026-11-16)
 
-RTX 4090. The builds are this tree's patched sources with `0011` alone, with `0010` alone, with
+RTX 4090. The builds are this tree's patched sources with `0029` alone, with `0028` alone, with
 both, and with neither.
 
 The sampler took 0.07 ms per token after the change, with sixteen and with four slots.
 
-The translations are the same text. With the same round-by-round comparison as for `0010`, all 44
+The translations are the same text. With the same round-by-round comparison as for `0028`, all 44
 blocks of `long-article` matched with sixteen, four and one slot, for the 0.8B and the 2B model,
 with the `subgroups` feature hidden, and with the model on the CPU. Requests that must keep the old
 path also gave the same text as before: a temperature of 0.7 with a seed, `n_probs`, and a
 temperature of 0.7 ahead of `top_k: 1`.
 
-In the bare wllama page with sixteen slots, `long-article` went from 2.23 s to 2.09 s with `0011`
+In the bare wllama page with sixteen slots, `long-article` went from 2.23 s to 2.09 s with `0029`
 alone (−6.1%) and from 2.25 s to 1.79 s with both patches (−20.0%), the faster build in all sixteen
 alternated pairs each time.
 
 `pages-run.ts --mode live --tier g` (Chromium 158, 0.8B, extension v1.6.1), the same run as the
-table for `0010`:
+table for `0028`:
 
-| Page                             | Before (ms) | `0011` (ms) | Change | Both (ms) | Change |
+| Page                             | Before (ms) | `0029` (ms) | Change | Both (ms) | Change |
 | -------------------------------- | ----------: | ----------: | -----: | --------: | -----: |
 | `long-article`                   |        2700 |        2513 |  −6.9% |      2214 | −18.0% |
 | `first-paragraph-then-long-tail` |        2213 |        2076 |  −6.2% |      1850 | −16.4% |
@@ -507,7 +507,7 @@ table for `0010`:
 | `headline-in-header`             |        1926 |        1788 |  −7.1% |      1626 | −15.6% |
 | `late-mount-spa`                 |        2013 |        1988 |  −1.2% |      1950 |  −3.1% |
 
-For `0011` alone the changes under 5% are too small for this bench to call, although each page was
+For `0029` alone the changes under 5% are too small for this bench to call, although each page was
 below the unpatched build in all three launches.
 
 With the browser's GPU process crashed in the middle of `long-article`, the build with both
@@ -517,22 +517,22 @@ patches finished that page and the next two on WebGPU, as the unpatched build di
 
 - Any other machine. The saving is CPU time per token, so it should not depend on the GPU, but
   only this PC was timed.
-- A gain on the CPU tier. One page on the CPU took 32.9 s without and 30.4 s with `0011`, and with
-  `0010` also applied 30.5 s without and 30.6 s with it, one run each. That shows nothing either
+- A gain on the CPU tier. One page on the CPU took 32.9 s without and 30.4 s with `0029`, and with
+  `0028` also applied 30.5 s without and 30.6 s with it, one run each. That shows nothing either
   way.
 - Speculative decoding. It reads the candidate list after sampling, and on this path the list
   holds only the chosen token. Sakutto passes no draft model, and the sampler of a draft keeps ten
   candidates, so it does not take this path. That is from reading the code, not from a run.
-- The compat build, the Docker build and Firefox, as for `0010`.
+- The compat build, the Docker build and Firefox, as for `0028`.
 
 ## Reading back the chosen token
 
-`0012-backend-argmax.patch` changes what a decode brings back from the GPU when every sequence
-samples greedily. It builds on `0011`.
+`0030-upstream-backend-argmax.patch` changes what a decode brings back from the GPU when every sequence
+samples greedily. It builds on `0029`.
 
 A decode ends with the logits of every sequence in a GPU buffer, and llama.cpp copies them to the
 CPU: 107520 floats, 430 kB, for each sequence of PLaMo 3 Translate. With sixteen sequences that is
-6.9 MB for every token step, and the greedy path of `0011` then scans each row for one index.
+6.9 MB for every token step, and the greedy path of `0029` then scans each row for one index.
 
 ### What the patch changes
 
@@ -541,7 +541,7 @@ one token id per sequence. `llama_get_argmax_ith()` returns it, and `common_samp
 there before it scans the logits.
 
 The server sets it before every decode, and only when each slot that is processing would take the
-largest logit: the test of `0011` on the slot's sampler, a task that samples at all, and no draft
+largest logit: the test of `0029` on the slot's sampler, a task that samples at all, and no draft
 model. One slot that needs its logits switches the whole decode back, because the logits of a
 decode are one tensor. A graph built for one setting is not reused for the other.
 
@@ -554,30 +554,30 @@ the value never left the GPU.
 
 The WebGPU backend already had an argmax shader, which this model's graph did not use. It
 returned the highest index among equal values, and -1 for a row with no value above -1e9. It now
-returns the lowest index among equal values, as the scan of `0011` does, and 0 instead of -1. On
+returns the lowest index among equal values, as the scan of `0029` does, and 0 instead of -1. On
 another backend the choice among equal logits is that backend's.
 
 ### Measurements (2026-11-17)
 
-RTX 4090. The builds are this tree's patched sources up to `0009`, `0011`, `0012` and `0013`.
+RTX 4090. The builds are this tree's patched sources up to `0027`, `0029`, `0030` and `0031`.
 
 The translations are the same text. In a bare wllama page (Chromium 156) `long-article` was
 translated one to four rounds per build, and each round was compared with the same round of the
-unpatched build. With `0010` to `0013` applied all 44 blocks matched with sixteen, four and one
+unpatched build. With `0028` to `0031` applied all 44 blocks matched with sixteen, four and one
 slot, for the 0.8B and the 2B model, with the `subgroups` feature hidden, with the model on the
 CPU, and for requests that keep their logits: `n_probs`, a temperature of 0.7 with a seed, and
 the same ahead of `top_k: 1`. In the extension the eight bench pages gave the same 262 blocks as
 the unpatched build, in two passes over the pages and in two launches of each build.
 
 In the bare page with sixteen slots `long-article` went from 1.79 s to 1.54 s against the build
-with `0010` and `0011` (−14.2%), and from 2.22 s to 1.53 s against the unpatched build (−31.1%),
-the faster build in all sixteen alternated pairs each time. `0013` is 0.02 s of that.
+with `0028` and `0029` (−14.2%), and from 2.22 s to 1.53 s against the unpatched build (−31.1%),
+the faster build in all sixteen alternated pairs each time. `0031` is 0.02 s of that.
 
 `pages-run.ts --mode live --tier g` (Chromium 158, 0.8B, extension v1.6.2), the builds alternated
 over three launches each, medians of the six samples that are not the first of a launch. "All
-four" is `0010` to `0013`:
+four" is `0028` to `0031`:
 
-| Page                             | Unpatched (ms) | `0010` + `0011` (ms) | All four (ms) | From `0011` | From unpatched |
+| Page                             | Unpatched (ms) | `0028` + `0029` (ms) | All four (ms) | From `0029` | From unpatched |
 | -------------------------------- | -------------: | -------------------: | ------------: | ----------: | -------------: |
 | `long-article`                   |           2675 |                 2250 |          2014 |      −10.5% |         −24.7% |
 | `first-paragraph-then-long-tail` |           2213 |                 1850 |          1676 |       −9.4% |         −24.2% |
@@ -588,12 +588,12 @@ four" is `0010` to `0013`:
 | `headline-in-header`             |           1912 |                 1638 |          1538 |       −6.1% |         −19.6% |
 | `late-mount-spa`                 |           2001 |                 1951 |          1926 |       −1.3% |          −3.7% |
 
-`long-article` on its own, twelve such samples per build: 2476 ms unpatched, 2026 ms with `0010`
-and `0011`, 1801 ms with `0012` added, and 1801 ms with all four.
+`long-article` on its own, twelve such samples per build: 2476 ms unpatched, 2026 ms with `0028`
+and `0029`, 1801 ms with `0030` added, and 1801 ms with all four.
 
 The argmax pipeline is one more to create. The warm-up after a model load took 300 ms with all
-four patches and 293 ms without `0012` and `0013` (medians of three loads; 143 ms unpatched, see
-`0010`).
+four patches and 293 ms without `0030` and `0031` (medians of three loads; 143 ms unpatched, see
+`0028`).
 
 With the browser's GPU process crashed in the middle of `long-article`, the build with all four
 patches finished that page and the next two on WebGPU, as the unpatched build did (two runs
@@ -601,13 +601,13 @@ each).
 
 ### What was not measured
 
-- Any GPU other than the RTX 4090, the Docker build and Firefox, as for `0010`.
+- Any GPU other than the RTX 4090, the Docker build and Firefox, as for `0028`.
 - Two tokens with exactly the same largest logit. The shader's order was read, not provoked.
 - A backend other than WebGPU. The patch is not specific to it, but this build has no other.
 
 ## Results that are already waiting
 
-`0013-get-result-pending-first.patch` changes `get_result` in `cpp/wllama-context.h`, the action
+`0031-upstream-get-result-pending-first.patch` changes `get_result` in `cpp/wllama-context.h`, the action
 wllama's JS calls in a loop to stream a completion.
 
 Each call ran the server loop once, which decodes one token for every slot, and then returned at
@@ -630,17 +630,17 @@ as before. What changes is when each result is seen.
 RTX 4090, the same builds and pages as above.
 
 The extension starts its requests in groups and waits for a whole group. There `long-article`
-took 1801 ms with and without `0013`, and its first visible text came at 151 ms instead of 176 ms
+took 1801 ms with and without `0031`, and its first visible text came at 151 ms instead of 176 ms
 (medians of twelve samples each).
 
 In the bare page, with each request started as soon as another had ended, sixteen at a time,
-`long-article` took 2.97 s to 3.06 s without `0013` and 1.43 s to 1.46 s with it (two warm rounds
+`long-article` took 2.97 s to 3.06 s without `0031` and 1.43 s to 1.46 s with it (two warm rounds
 each).
 
 The patch does not change what a decode computes. Where it changes the moment a caller starts its
 next request, the requests share decode steps differently, and a few blocks come out in other
 words, as they do between two rounds of one build. In the bare-page run just described, 5 to 7 of
-the 44 blocks differed from the build without `0013`. In the extension's own order the texts did
+the 44 blocks differed from the build without `0031`. In the extension's own order the texts did
 not change: the 262 blocks of the eight pages matched the unpatched build.
 
 ### What was not measured
@@ -651,7 +651,7 @@ not change: the 262 blocks of the eight pages matched the unpatched build.
 
 ## Masked tiles in flash attention
 
-`0014-webgpu-flash-attn-skip-masked-tiles.patch` changes `flash_attn_tile.wgsl`, the flash
+`0032-upstream-webgpu-flash-attn-skip-masked-tiles.patch` changes `flash_attn_tile.wgsl`, the flash
 attention shader for batches of twenty tokens or more on a GPU with subgroups. Prompts are read
 on it. Smaller batches take the vec path described under "Wide subgroups and flash-attn vec".
 
@@ -678,10 +678,10 @@ the page was not slower (table below).
 
 ### Measurements (2026-11-17)
 
-RTX 4090. The builds are this tree's patched sources up to `0013` and up to `0014`.
+RTX 4090. The builds are this tree's patched sources up to `0031` and up to `0032`.
 
-The translations are the same text. With the round-by-round comparison used for `0012`, all 44
-blocks of `long-article` matched the build without `0014` with sixteen, four and one slot, for the
+The translations are the same text. With the round-by-round comparison used for `0030`, all 44
+blocks of `long-article` matched the build without `0032` with sixteen, four and one slot, for the
 0.8B and the 2B model, with the `subgroups` feature hidden, with `n_probs`, and in three orders
 of starting the requests: all sixteen together, in groups of 1, 4 and 16, and each as soon as
 another had ended. In the extension the 262 blocks of the eight bench pages matched the
@@ -705,7 +705,7 @@ shader for the whole cache. That is what the third row shows.
 `pages-run.ts --mode live --tier g` (Chromium 158, 0.8B, extension v1.6.2), the builds alternated
 over three launches each, medians of the six samples that are not the first of a launch:
 
-| Page                             | Unpatched (ms) | `0010` to `0013` (ms) | With `0014` (ms) | From `0013` | From unpatched |
+| Page                             | Unpatched (ms) | `0028` to `0031` (ms) | With `0032` (ms) | From `0031` | From unpatched |
 | -------------------------------- | -------------: | --------------------: | ---------------: | ----------: | -------------: |
 | `long-article`                   |           2689 |                  2051 |             1876 |       −8.6% |         −30.3% |
 | `first-paragraph-then-long-tail` |           2200 |                  1676 |             1589 |       −5.2% |         −27.8% |
@@ -716,13 +716,13 @@ over three launches each, medians of the six samples that are not the first of a
 | `headline-in-header`             |           1901 |                  1514 |             1426 |       −5.7% |         −25.0% |
 | `late-mount-spa`                 |           2001 |                  1913 |             1901 |       −0.6% |          −5.0% |
 
-`long-article` on its own, twelve such samples per build: 2451 ms unpatched, 1802 ms with `0010`
-to `0013`, 1688 ms with `0014`.
+`long-article` on its own, twelve such samples per build: 2451 ms unpatched, 1802 ms with `0028`
+to `0031`, 1688 ms with `0032`.
 
 The patch adds no pipeline. The warm-up after a model load took 311 ms with it and 301 ms
 without (medians of three loads).
 
-With the browser's GPU process crashed in the middle of `long-article`, the build with `0014`
+With the browser's GPU process crashed in the middle of `long-article`, the build with `0032`
 finished that page and the next two on WebGPU (two runs).
 
 ### What was not measured
@@ -732,11 +732,11 @@ finished that page and the next two on WebGPU (two runs).
 - A model with another kind of mask. The ones llama.cpp builds for this model hold 0 and -inf.
 - K or V that are not finite. A masked cell holding infinity or NaN used to turn its row into
   NaN, and in a skipped tile it no longer does.
-- The Docker build and Firefox, as for `0010`.
+- The Docker build and Firefox, as for `0028`.
 
 ## The tokenizer tables
 
-`0017-plamo-tokenizer-table-build.patch` changes `llm_tokenizer_plamo2::build()` in
+`0035-upstream-plamo-tokenizer-table-build.patch` changes `llm_tokenizer_plamo2::build()` in
 `llama.cpp/src/llama-vocab.cpp`. It is CPU work while the model loads, so it does not depend on
 the GPU.
 
@@ -786,8 +786,8 @@ surrogates, bytes that are not UTF-8).
 
 Core i9-14900KF and RTX 4090. About two thirds of the cores were busy with other work during all
 of this, so the times vary from run to run; each line gives the median and the range. The builds
-are this tree's patched sources with and without `0017`, compiled with the local emsdk 4.0.20 and
-the flags of the Docker recipe. The build without `0017` loaded as fast as the published v1.10.1
+are this tree's patched sources with and without `0035`, compiled with the local emsdk 4.0.20 and
+the flags of the Docker recipe. The build without `0035` loaded as fast as the published v1.10.1
 runtime (2908 ms and 2927 ms in the extension) and gave the same texts.
 
 `build()` alone, as wasm64 under Node, eight alternated rounds: 0.81 s to 1.12 s before, 0.28 s
@@ -830,7 +830,7 @@ build is left out: it returned in 85 ms because the model had not been released.
 
 ## A token that is not whole UTF-8
 
-`0018-result-json-invalid-utf8.patch` changes one line of `get_result` in
+`0036-upstream-result-json-invalid-utf8.patch` changes one line of `get_result` in
 `cpp/wllama-context.h`.
 
 PLaMo writes text its vocabulary does not hold as single bytes, so one token can be one byte of
@@ -851,7 +851,7 @@ GPU, reloads the model and sends the same text again.
 ### Measurements (2026-12-01)
 
 Windows 11, Chromium 159, RTX 4090, the extension with the 0.8B model, sixteen WebGPU sequences.
-The builds are this tree's patched sources up to `0017` and up to `0018`, compiled with the
+The builds are this tree's patched sources up to `0035` and up to `0036`, compiled with the
 local emsdk 4.0.20 and the flags of the Docker recipe.
 
 - One paragraph of the Hindi Wikipedia article on Earth, translated to Japanese. Its unit
@@ -870,7 +870,7 @@ local emsdk 4.0.20 and the flags of the Docker recipe.
 
 ## Shared prompt prefixes in unified KV
 
-`0019-webgpu-shared-prefix-kv.patch` changes `llama.cpp/tools/server/server-context.cpp`.
+`0037-upstream-webgpu-shared-prefix-kv.patch` changes `llama.cpp/tools/server/server-context.cpp`.
 
 Multi-slot translation sends the same PFML3 header in every request. Patch 0005 turns the
 server prompt cache off because restoring it reads KV cells back from WebGPU, so without this

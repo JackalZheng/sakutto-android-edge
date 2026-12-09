@@ -1,15 +1,15 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { amdWave64SafePath, diagnosticFromAdapter } from '@/shared/webgpu-adapter';
 
-// The wasm gate is patch 0015; these assertions keep the TypeScript mirror honest.
-// That patch is deleted until it returns as 0027+ on this fork's llama.cpp pin.
-const PATCH_URL = new URL(
-  '../scripts/wllama/patches/0015-webgpu-wave64-vendor-gate.patch',
-  import.meta.url,
+// The wasm gate is patch 0033; these assertions keep the TypeScript mirror honest.
+const PATCH = readFileSync(
+  new URL(
+    '../scripts/wllama/patches/0033-upstream-webgpu-wave64-vendor-gate.patch',
+    import.meta.url,
+  ),
+  'utf8',
 );
-const HAS_WAVE64_VENDOR_PATCH = existsSync(PATCH_URL);
-const PATCH = HAS_WAVE64_VENDOR_PATCH ? readFileSync(PATCH_URL, 'utf8') : '';
 
 function adapter(
   overrides: {
@@ -40,7 +40,7 @@ function adapter(
   };
 }
 
-describe.skipIf(!HAS_WAVE64_VENDOR_PATCH)('WebGPU vendor gate for wave64 fast paths', () => {
+describe('WebGPU vendor gate for wave64 fast paths', () => {
   it('keeps a Vega iGPU that probes a 32-wide subgroup on the safe path', () => {
     // A Dawn D3D12 path can report 32 while the hardware runs wave64, so the vendor
     // gate must not depend on the probed width.
@@ -61,7 +61,7 @@ describe.skipIf(!HAS_WAVE64_VENDOR_PATCH)('WebGPU vendor gate for wave64 fast pa
     expect(diagnostic.subgroupMaxSize).toBe(64);
 
     expect(amdWave64SafePath(diagnostic.vendor)).toBe(true);
-    // The 0009 width gate stays in place; the vendor gate only removes the
+    // The 0027 width gate stays in place; the vendor gate only removes the
     // "a probed 32 keeps vec on" hole for the wave64 hardware.
     expect(PATCH).not.toContain('-        if (subgroup_size > 32u');
   });

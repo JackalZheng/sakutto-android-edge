@@ -1,9 +1,10 @@
 /**
- * The 0009 wave64 patch closes `ggml_webgpu_disable_subgroups` with an added
- * `}`, then inserts the f16/subgroup probe helpers. The original `}` after
- * those helpers ends `ggml_webgpu_probe_shuffle_down_wgsl`. `git apply --check`
- * cannot tell a stray file-scope brace from that shape, so the applied C++
- * is brace-balanced here. CI `--check` runs this after every patch apply.
+ * The 0027 wave64 patch closes `ggml_webgpu_disable_subgroups` with an added
+ * `}`, then inserts the f16/subgroup probe helpers and the Adreno exemption
+ * helper. The original `}` after those helpers ends
+ * `ggml_webgpu_sakutto_keep_adreno_flash_attn`. `git apply --check` cannot
+ * tell a stray file-scope brace from that shape, so the applied C++ is
+ * brace-balanced here. CI `--check` runs this after every patch apply.
  */
 export function assertWave64ProbePlacement(cpp: string): void {
   const disable = cpp.indexOf('ggml_webgpu_disable_subgroups');

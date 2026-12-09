@@ -1,0 +1,85 @@
+Upstream Sakutto wllama patch 0010-webgpu-mat-vec-workgroup.patch (jammaru/sakutto @4132e4b), ported onto our
+llama.cpp pin d7d1b632 and our patches 0001-0026 for Sakutto for Android Edge 1.4.0.
+Adreno/Qualcomm defaults from our patches keep precedence.
+
+diff --git a/llama.cpp/ggml/src/ggml-webgpu/ggml-webgpu-shader-lib.hpp b/llama.cpp/ggml/src/ggml-webgpu/ggml-webgpu-shader-lib.hpp
+index ea7251b..0a6712a 100644
+--- a/llama.cpp/ggml/src/ggml-webgpu/ggml-webgpu-shader-lib.hpp
++++ b/llama.cpp/ggml/src/ggml-webgpu/ggml-webgpu-shader-lib.hpp
+@@ -1038,11 +1038,13 @@ struct ggml_webgpu_mul_mat_vec_pipeline_key {
+     bool      src_overlap;
+     bool      sakutto_q4v2     = false;
+     bool      sakutto_q4v2_glu = false;
++    uint32_t  wg_size;
+ 
+     bool operator==(const ggml_webgpu_mul_mat_vec_pipeline_key & other) const {
+         return src0_type == other.src0_type && src1_type == other.src1_type && vectorized == other.vectorized &&
+                num_cols == other.num_cols && use_mmvq == other.use_mmvq && src_overlap == other.src_overlap &&
+-               sakutto_q4v2 == other.sakutto_q4v2 && sakutto_q4v2_glu == other.sakutto_q4v2_glu;
++               sakutto_q4v2 == other.sakutto_q4v2 && sakutto_q4v2_glu == other.sakutto_q4v2_glu &&
++               wg_size == other.wg_size;
+     }
+ };
+ 
+@@ -1057,6 +1059,7 @@ struct ggml_webgpu_mul_mat_vec_pipeline_key_hash {
+         ggml_webgpu_hash_combine(seed, key.src_overlap);
+         ggml_webgpu_hash_combine(seed, key.sakutto_q4v2);
+         ggml_webgpu_hash_combine(seed, key.sakutto_q4v2_glu);
++        ggml_webgpu_hash_combine(seed, key.wg_size);
+         return seed;
+     }
+ };
+@@ -2243,6 +2246,22 @@ class ggml_webgpu_shader_lib {
+         key.src_overlap = src_overlap;
+         key.sakutto_q4v2     = context.sakutto_q4v2;
+         key.sakutto_q4v2_glu = context.sakutto_q4v2 && context.sakutto_q4v2_glu;
++        key.wg_size          = WEBGPU_MUL_MAT_VEC_WG_SIZE;
++        // A k-quant thread reads 16 values of the row, so a row of K values has work for K / 16 threads.
++        // The other threads only join the reduction. Do not start them. The sums keep their order.
++        // Only with the subgroup reduction: the workgroup reduction folds in halves and needs a power of two.
++        // Measured on NVIDIA with Q4_K and Q6_K only, so only these get the smaller workgroup.
++        // Adreno does not take this path (no subgroups, vendor is not nvidia). Its workgroup size
++        // is ggml_webgpu_sakutto_mv_wg_size, applied below, and that wins over this default.
++        if (key.use_mmvq && context.supports_subgroups && context.vendor == "nvidia" &&
++            (key.src0_type == GGML_TYPE_Q4_K || key.src0_type == GGML_TYPE_Q6_K)) {
++            const uint32_t sg      = std::max<uint32_t>(context.max_subgroup_size, 16);
++            const uint32_t threads = (uint32_t) (context.src0->ne[0] / 16);
++            key.wg_size            = std::min<uint32_t>(key.wg_size, (threads + sg - 1) / sg * sg);
++        }
++        if (!key.use_mmvq && ggml_webgpu_sakutto_mv_wg_size != 0) {
++            key.wg_size = ggml_webgpu_sakutto_mv_wg_size;
++        }
+ 
+         auto it = mul_mat_vec_pipelines.find(key);
+         if (it != mul_mat_vec_pipelines.end()) {
+@@ -2381,7 +2400,7 @@ class ggml_webgpu_shader_lib {
+         // VEC/SCALAR controls
+         defines.push_back(key.vectorized ? "VEC" : "SCALAR");
+ 
+-        uint32_t wg_size        = WEBGPU_MUL_MAT_VEC_WG_SIZE;
++        uint32_t wg_size        = key.wg_size;
+         uint32_t outputs_per_wg = WEBGPU_MUL_MAT_VEC_FLOAT_OUTPUTS_PER_WG;
+ 
+         if (key.src0_type == GGML_TYPE_Q1_0) {
+@@ -2395,15 +2414,12 @@ class ggml_webgpu_shader_lib {
+         if (key.use_mmvq) {
+             defines.push_back("MMVQ");
+             defines.push_back("Q8_1_T");
+-        } else {
+-            if (ggml_webgpu_sakutto_mv_wg_size != 0) {
+-                wg_size = ggml_webgpu_sakutto_mv_wg_size;
+-                variant += "_wg" + std::to_string(wg_size);
+-            }
+-            if (ggml_webgpu_sakutto_mv_outputs_per_wg != 0) {
+-                outputs_per_wg = ggml_webgpu_sakutto_mv_outputs_per_wg;
+-                variant += "_o" + std::to_string(outputs_per_wg);
+-            }
++        } else if (ggml_webgpu_sakutto_mv_outputs_per_wg != 0) {
++            outputs_per_wg = ggml_webgpu_sakutto_mv_outputs_per_wg;
++            variant += "_o" + std::to_string(outputs_per_wg);
++        }
++        if (wg_size != WEBGPU_MUL_MAT_VEC_WG_SIZE) {
++            variant += "_wg" + std::to_string(wg_size);
+         }
+ 
+         if (key.src_overlap) {
