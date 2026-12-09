@@ -9,6 +9,7 @@ Release sections are added by `pnpm release`. Each section lists commit subjects
 - Syncs upstream jammaru/sakutto v1.14.0 plus upstream main up to 4132e4b: seven-page settings, closable top bar, faster page translation, smoother long documents, PDF and caption fixes, YouTube caption fixes, an Ollama preset, GitHub PDF links, non-CJK fixes, WebGPU and CPU WASM speedups with 4-slot CPU decoding, GitHub comment-only translation, and cold-start improvements.
 - Keeps every Android Edge feature from 1.2.1 and 1.3.0 (touch UI, floating button, six on-device models, Adreno WebGPU profiles, Edge packaging).
 - Desktop Edge: the floating widget on every page switch (see below).
+- The floating button, the selection translate icon, and the input translation button are semi-transparent (60 %) until hovered, touched or focused, so they cover less of the page.
 
 ## [1.3.0] - 2026-11-24
 

@@ -1673,7 +1673,7 @@
     "message": "开启后，任何页面打开即可使用选中文本翻译"
   },
   "allSitesPermissionDenied": {
-    "message": "未授予所有网站的访问权限，此设置保持关闭。"
+    "message": "没有取得网站访问权限，所以这项保持关闭。想开启时，再点一次开关就可以。"
   },
   "allSitesPopupHint": {
     "message": "开启所有网站访问后，无需先打开此弹出窗口，每次都能使用划词翻译按钮和快捷键。"
@@ -2021,16 +2021,16 @@
     "message": "在手机 GPU 上使用 WebGPU 可能产生错误的翻译。如果出现乱码，Sakutto 会自动切回 CPU。"
   },
   "fabEverywhereSetting": {
-    "message": "在所有网站显示翻译按钮"
+    "message": "在所有网页显示悬浮翻译按钮"
   },
   "fabEverywhereSettingHelp": {
-    "message": "按钮需要所有网站的访问权限，只会询问一次。设为从不翻译的网站不会显示。"
+    "message": "开启时，Edge 会请你允许“读取和更改你在所有网站上的数据”，这样按钮才能出现在每个网页上。你可以随时关闭，也能在 Edge 的扩展程序设置中移除这项权限。"
   },
   "fabEverywhereGrant": {
     "message": "允许在所有网站显示翻译按钮"
   },
   "fabEverywhereGrantFailed": {
-    "message": "未获得网站访问权限。按钮只会出现在你打开过 Sakutto 的页面。"
+    "message": "没有取得网站访问权限，所以这项保持关闭。想开启时，再点一次开关就可以。"
   },
   "openGpuHarness": {
     "message": "打开 GPU 测试工具"
@@ -2142,5 +2142,11 @@
   },
   "tierLargeModelCpuMobile": {
     "message": "当前模型超过 1 GB：手机上即使选择 WebGPU 也会以 CPU 运行。GPU 内存与页面共用，这些模型用 WebGPU 加载时页面会被关闭。PLaMo 3 0.8B 等较小的模型仍会使用 WebGPU。"
+  },
+  "fabEverywhereNeedsAbove": {
+    "message": "需要先开启上一项"
+  },
+  "allSitesPermissionRemoved": {
+    "message": "网站访问权限已在 Edge 设置中移除，这项已自动关闭。"
   }
 }

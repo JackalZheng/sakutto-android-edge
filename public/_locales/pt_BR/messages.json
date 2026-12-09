@@ -1673,7 +1673,7 @@
     "message": "Quando ativado, a tradução de seleção funciona em qualquer página assim que ela abre"
   },
   "allSitesPermissionDenied": {
-    "message": "O acesso a todos os sites não foi concedido, então isso permanece desativado."
+    "message": "Site access was not granted, so this stays off. To turn it on, click the switch again."
   },
   "allSitesPopupHint": {
     "message": "Ative o acesso a todos os sites para usar o botão de tradução de seleção e os atalhos em cada página sem abrir este pop-up antes."
@@ -2021,16 +2021,16 @@
     "message": "O WebGPU em GPUs de celular pode gerar traduções erradas. Se o texto sair ilegível, o Sakutto volta sozinho para a CPU."
   },
   "fabEverywhereSetting": {
-    "message": "Mostrar o botão de traduzir em todos os sites"
+    "message": "Show the floating translate button on every page"
   },
   "fabEverywhereSettingHelp": {
-    "message": "O botão precisa de acesso a todos os sites, pedido uma única vez. Sites definidos para nunca traduzir são ignorados."
+    "message": "When this is on, Edge asks you to allow it to read and change your data on all websites, so the button can appear on every page. You can turn this off at any time, and you can remove the permission in Edge’s extension settings."
   },
   "fabEverywhereGrant": {
     "message": "Permitir o botão de traduzir em todos os sites"
   },
   "fabEverywhereGrantFailed": {
-    "message": "O acesso aos sites não foi concedido. O botão só aparece nas páginas em que você abrir o Sakutto."
+    "message": "Site access was not granted, so this stays off. To turn it on, click the switch again."
   },
   "openGpuHarness": {
     "message": "Abrir o harness de GPU"
@@ -2142,5 +2142,11 @@
   },
   "tierLargeModelCpuMobile": {
     "message": "The current model is over 1 GB: on a phone it runs on the CPU even with WebGPU selected. GPU memory is shared with the page, and loading these models on WebGPU closed it. PLaMo 3 0.8B and the smaller models still use WebGPU."
+  },
+  "fabEverywhereNeedsAbove": {
+    "message": "Turn on the setting above first"
+  },
+  "allSitesPermissionRemoved": {
+    "message": "Site access was removed in Edge settings, so this has been turned off."
   }
 }

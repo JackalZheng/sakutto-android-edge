@@ -37,7 +37,7 @@
   import { ensureContentScript } from '@/shared/page-bridge';
   import { isAndroidEdgeRuntime } from '@/shared/mobile';
   import type { QualitySample } from '@/shared/quality';
-  import { DEFAULT_SETTINGS, type Settings } from '@/shared/settings';
+  import { DEFAULT_SETTINGS, fabEverywhereEnabled, type Settings } from '@/shared/settings';
   import { loadSettings, saveSettings, subscribeSettings } from '@/shared/storage';
   import { readFolderGrantPending } from '@/shared/folder-grant-pending';
   import {
@@ -320,10 +320,12 @@
   );
 
   async function grantAllSites() {
-    allSitesFailed = false;
-    allSites = await requestAllSitesAccess();
-    allSitesGranted = allSites;
-    allSitesFailed = !allSites;
+    // permissions.request has to be the first call in this click, with no await before it.
+    const granted = await requestAllSitesAccess();
+    allSites = granted;
+    allSitesGranted = granted;
+    allSitesFailed = !granted;
+    if (granted) await syncAllSitesContentScripts();
   }
 
   async function refreshSettings() {
@@ -1075,12 +1077,38 @@
               {t(pdfFailReason === 'file-denied' ? 'pdfFileAccessDenied' : 'pdfOpenFailed')}
             </p>
           {/if}
-          {#if androidEdge && settings?.fabEverywhere === true && allSites === false}
-            <button class="button secondary block" type="button" onclick={grantAllSites}>
+          {#if settings && fabEverywhereEnabled(settings, androidEdge) && allSites === false}
+            <button class="button secondary block grant" type="button" onclick={grantAllSites}>
               {t('fabEverywhereGrant')}
             </button>
             {#if allSitesFailed}
-              <p class="error" role="alert">{t('fabEverywhereGrantFailed')}</p>
+              <p class="status-hint" role="status">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <circle
+                    cx="12"
+                    cy="12"
+                    r="9"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.75"
+                  />
+                  <path
+                    d="M12 11v6"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.75"
+                    stroke-linecap="round"
+                  />
+                  <path
+                    d="M12 8h.01"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2.25"
+                    stroke-linecap="round"
+                  />
+                </svg>
+                <span>{t('fabEverywhereGrantFailed')}</span>
+              </p>
             {/if}
           {/if}
 
@@ -1283,11 +1311,17 @@
 </main>
 
 <style>
-  /* 340px wide; every state stays within the 600px height Chrome allows a popup. */
+  :global(html) {
+    width: min(100vw, 480px);
+  }
+
+  /* Fills the popup up to 480px so a phone does not letterbox a fixed 336px card. */
   .popup {
     display: grid;
     gap: 10px;
-    width: 340px;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 480px;
     padding: var(--space-4);
   }
 
@@ -1632,8 +1666,29 @@
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
     gap: var(--space-3);
-    min-height: 32px;
+    min-height: 48px;
     cursor: pointer;
+  }
+
+  .grant {
+    min-height: 48px;
+  }
+
+  .status-hint {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    margin: 0;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.45;
+  }
+
+  .status-hint svg {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    margin-top: 1px;
   }
 
   .host {

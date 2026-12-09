@@ -1,6 +1,12 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { shouldInjectOnLoad } from '@/background/page-actions';
-import { DEFAULT_SETTINGS, normalizeSettings } from '@/shared/settings';
+import {
+  DEFAULT_SETTINGS,
+  fabEverywhereEnabled,
+  normalizeSettings,
+  shouldMountFloatingButton,
+} from '@/shared/settings';
 
 const CONSENT = {
   license: 'plamo-community',
@@ -48,5 +54,78 @@ describe('floating button on every site', () => {
     expect(shouldInjectOnLoad({ rule: { auto: 'always' }, settings: null, touch: false })).toBe(
       true,
     );
+  });
+
+  it('keeps the desktop switch off unless the stored record turned it on', () => {
+    expect(DEFAULT_SETTINGS.fabEverywhereDesktop).toBe(false);
+    const stored = { ...DEFAULT_SETTINGS } as Record<string, unknown>;
+    delete stored.fabEverywhereDesktop;
+    expect(normalizeSettings(stored, 'en').fabEverywhereDesktop).toBe(false);
+    expect(normalizeSettings(stored, 'en').fabEverywhere).toBe(true);
+    expect(
+      normalizeSettings({ ...stored, fabEverywhereDesktop: true }, 'en').fabEverywhereDesktop,
+    ).toBe(true);
+    expect(fabEverywhereEnabled(DEFAULT_SETTINGS, true)).toBe(true);
+    expect(fabEverywhereEnabled(DEFAULT_SETTINGS, false)).toBe(false);
+    expect(fabEverywhereEnabled({ fabEverywhere: true, fabEverywhereDesktop: true }, false)).toBe(
+      true,
+    );
+    expect(fabEverywhereEnabled({ fabEverywhere: false, fabEverywhereDesktop: false }, true)).toBe(
+      false,
+    );
+  });
+
+  it('does not inject desktop pages from the Android load path, even with the desktop switch on', () => {
+    const settings = { fabEverywhere: true, fabEverywhereDesktop: true, consent: CONSENT };
+    expect(shouldInjectOnLoad({ rule: { auto: 'ask' }, settings, touch: false })).toBe(false);
+    expect(shouldMountFloatingButton(settings, false)).toBe(true);
+    expect(shouldMountFloatingButton({ ...settings, consent: null }, false)).toBe(false);
+    expect(shouldMountFloatingButton({ ...settings, fabEverywhereDesktop: false }, false)).toBe(
+      false,
+    );
+    expect(shouldMountFloatingButton(settings, true)).toBe(true);
+    expect(shouldMountFloatingButton({ ...settings, fabEverywhere: false }, true)).toBe(false);
+  });
+
+  it('does not revoke permission from the sub-switch, and denial is a status hint', () => {
+    const app = readFileSync(new URL('../src/entrypoints/options/App.svelte', import.meta.url), {
+      encoding: 'utf8',
+    });
+    const change = app.slice(
+      app.indexOf('function changeFabEverywhere'),
+      app.indexOf('let grantSeen'),
+    );
+    expect(change).toContain('updateSettings');
+    expect(change).not.toContain('permissions.remove');
+    expect(change).not.toContain('revokeAllSitesAccess');
+    expect(change).not.toContain('requestAllSitesAccess');
+    expect(change).not.toContain('permissions.request');
+
+    const allSites = readFileSync(
+      new URL('../src/entrypoints/options/AllSitesSetting.svelte', import.meta.url),
+      { encoding: 'utf8' },
+    );
+    expect(allSites).toContain('data-sakutto="all-sites-denied"');
+    expect(allSites).toContain('role="status"');
+    expect(allSites).not.toContain('role="alert"');
+    expect(allSites).not.toContain('setting-error');
+    expect(allSites).toContain('beginUserRevoke()');
+
+    const popup = readFileSync(new URL('../src/entrypoints/popup/App.svelte', import.meta.url), {
+      encoding: 'utf8',
+    });
+    const grant = popup.slice(
+      popup.indexOf('function grantAllSites'),
+      popup.indexOf('async function refreshSettings'),
+    );
+    const beforeRequest = grant
+      .slice(0, grant.indexOf('requestAllSitesAccess'))
+      .replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '')
+      .replace(/\bawait\s*$/, '');
+    expect(beforeRequest).not.toMatch(/\bawait\b/);
+    expect(grant).toContain('const granted = await requestAllSitesAccess()');
+    expect(popup).toContain('role="status"');
+    expect(popup).toContain("t('fabEverywhereGrantFailed')");
+    expect(popup).not.toContain('role="alert">{t(\'fabEverywhereGrantFailed\')}');
   });
 });

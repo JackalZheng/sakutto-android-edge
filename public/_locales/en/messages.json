@@ -1684,7 +1684,7 @@
     "description": "One-line explanation of the all-sites toggle."
   },
   "allSitesPermissionDenied": {
-    "message": "All-sites access was not granted, so this stays off.",
+    "message": "Site access was not granted, so this stays off. To turn it on, click the switch again.",
     "description": "Shown when the browser prompt for all-sites access is denied."
   },
   "allSitesPopupHint": {
@@ -2031,16 +2031,16 @@
     "message": "WebGPU on phone GPUs can produce wrong translations. If the text comes out garbled, Sakutto switches back to the CPU by itself."
   },
   "fabEverywhereSetting": {
-    "message": "Show the translate button on every site"
+    "message": "Show the floating translate button on every page"
   },
   "fabEverywhereSettingHelp": {
-    "message": "The button needs access to all sites, which is asked for once. Sites set to never translate are skipped."
+    "message": "When this is on, Edge asks you to allow it to read and change your data on all websites, so the button can appear on every page. You can turn this off at any time, and you can remove the permission in Edge’s extension settings."
   },
   "fabEverywhereGrant": {
     "message": "Allow the translate button on all sites"
   },
   "fabEverywhereGrantFailed": {
-    "message": "Site access was not granted. The button appears only on pages where you open Sakutto."
+    "message": "Site access was not granted, so this stays off. To turn it on, click the switch again."
   },
   "openGpuHarness": {
     "message": "Open GPU harness"
@@ -2156,5 +2156,13 @@
   "tierLargeModelCpuMobile": {
     "message": "The current model is over 1 GB: on a phone it runs on the CPU even with WebGPU selected. GPU memory is shared with the page, and loading these models on WebGPU closed it. PLaMo 3 0.8B and the smaller models still use WebGPU.",
     "description": "Engine settings, Edge for Android: the active model is over 1 GB and runs on the CPU."
+  },
+  "fabEverywhereNeedsAbove": {
+    "message": "Turn on the setting above first",
+    "description": "Shown on the floating-button sub-switch while all-sites access is off."
+  },
+  "allSitesPermissionRemoved": {
+    "message": "Site access was removed in Edge settings, so this has been turned off.",
+    "description": "Shown once when all-sites access is removed outside the extension."
   }
 }

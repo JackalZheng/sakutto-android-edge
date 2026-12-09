@@ -1673,7 +1673,7 @@
     "message": "Khi bật, tính năng dịch đoạn chọn hoạt động trên mọi trang ngay khi mở ra"
   },
   "allSitesPermissionDenied": {
-    "message": "Quyền truy cập mọi trang chưa được cấp nên lựa chọn này vẫn tắt."
+    "message": "Site access was not granted, so this stays off. To turn it on, click the switch again."
   },
   "allSitesPopupHint": {
     "message": "Bật quyền truy cập mọi trang để dùng nút dịch đoạn chọn và phím tắt trên mỗi trang mà không cần mở cửa sổ này trước."
@@ -2021,16 +2021,16 @@
     "message": "WebGPU trên GPU điện thoại có thể cho bản dịch sai. Nếu chữ bị lỗi, Sakutto sẽ tự chuyển về CPU."
   },
   "fabEverywhereSetting": {
-    "message": "Hiển thị nút dịch trên mọi trang web"
+    "message": "Show the floating translate button on every page"
   },
   "fabEverywhereSettingHelp": {
-    "message": "Nút cần quyền truy cập mọi trang web, chỉ hỏi một lần. Các trang được đặt là không bao giờ dịch sẽ bị bỏ qua."
+    "message": "When this is on, Edge asks you to allow it to read and change your data on all websites, so the button can appear on every page. You can turn this off at any time, and you can remove the permission in Edge’s extension settings."
   },
   "fabEverywhereGrant": {
     "message": "Cho phép nút dịch trên mọi trang web"
   },
   "fabEverywhereGrantFailed": {
-    "message": "Chưa được cấp quyền truy cập trang web. Nút chỉ hiện trên các trang mà bạn mở Sakutto."
+    "message": "Site access was not granted, so this stays off. To turn it on, click the switch again."
   },
   "openGpuHarness": {
     "message": "Mở công cụ kiểm tra GPU"
@@ -2142,5 +2142,11 @@
   },
   "tierLargeModelCpuMobile": {
     "message": "The current model is over 1 GB: on a phone it runs on the CPU even with WebGPU selected. GPU memory is shared with the page, and loading these models on WebGPU closed it. PLaMo 3 0.8B and the smaller models still use WebGPU."
+  },
+  "fabEverywhereNeedsAbove": {
+    "message": "Turn on the setting above first"
+  },
+  "allSitesPermissionRemoved": {
+    "message": "Site access was removed in Edge settings, so this has been turned off."
   }
 }

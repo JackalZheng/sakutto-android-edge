@@ -1,7 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import InfoIcon from '@lucide/svelte/icons/info';
   import { t } from '@/shared/i18n';
-  import { allSitesAccess, trackAllSitesAccess } from './all-sites-access.svelte';
+  import { allSitesAccess, beginUserRevoke, trackAllSitesAccess } from './all-sites-access.svelte';
   import {
     requestAllSitesAccess,
     revokeAllSitesAccess,
@@ -37,6 +38,9 @@
         return;
       }
       // Removes only the two broad origins; site, mail, caption, and local-server origins stay.
+      // Mark this as the reader's own uncheck before the await, so onRemoved does not also
+      // treat it as a removal from Edge's extension settings.
+      beginUserRevoke();
       await revokeAllSitesAccess();
       await syncAllSitesContentScripts();
       allSitesAccess.granted = false;
@@ -46,23 +50,25 @@
   onMount(trackAllSitesAccess);
 </script>
 
-<div class="setting" id="all-sites">
-  <label class="setting-text" for="all-sites-switch">
-    <span class="setting-label">{t('allSitesSetting')}</span>
+<label class="setting" id="all-sites">
+  <span class="setting-text">
+    <span class="setting-label" id="all-sites-label">{t('allSitesSetting')}</span>
     <span class="setting-desc">{t('allSitesSettingHelp')}</span>
-  </label>
+  </span>
   <input
     id="all-sites-switch"
     class="switch"
     type="checkbox"
     role="switch"
+    aria-labelledby="all-sites-label"
     data-sakutto="all-sites"
     checked={allSitesAccess.granted === true}
     onchange={setAllSites}
   />
-  {#if allSitesDenied}
-    <p class="setting-error" role="alert" data-sakutto="all-sites-denied">
-      {t('allSitesPermissionDenied')}
-    </p>
-  {/if}
-</div>
+</label>
+{#if allSitesDenied}
+  <p class="setting-status" role="status" data-sakutto="all-sites-denied">
+    <InfoIcon size={16} strokeWidth={1.75} />
+    <span>{t('allSitesPermissionDenied')}</span>
+  </p>
+{/if}

@@ -1673,7 +1673,7 @@
     "message": "Si está activado, la traducción de selección funciona en cualquier página en cuanto se abre"
   },
   "allSitesPermissionDenied": {
-    "message": "No se concedió el acceso a todos los sitios, así que esto permanece desactivado."
+    "message": "Site access was not granted, so this stays off. To turn it on, click the switch again."
   },
   "allSitesPopupHint": {
     "message": "Activa el acceso a todos los sitios para usar el botón de traducción de selección y los atajos en cada página sin abrir antes este menú."
@@ -2021,16 +2021,16 @@
     "message": "WebGPU en las GPU de los teléfonos puede producir traducciones erróneas. Si el texto sale ilegible, Sakutto vuelve a la CPU por sí solo."
   },
   "fabEverywhereSetting": {
-    "message": "Mostrar el botón de traducir en todos los sitios"
+    "message": "Show the floating translate button on every page"
   },
   "fabEverywhereSettingHelp": {
-    "message": "El botón necesita acceso a todos los sitios, que se pide una sola vez. Se omiten los sitios configurados para no traducirse nunca."
+    "message": "When this is on, Edge asks you to allow it to read and change your data on all websites, so the button can appear on every page. You can turn this off at any time, and you can remove the permission in Edge’s extension settings."
   },
   "fabEverywhereGrant": {
     "message": "Permitir el botón de traducir en todos los sitios"
   },
   "fabEverywhereGrantFailed": {
-    "message": "No se concedió el acceso a los sitios. El botón solo aparece en las páginas donde abras Sakutto."
+    "message": "Site access was not granted, so this stays off. To turn it on, click the switch again."
   },
   "openGpuHarness": {
     "message": "Abrir el harness de GPU"
@@ -2142,5 +2142,11 @@
   },
   "tierLargeModelCpuMobile": {
     "message": "The current model is over 1 GB: on a phone it runs on the CPU even with WebGPU selected. GPU memory is shared with the page, and loading these models on WebGPU closed it. PLaMo 3 0.8B and the smaller models still use WebGPU."
+  },
+  "fabEverywhereNeedsAbove": {
+    "message": "Turn on the setting above first"
+  },
+  "allSitesPermissionRemoved": {
+    "message": "Site access was removed in Edge settings, so this has been turned off."
   }
 }

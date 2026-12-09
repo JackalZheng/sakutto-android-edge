@@ -463,6 +463,12 @@ export interface PageSessionOptions {
   folderGrantUiActive?: boolean;
   /** Opens the toolbar popup or a top-level grant window from the in-page hint. */
   onFolderEnable?: () => void;
+  /**
+   * Mount the floating translate button. Omitted means a touch runtime (today's phone
+   * behavior). The content script passes the desktop switch explicitly so a stored
+   * `fabEverywhere: true` does not show the button on desktop.
+   */
+  showFab?: boolean;
 }
 
 export function preferencesFor(
@@ -498,7 +504,7 @@ export function preferencesFor(
 export class PageSession {
   private readonly engine: PageEngine;
   private readonly overlay: PageOverlay;
-  private readonly fab: FloatingActionButton | null;
+  private fab: FloatingActionButton | null;
   private readonly onComposeRequest: (() => boolean) | undefined;
   private readonly scheduleFrame: (callback: (time?: number) => void) => void;
   private readonly debounceMs: number;
@@ -709,15 +715,10 @@ export class PageSession {
     });
     this.onComposeRequest = options.onComposeRequest;
     // Touch runtimes have no keyboard shortcuts, so the floating button is the way to
-    // reach the page commands. Desktop keeps the popup and the shortcuts.
-    this.fab = isTouchRuntime()
-      ? new FloatingActionButton(doc, fabLabelOf(options.labels), {
-          onTap: () => {
-            void this.handle('toggle');
-          },
-          onLongPress: () => this.handleFabLongPress(),
-        })
-      : null;
+    // reach the page commands. Desktop mounts it only when the caller asks (`showFab`),
+    // which the content script sets from `fabEverywhereDesktop` plus license consent.
+    // Pointer handlers on the button do not listen for Alt+A or the context menu.
+    this.fab = (options.showFab ?? isTouchRuntime()) ? this.createFab() : null;
 
     this.onVisibility = () => {
       if (this.doc.hidden) {
@@ -856,6 +857,25 @@ export class PageSession {
     this.labels = labels;
     this.overlay.setLabels(labels);
     this.fab?.setLabel(fabLabelOf(labels));
+  }
+
+  /** Adds or removes the floating button when the setting changes under a live page. */
+  setFloatingButton(enabled: boolean): void {
+    if (enabled) {
+      if (!this.fab) this.fab = this.createFab();
+      return;
+    }
+    this.fab?.destroy();
+    this.fab = null;
+  }
+
+  private createFab(): FloatingActionButton {
+    return new FloatingActionButton(this.doc, fabLabelOf(this.labels), {
+      onTap: () => {
+        void this.handle('toggle');
+      },
+      onLongPress: () => this.handleFabLongPress(),
+    });
   }
 
   /** Called when the engine status says whether the shared folder grant needs action. */

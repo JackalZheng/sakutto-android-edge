@@ -1683,7 +1683,7 @@
     "description": "One-line explanation of the all-sites toggle."
   },
   "allSitesPermissionDenied": {
-    "message": "すべてのサイトへのアクセスが許可されなかったため、この設定はオフのままです。",
+    "message": "サイトへのアクセスが許可されなかったため、この設定はオフのままです。オンにするには、スイッチをもう一度押してください。",
     "description": "Shown when the browser prompt for all-sites access is denied."
   },
   "allSitesPopupHint": {
@@ -2030,16 +2030,16 @@
     "message": "スマートフォンの GPU で WebGPU を使うと、翻訳結果が正しく出ないことがあります。文字化けした場合、Sakutto は自動で CPU に戻します。"
   },
   "fabEverywhereSetting": {
-    "message": "すべてのサイトに翻訳ボタンを表示"
+    "message": "すべてのページに翻訳ボタンを表示する"
   },
   "fabEverywhereSettingHelp": {
-    "message": "ボタンにはすべてのサイトへのアクセスが必要で、一度だけ確認します。翻訳しない設定のサイトには表示しません。"
+    "message": "オンにすると、Edge が「すべてのサイトのデータの読み取りと変更」を許可するよう求めます。許可すると、ボタンを各ページに表示できます。いつでもオフにでき、Edge の拡張機能の設定からこの権限を外すこともできます。"
   },
   "fabEverywhereGrant": {
     "message": "すべてのサイトで翻訳ボタンを許可"
   },
   "fabEverywhereGrantFailed": {
-    "message": "サイトへのアクセスが許可されませんでした。ボタンは Sakutto を開いたページにだけ表示されます。"
+    "message": "サイトへのアクセスが許可されなかったため、この設定はオフのままです。オンにするには、スイッチをもう一度押してください。"
   },
   "openGpuHarness": {
     "message": "GPU ハーネスを開く"
@@ -2151,5 +2151,11 @@
   },
   "tierLargeModelCpuMobile": {
     "message": "現在のモデルは 1 GB を超えるため、スマートフォンでは WebGPU を選んでいても CPU で実行します。GPU のメモリはページと共有で、これらのモデルを WebGPU で読み込むとページが閉じられました。PLaMo 3 0.8B などの小さいモデルは引き続き WebGPU を使います。"
+  },
+  "fabEverywhereNeedsAbove": {
+    "message": "先に上の設定をオンにしてください"
+  },
+  "allSitesPermissionRemoved": {
+    "message": "Edge の設定でサイトへのアクセスが削除されたため、この設定は自動的にオフになりました。"
   }
 }

@@ -76,8 +76,13 @@ import {
   type ShortcutSnapshot,
 } from '@/shared/messages';
 import { modelRemovalOutcome, modelRemovalStopsTranslation } from '@/shared/model-progress';
+import { isAndroidEdgeRuntime } from '@/shared/mobile';
 import { loadSettings, saveSettings, subscribeSettings } from '@/shared/storage';
-import type { Settings, VideoCaptionPosition } from '@/shared/settings';
+import {
+  shouldMountFloatingButton,
+  type Settings,
+  type VideoCaptionPosition,
+} from '@/shared/settings';
 import { typedReadiness, type TypedReadiness } from '@/shared/typed-translation';
 import { translateViaBackground } from '@/shared/translation-client';
 import { installContentPortLifecycle } from '@/shared/content-port-lifecycle';
@@ -633,6 +638,7 @@ export function contentMain(): void {
           'translate-selection',
         )(event),
       onPageCommand: (command) => pageCommandBridge.deliver?.(command),
+      showFab: shouldMountFloatingButton(settings, isAndroidEdgeRuntime()),
     });
     pageSession = session;
     const readiness = composeReadiness(
@@ -865,6 +871,7 @@ export function contentMain(): void {
       engineSource = liveSettings.engineSource;
       shortcutsEnabled = liveSettings.shortcutsEnabled;
       session.setLabels(overlayLabels());
+      session.setFloatingButton(shouldMountFloatingButton(liveSettings, isAndroidEdgeRuntime()));
       session.setPreferences(preferencesFor(liveSettings, liveRule, host));
       const readiness = composeReadiness(
         liveSettings,

@@ -15,7 +15,7 @@ import { ensureContentScript } from '@/shared/page-bridge';
 import { noteShortcutCommandAssigned } from '@/shared/shortcut-assignment';
 import { isShortcutCommand, PDF_COMMAND, SHORTCUT_PAGE_COMMANDS } from '@/shared/shortcuts';
 import type { ShortcutCommand, ShortcutEnabled } from '@/shared/shortcuts';
-import type { Settings } from '@/shared/settings';
+import { fabEverywhereEnabled, type Settings } from '@/shared/settings';
 import { loadSettings } from '@/shared/storage';
 import { openPdfForTab } from './pdf-actions';
 import type { EngineClient } from './engine-client';
@@ -274,15 +274,21 @@ async function runCommand(
  * and opening the popup first on each site was the only way to get the button. The user can
  * turn that off in the options, or set one site to "never". Either way the extension still
  * needs host access to the page, which this never asks for.
+ *
+ * Desktop does not use this path for the floating button. When the reader has granted
+ * all-sites access, `syncAllSitesContentScripts` registers the persistent content script,
+ * and that script mounts the button only if `fabEverywhereDesktop` is on. This function
+ * stays false on desktop so a stored `fabEverywhere: true` cannot start injecting pages.
  */
 export function shouldInjectOnLoad(input: {
   rule: Pick<SiteRule, 'auto'>;
-  settings: Pick<Settings, 'fabEverywhere' | 'consent'> | null;
+  settings:
+    (Pick<Settings, 'fabEverywhere' | 'consent'> & { fabEverywhereDesktop?: boolean }) | null;
   touch: boolean;
 }): boolean {
   if (input.rule.auto === 'always') return true;
   if (!input.touch || input.rule.auto === 'never' || !input.settings) return false;
-  return input.settings.fabEverywhere && hasLicenseConsent(input.settings);
+  return fabEverywhereEnabled(input.settings, true) && hasLicenseConsent(input.settings);
 }
 
 async function injectOnLoad(tabId: number, url: string): Promise<void> {

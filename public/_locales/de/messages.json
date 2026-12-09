@@ -1677,7 +1677,7 @@
     "message": "Wenn aktiviert, funktioniert die Auswahlübersetzung auf jeder Seite sofort nach dem Öffnen"
   },
   "allSitesPermissionDenied": {
-    "message": "Der Zugriff auf alle Seiten wurde nicht erteilt, daher bleibt dies ausgeschaltet."
+    "message": "Site access was not granted, so this stays off. To turn it on, click the switch again."
   },
   "allSitesPopupHint": {
     "message": "Aktivieren Sie den Zugriff auf alle Seiten, um Auswahlübersetzung und Tastenkürzel auf jeder Seite zu nutzen, ohne dieses Popup vorher öffnen zu müssen."
@@ -2021,16 +2021,16 @@
     "message": "WebGPU auf Smartphone-GPUs kann falsche Übersetzungen liefern. Wenn der Text unleserlich ist, wechselt Sakutto von selbst zurück zur CPU."
   },
   "fabEverywhereSetting": {
-    "message": "Übersetzungsschaltfläche auf allen Websites anzeigen"
+    "message": "Show the floating translate button on every page"
   },
   "fabEverywhereSettingHelp": {
-    "message": "Die Schaltfläche braucht Zugriff auf alle Websites; das wird einmal abgefragt. Websites, die nie übersetzt werden sollen, werden übersprungen."
+    "message": "When this is on, Edge asks you to allow it to read and change your data on all websites, so the button can appear on every page. You can turn this off at any time, and you can remove the permission in Edge’s extension settings."
   },
   "fabEverywhereGrant": {
     "message": "Übersetzungsschaltfläche auf allen Websites erlauben"
   },
   "fabEverywhereGrantFailed": {
-    "message": "Der Websitezugriff wurde nicht gewährt. Die Schaltfläche erscheint nur auf Seiten, auf denen du Sakutto öffnest."
+    "message": "Site access was not granted, so this stays off. To turn it on, click the switch again."
   },
   "openGpuHarness": {
     "message": "GPU-Harness öffnen"
@@ -2142,5 +2142,11 @@
   },
   "tierLargeModelCpuMobile": {
     "message": "The current model is over 1 GB: on a phone it runs on the CPU even with WebGPU selected. GPU memory is shared with the page, and loading these models on WebGPU closed it. PLaMo 3 0.8B and the smaller models still use WebGPU."
+  },
+  "fabEverywhereNeedsAbove": {
+    "message": "Turn on the setting above first"
+  },
+  "allSitesPermissionRemoved": {
+    "message": "Site access was removed in Edge settings, so this has been turned off."
   }
 }

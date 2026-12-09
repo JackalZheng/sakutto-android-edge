@@ -98,7 +98,6 @@
 </script>
 
 {#if androidEdge}
-  <h3 class="gesture-heading">{t('gestureHeading')}</h3>
   <dl class="gestures">
     <div>
       <dt>{t('gestureTap')}</dt>
@@ -151,13 +150,6 @@
 {/if}
 
 <style>
-  .gesture-heading {
-    margin: 0;
-    padding: 8px 20px 0;
-    font-size: 13px;
-    font-weight: 650;
-  }
-
   .gestures {
     display: grid;
     margin: 0;
@@ -168,7 +160,7 @@
     align-items: baseline;
     justify-content: space-between;
     gap: var(--space-3);
-    min-height: 44px;
+    min-height: 48px;
     padding: 6px 20px;
   }
 

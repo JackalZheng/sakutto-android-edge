@@ -1673,7 +1673,7 @@
     "message": "Если включено, перевод выделенного работает на любой странице сразу после открытия"
   },
   "allSitesPermissionDenied": {
-    "message": "Доступ ко всем сайтам не предоставлен, поэтому эта настройка остаётся выключенной."
+    "message": "Site access was not granted, so this stays off. To turn it on, click the switch again."
   },
   "allSitesPopupHint": {
     "message": "Включите доступ ко всем сайтам, чтобы пользоваться кнопкой перевода выделенного и горячими клавишами на каждой странице, не открывая сначала это окно."
@@ -2021,16 +2021,16 @@
     "message": "WebGPU на GPU телефонов может давать неверный перевод. Если текст получается нечитаемым, Sakutto сам вернётся на CPU."
   },
   "fabEverywhereSetting": {
-    "message": "Показывать кнопку перевода на всех сайтах"
+    "message": "Show the floating translate button on every page"
   },
   "fabEverywhereSettingHelp": {
-    "message": "Кнопке нужен доступ ко всем сайтам — он запрашивается один раз. Сайты, которые настроены никогда не переводить, пропускаются."
+    "message": "When this is on, Edge asks you to allow it to read and change your data on all websites, so the button can appear on every page. You can turn this off at any time, and you can remove the permission in Edge’s extension settings."
   },
   "fabEverywhereGrant": {
     "message": "Разрешить кнопку перевода на всех сайтах"
   },
   "fabEverywhereGrantFailed": {
-    "message": "Доступ к сайтам не предоставлен. Кнопка появится только на страницах, где вы открываете Sakutto."
+    "message": "Site access was not granted, so this stays off. To turn it on, click the switch again."
   },
   "openGpuHarness": {
     "message": "Открыть GPU-тест"
@@ -2142,5 +2142,11 @@
   },
   "tierLargeModelCpuMobile": {
     "message": "The current model is over 1 GB: on a phone it runs on the CPU even with WebGPU selected. GPU memory is shared with the page, and loading these models on WebGPU closed it. PLaMo 3 0.8B and the smaller models still use WebGPU."
+  },
+  "fabEverywhereNeedsAbove": {
+    "message": "Turn on the setting above first"
+  },
+  "allSitesPermissionRemoved": {
+    "message": "Site access was removed in Edge settings, so this has been turned off."
   }
 }

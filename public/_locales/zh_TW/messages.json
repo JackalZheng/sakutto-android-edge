@@ -18,10 +18,10 @@
     "message": "日語語調"
   },
   "formalityPolite": {
-    "message": "敬體 (です・ます)"
+    "message": "敬體（禮貌）"
   },
   "formalityPlain": {
-    "message": "常體 (だ・である)"
+    "message": "常體（口語）"
   },
   "displayLabel": {
     "message": "原文的處理"
@@ -134,7 +134,7 @@
     "message": "捲動前預先翻譯"
   },
   "paceFast": {
-    "message": "展望更遠的未來"
+    "message": "再往下多譯一些"
   },
   "paceQuality": {
     "message": "可見第一"
@@ -636,7 +636,7 @@
     "message": "對於共用資料夾，此操作只會從此瀏覽器中移除該模型。檔案仍會保留在共用資料夾中。若要刪除檔案本身，請在檔案總管（Explorer）或 Finder 中刪除。"
   },
   "modelFolderBravePermissionHint": {
-    "message": "在 Brave 中，關閉授權分頁或重新啟動瀏覽器後，資料夾存取權限可能會失效。當瀏覽器詢問時，請選擇「每次造訪時允許」（日文版 Chrome：「サイトアクセス時は常に許可」）。如果已允許存取但此提示仍未消失，請回到這裡重新允許一次。如果共用資料夾選擇器沒有出現，請將 brave://flags/#file-system-access-api 設為 Enabled。"
+    "message": "在 Brave 中，關閉授權分頁或重新啟動瀏覽器後，資料夾存取權限可能會失效。當瀏覽器詢問時，請選擇「每次造訪時允許」（若介面是日文，請選每次造訪網站時一律允許）。如果已允許存取但此提示仍未消失，請回到這裡重新允許一次。如果共用資料夾選擇器沒有出現，請將 brave://flags/#file-system-access-api 設為啟用。"
   },
   "modelSelectionFallback": {
     "message": "所選模型不在此裝置上，因此 Sakutto 已改用已安裝的模型。"
@@ -729,10 +729,10 @@
     "message": "允許存取資料夾"
   },
   "modelFolderPermissionPage": {
-    "message": "Sakutto 會開啟一個授權分頁。在 Edge 中請選擇“Ask every time I access”（equivalent to Chrome’s “Allow on every visit”; despite the name, no later prompts）；在 Chrome 中請選擇「每次造訪時允許」。"
+    "message": "Sakutto 會開啟一個授權分頁。在 Edge 請選擇「每次存取時詢問」（Ask every time I access; equivalent to Chrome’s “Allow on every visit”; despite the name, no later prompts）。在 Chrome 請選擇「每次造訪時允許」。"
   },
   "modelFolderPersistentHint": {
-    "message": "當瀏覽器詢問時，請在 Chrome 中選擇「每次造訪時允許」，在 Edge 中選擇“Ask every time I access”（日文 Chrome：「サイトアクセス時は常に許可」，日文 Edge：「アクセスするたびに確認する」; equivalent to Chrome’s “Allow on every visit”; despite the name, no later prompts）。重新啟動後就不需要再點擊。"
+    "message": "當瀏覽器詢問時，請在 Chrome 選擇「每次造訪時允許」，在 Edge 選擇「每次存取時詢問」（Ask every time I access; equivalent to Chrome’s “Allow on every visit”; despite the name, no later prompts）。若介面是日文，Chrome 請選「サイトアクセス時は常に許可」，Edge 請選「アクセスするたびに確認する」。重新啟動後就不需要再點。"
   },
   "modelFolderPickFailed": {
     "message": "無法選擇該資料夾。"
@@ -757,7 +757,7 @@
     "message": "重新啟動後仍保留資料夾存取權限"
   },
   "modelFolderEnableTabBody": {
-    "message": "在 Edge 中請選擇“Ask every time I access”（equivalent to Chrome’s “Allow on every visit”; despite the name, no later prompts）。在 Chrome 中請選擇「每次造訪時允許」（日文 Chrome：「サイトアクセス時は常に許可」，日文 Edge：「アクセスするたびに確認する」）。選擇其中任一長期選項後，重新啟動後此資料夾仍保持允許，不需額外點擊。"
+    "message": "在 Edge 請選擇「每次存取時詢問」（Ask every time I access; equivalent to Chrome’s “Allow on every visit”; despite the name, no later prompts）。在 Chrome 請選擇「每次造訪時允許」。若介面是日文，Chrome 請選「サイトアクセス時は常に許可」，Edge 請選「アクセスするたびに確認する」。選了其中一個長期選項後，重新啟動時這個資料夾仍會保持允許，不需要再點一次。"
   },
   "modelFolderEnableTabHint": {
     "message": "僅限這次的授權只在重新啟動前有效。重新啟動後請回到這裡再次授權。翻譯仍會使用瀏覽器中的副本繼續進行。"
@@ -1132,13 +1132,13 @@
     "message": "顯示原文"
   },
   "commandCompose": {
-    "message": "翻譯正在輸入的文字"
+    "message": "輸入翻譯"
   },
   "contextTranslateCompose": {
-    "message": "翻譯正在輸入的內容"
+    "message": "輸入翻譯"
   },
   "onboardingReadyCompose": {
-    "message": "在訊息欄輸入時按 $KEY$，即可預覽譯文並選擇是否取代。",
+    "message": "在訊息欄輸入時按 $KEY$，即可使用輸入翻譯，預覽譯文並選擇是否取代。",
     "placeholders": {
       "key": {
         "content": "$1"
@@ -1146,10 +1146,10 @@
     }
   },
   "composeTitle": {
-    "message": "輸入中的翻譯"
+    "message": "輸入翻譯"
   },
   "composeIcon": {
-    "message": "翻譯正在輸入的文字"
+    "message": "輸入翻譯"
   },
   "composeReplace": {
     "message": "取代"
@@ -1184,7 +1184,7 @@
     }
   },
   "composeChromeOnly": {
-    "message": "輸入中的翻譯只使用 PLaMo，而 PLaMo 不能譯成 $LANGUAGE$。",
+    "message": "輸入翻譯只使用 PLaMo，而 PLaMo 不能譯成 $LANGUAGE$。",
     "placeholders": {
       "language": {
         "content": "$1"
@@ -1192,7 +1192,7 @@
     }
   },
   "composeIconSetting": {
-    "message": "在輸入框中顯示翻譯按鈕"
+    "message": "顯示輸入翻譯按鈕"
   },
   "composeHowToWatch": {
     "message": "觀看使用方式"
@@ -1204,7 +1204,7 @@
     "message": "開啟後"
   },
   "composeIconDialogOnItems": {
-    "message": "選取輸入框即會出現翻譯按鈕\n選取文字即會出現選取翻譯按鈕\n將網站加入自動翻譯時不需逐一網站授權"
+    "message": "選取輸入框即會出現輸入翻譯按鈕\n選取文字即會出現選取翻譯按鈕\n將網站加入自動翻譯時不需逐一網站授權"
   },
   "composeIconDialogOffHeading": {
     "message": "維持關閉時"
@@ -1222,7 +1222,7 @@
     "message": "取消"
   },
   "composeTargetSetting": {
-    "message": "所寫內容的翻譯語言"
+    "message": "輸入翻譯的目標語言"
   },
   "composeTargetAuto": {
     "message": "自動（$PAIR$）",
@@ -1673,7 +1673,7 @@
     "message": "開啟後，任何頁面開啟即可使用選取文字翻譯"
   },
   "allSitesPermissionDenied": {
-    "message": "未授予所有網站的存取權，此設定維持關閉。"
+    "message": "沒有取得網站存取權，所以這項維持關閉。想開啟時，再點一次開關就可以。"
   },
   "allSitesPopupHint": {
     "message": "開啟所有網站存取後，不必先開啟這個彈出視窗，每次都能使用劃詞翻譯按鈕和快速鍵。"
@@ -1761,7 +1761,7 @@
     "description": "Title of the page opened when the image context menu cannot reach a file URL."
   },
   "imageFileAccessBody": {
-    "message": "Sakutto 無法從頁面讀取此圖片。請開啟 chrome://extensions，選擇 Sakutto 並開啟「允許存取檔案網址」（Allow access to file URLs）。也可以在下方選擇圖片檔並在此裝置上翻譯。",
+    "message": "Sakutto 無法從頁面讀取此圖片。請開啟 chrome://extensions，選擇 Sakutto 並開啟「允許存取檔案網址」。也可以在下方選擇圖片檔並在此裝置上翻譯。",
     "description": "Guidance when a local image action cannot inject into the tab."
   },
   "imageFileAccessChoose": {
@@ -1801,7 +1801,7 @@
     "description": "Shown when image pixels cannot be read without extra permissions."
   },
   "pdfFileAccessBody": {
-    "message": "Sakutto 無法從頁面讀取此 PDF。請開啟 chrome://extensions，選擇 Sakutto 並開啟「允許存取檔案網址」（Allow access to file URLs）。也可以在下方選擇 PDF 並在此閱讀器中開啟。",
+    "message": "Sakutto 無法從頁面讀取此 PDF。請開啟 chrome://extensions，選擇 Sakutto 並開啟「允許存取檔案網址」。也可以在下方選擇 PDF 並在此閱讀器中開啟。",
     "description": "Guidance when a local PDF cannot be read from a file:// tab."
   },
   "onboardingPlamoReady": {
@@ -1840,7 +1840,7 @@
     "message": "網站"
   },
   "optionsNavCompose": {
-    "message": "輸入框翻譯"
+    "message": "輸入翻譯"
   },
   "optionsNavMail": {
     "message": "郵件"
@@ -1873,7 +1873,7 @@
     "message": "下載模型"
   },
   "optionsFolderHint": {
-    "message": "出現詢問時，請在 Chrome 中選擇「每次造訪都允許」\n在 Edge 中，請選擇「Ask every time I access」（之後會自動允許）"
+    "message": "出現詢問時，請在 Chrome 選擇「每次造訪都允許」。\n在 Edge 請選擇「每次存取時詢問」（之後會自動允許）。"
   },
   "optionsNavTyped": {
     "message": "文字翻譯"
@@ -1923,16 +1923,16 @@
     "message": "長按懸浮按鈕"
   },
   "gestureLongPressNote": {
-    "message": "未選取文字時，會開啟正在輸入的文字的翻譯。"
+    "message": "未選取文字時，會開啟輸入翻譯。"
   },
   "gestureBar": {
     "message": "進度列中的雙語按鈕"
   },
   "paceHelp": {
-    "message": "在段落捲動至視覺化之前會先翻譯。「Look ahead further」會在頁面下方預載更多內容，因此當您捲動時，文本就已準備就緒。對於 PLaMo 支援的語言，每一行均來自 PLaMo；Chrome 的草案絕不會被使用。"
+    "message": "段落在捲進畫面之前就會先翻譯。「再往下多譯一些」會預先翻譯頁面更下方的內容，所以捲動時文字已經準備好。PLaMo 支援的語言每一行都來自 PLaMo，不會使用 Chrome 的草稿。"
   },
   "paceHelpFirefox": {
-    "message": "在段落捲動至視覺化之前會先翻譯。「Look ahead further」會在頁面下方預載更多內容，因此當您捲動時，文本就已準備就緒。對於 PLaMo 支援的語言，每一行均來自 PLaMo。"
+    "message": "段落在捲進畫面之前就會先翻譯。「再往下多譯一些」會預先翻譯頁面更下方的內容，所以捲動時文字已經準備好。每一行都來自 PLaMo。"
   },
   "optionsTitle": {
     "message": "設定"
@@ -1995,7 +1995,7 @@
     "message": "自動選擇適合此電腦的模式。"
   },
   "shortcutCompose": {
-    "message": "按 $KEY$ 翻譯目前輸入欄中的文字。",
+    "message": "按 $KEY$ 使用輸入翻譯，翻譯目前輸入欄中的文字。",
     "placeholders": {
       "key": {
         "content": "$1"
@@ -2003,7 +2003,7 @@
     }
   },
   "composeHelp": {
-    "message": "訊息框處於焦點時，あA 按鈕（或快捷鍵）會預覽正在輸入內容的譯文。日文草稿譯成英文（或上方所選目標語言）；其他草稿使用該目標語言。在選擇「取代」之前不會改動正文。"
+    "message": "當輸入欄取得焦點時，輸入翻譯按鈕（或快捷鍵）會預覽正在輸入的譯文。日文草稿會譯成英文（或上方所選的目標語言）；其他草稿則使用該目標語言。在選擇「取代」之前不會改動正文。"
   },
   "composeIconSettingHelp": {
     "message": "隱藏按鈕後，快捷鍵和右鍵選單仍然可用。"
@@ -2021,16 +2021,16 @@
     "message": "在手機 GPU 上使用 WebGPU 可能產生錯誤的翻譯。如果出現亂碼，Sakutto 會自動切回 CPU。"
   },
   "fabEverywhereSetting": {
-    "message": "在所有網站顯示翻譯按鈕"
+    "message": "在所有網頁顯示懸浮翻譯按鈕"
   },
   "fabEverywhereSettingHelp": {
-    "message": "按鈕需要所有網站的存取權，只會詢問一次。設為絕不翻譯的網站不會顯示。"
+    "message": "開啟時，Edge 會請你允許「讀取和變更所有網站上的資料」，這樣按鈕才能出現在每個網頁上。你可以隨時關閉，也能在 Edge 的擴充功能設定移除這項權限。"
   },
   "fabEverywhereGrant": {
     "message": "允許在所有網站顯示翻譯按鈕"
   },
   "fabEverywhereGrantFailed": {
-    "message": "未取得網站存取權。按鈕只會出現在你開啟過 Sakutto 的頁面。"
+    "message": "沒有取得網站存取權，所以這項維持關閉。想開啟時，再點一次開關就可以。"
   },
   "openGpuHarness": {
     "message": "開啟 GPU 測試工具"
@@ -2045,10 +2045,10 @@
     "message": "Adreno GPU 設定檔"
   },
   "gpuProfileOptimized": {
-    "message": "最佳化（建議・r6-r4）"
+    "message": "最佳化（建議，r6-r4）"
   },
   "gpuProfileCompat": {
-    "message": "相容（第 5 輪・r5）"
+    "message": "相容（第 5 輪，r5）"
   },
   "gpuProfileOptimizedHelp": {
     "message": "第 6 輪核心：q4_K 矩陣向量乘法新算法（16 位元組讀取、每組 4 列）＋合併 gate/up 與 SwiGLU＋合併 norm 運算鏈，1 個槽（n_ctx 2048）。測試手機（POCO F5 Pro）上最快，每段約 2.25 秒（CPU 約 2.9 秒）。一般情況請用這個。"
@@ -2075,7 +2075,7 @@
     "message": "只用 q4_K 矩陣向量乘法新算法（每組 4 列），不做運算合併。測試手機上每段約 2.29 秒，幾乎跟建議設定一樣快。如果「最佳化」出現錯誤譯文或停止回應，先試這個。"
   },
   "gpuProfileR6": {
-    "message": "第 6 輪（每組 2 列・r6）"
+    "message": "第 6 輪（每組 2 列，r6）"
   },
   "gpuProfileR6Help": {
     "message": "q4_K 新算法改為每組 2 列，加上兩項運算合併。暫存器壓力較低，適合較舊或較小的 Adreno；測試手機上每段約 2.5 秒。"
@@ -2142,5 +2142,11 @@
   },
   "tierLargeModelCpuMobile": {
     "message": "目前的模型超過 1 GB：手機上即使選擇 WebGPU 也會以 CPU 執行。GPU 記憶體與分頁共用，這些模型用 WebGPU 載入時分頁會被關掉。PLaMo 3 0.8B 等較小的模型仍會使用 WebGPU。"
+  },
+  "fabEverywhereNeedsAbove": {
+    "message": "需要先開啟上一項"
+  },
+  "allSitesPermissionRemoved": {
+    "message": "網站存取權已在 Edge 設定中移除，這項已自動關閉。"
   }
 }

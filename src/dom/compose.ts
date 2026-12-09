@@ -7,6 +7,7 @@ import {
   SUPPORTED_LANGUAGES,
   type TargetLanguage,
 } from '@/shared/languages';
+import { FLOATING_CONTROL_OPACITY_CSS } from './floating-opacity';
 import { COMPOSE_PREVIEW_MS, planComposeTranslation } from '@/shared/compose-translation';
 import { displayShortcut } from '@/shared/shortcuts';
 import { displayTargetLanguage } from '@/ui/language-label';
@@ -157,9 +158,7 @@ button {
 button:hover,
 button:focus-visible { border-color: #67e8f9; }
 button:focus-visible { outline: 2px solid #0e7490; outline-offset: 2px; }
-@media (prefers-reduced-motion: reduce) {
-  button { transition: none; }
-}
+${FLOATING_CONTROL_OPACITY_CSS}
 `;
 
 const PANEL_STYLE = `
@@ -810,6 +809,7 @@ class ComposeOverlay {
     this.paintHint();
     this.paintMenu();
     this.placePanel(anchor);
+    this.syncIconChrome();
   }
 
   hidePanel(): void {
@@ -817,6 +817,7 @@ class ComposeOverlay {
     this.stopDrag();
     this.panelHost.hidden = true;
     this.panelHost.style.display = 'none';
+    this.syncIconChrome();
   }
 
   menuOpen(): boolean {
@@ -826,6 +827,7 @@ class ComposeOverlay {
   closeMenu(): void {
     this.menu.hidden = true;
     this.moreButton.setAttribute('aria-expanded', 'false');
+    this.syncIconChrome();
   }
 
   panelVisible(): boolean {
@@ -861,7 +863,12 @@ class ComposeOverlay {
       event.preventDefault();
       event.stopPropagation();
     };
-    button.addEventListener('pointerdown', keepFocus);
+    button.addEventListener('pointerdown', (event) => {
+      button.classList.add('is-pressed');
+      keepFocus(event);
+    });
+    button.addEventListener('pointerup', () => button.classList.remove('is-pressed'));
+    button.addEventListener('pointercancel', () => button.classList.remove('is-pressed'));
     button.addEventListener('mousedown', keepFocus);
     button.addEventListener('click', (event) => {
       event.preventDefault();
@@ -1168,11 +1175,16 @@ class ComposeOverlay {
     }
   }
 
+  private syncIconChrome(): void {
+    this.iconButton.classList.toggle('is-open', this.panelVisible() || this.menuOpen());
+  }
+
   private toggleMenu(): void {
     if (this.menu.hidden) {
       this.paintMenu();
       this.menu.hidden = false;
       this.moreButton.setAttribute('aria-expanded', 'true');
+      this.syncIconChrome();
     } else {
       this.closeMenu();
     }

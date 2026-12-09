@@ -130,6 +130,7 @@ function start(
   overrides: Partial<SessionPreferences> = {},
   onPopupWidth?: (widthEm: number) => void,
   onBarDismiss?: () => void,
+  showFab?: boolean,
 ): PageSession {
   const session = new PageSession(doc, {
     engine,
@@ -139,6 +140,7 @@ function start(
     debounceMs: 20,
     ...(onPopupWidth ? { onPopupWidth } : {}),
     ...(onBarDismiss ? { onBarDismiss } : {}),
+    ...(showFab === undefined ? {} : { showFab }),
   });
   sessions.push(session);
   return session;
@@ -4905,6 +4907,25 @@ describe('page session', () => {
       immediate((text) => `訳:${text}`),
     );
     expect(document.querySelector('sakutto-fab')).toBeNull();
+  });
+
+  it('mounts the floating button on desktop only when the desktop switch is on', () => {
+    document.body.innerHTML = '<p>Hello world</p>';
+    const session = start(
+      document,
+      immediate((text) => `訳:${text}`),
+      {},
+      undefined,
+      undefined,
+      false,
+    );
+    expect(document.querySelector('sakutto-fab')).toBeNull();
+    session.setFloatingButton(true);
+    expect(document.querySelector('sakutto-fab') instanceof HTMLElement).toBe(true);
+    session.setFloatingButton(false);
+    expect(document.querySelector('sakutto-fab')).toBeNull();
+    session.setFloatingButton(true);
+    expect(document.querySelector('sakutto-fab') instanceof HTMLElement).toBe(true);
   });
 
   it('closes the page bar and remembers the choice for later runs', async () => {

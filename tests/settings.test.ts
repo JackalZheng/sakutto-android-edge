@@ -76,6 +76,7 @@ function stored(overrides: Partial<Settings> = {}): Settings {
     gmailNeverTranslateLangs: [],
     gpuProfile: 'optimized',
     fabEverywhere: true,
+    fabEverywhereDesktop: false,
     ...overrides,
   };
 }

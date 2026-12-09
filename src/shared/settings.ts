@@ -1,4 +1,5 @@
 import { DEFAULT_MODEL_ID, type ModelId } from '@sakutto/models/catalog';
+import { hasLicenseConsent } from './agreement';
 import { normalizeSelectedModelId } from '@/engine/model/selection';
 import {
   DEFAULT_ADRENO_GPU_PROFILE,
@@ -397,6 +398,13 @@ export interface Settings {
    * are skipped.
    */
   fabEverywhere: boolean;
+  /**
+   * Desktop: the same floating button on every page. Defaults off. Desktop installs from
+   * 1.3.0 already stored `fabEverywhere: true` without a switch the reader could see, and
+   * the all-sites permission is shared with upstream's switch, so desktop must not grow a
+   * button until this one is turned on.
+   */
+  fabEverywhereDesktop: boolean;
 }
 
 export type SettingsPatch = Partial<
@@ -444,6 +452,7 @@ export type SettingsPatch = Partial<
     | 'gmailNeverTranslateLangs'
     | 'gpuProfile'
     | 'fabEverywhere'
+    | 'fabEverywhereDesktop'
   >
 > & {
   shortcutsEnabled?: Partial<ShortcutEnabled>;
@@ -494,6 +503,7 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
   gmailNeverTranslateLangs: [],
   gpuProfile: DEFAULT_ADRENO_GPU_PROFILE,
   fabEverywhere: true,
+  fabEverywhereDesktop: false,
 });
 
 export function createDefaultSettings(uiLanguage: string): Settings {
@@ -553,6 +563,7 @@ export function normalizeSettings(value: unknown, uiLanguage: string): Settings 
       value.selectedModelId !== undefined ? value.selectedModelId : value.modelId,
     ),
     fabEverywhere: value.fabEverywhere !== false,
+    fabEverywhereDesktop: value.fabEverywhereDesktop === true,
     selectedOcrTier: isOcrTier(value.selectedOcrTier) ? value.selectedOcrTier : DEFAULT_OCR_TIER,
     engineSource: isEngineSource(value.engineSource) ? value.engineSource : 'in-browser',
     localServerUrl: normalizeServerUrl(
@@ -574,6 +585,31 @@ export function normalizeSettings(value: unknown, uiLanguage: string): Settings 
     gmailAutoTranslateLangs: gmailLanguages.auto,
     gmailNeverTranslateLangs: gmailLanguages.never,
   };
+}
+
+/**
+ * The floating button on every page. Android reads `fabEverywhere` (default on). Desktop
+ * reads `fabEverywhereDesktop` (default off), so a 1.3.0 record that stored
+ * `fabEverywhere: true` does not grow a button on desktop.
+ */
+export function fabEverywhereEnabled(
+  settings: Pick<Settings, 'fabEverywhere'> & { fabEverywhereDesktop?: boolean },
+  touch: boolean,
+): boolean {
+  return touch ? settings.fabEverywhere : settings.fabEverywhereDesktop === true;
+}
+
+/**
+ * Whether the content script should mount the floating button.
+ * Touch follows `fabEverywhere`. Desktop follows `fabEverywhereDesktop` and still needs
+ * the license consent the rest of the extension already requires.
+ */
+export function shouldMountFloatingButton(
+  settings: Pick<Settings, 'fabEverywhere' | 'fabEverywhereDesktop' | 'consent'> | null,
+  touch: boolean,
+): boolean {
+  if (!settings || !hasLicenseConsent(settings)) return false;
+  return fabEverywhereEnabled(settings, touch);
 }
 
 export function isEngineSource(value: unknown): value is EngineSource {

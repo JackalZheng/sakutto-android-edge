@@ -1673,7 +1673,7 @@
     "message": "เมื่อเปิดไว้ การแปลข้อความที่เลือกจะใช้ได้ทันทีในทุกหน้าที่เปิด"
   },
   "allSitesPermissionDenied": {
-    "message": "ยังไม่ได้ให้สิทธิ์เข้าถึงทุกเว็บไซต์ การตั้งค่านี้จึงยังคงปิดอยู่"
+    "message": "Site access was not granted, so this stays off. To turn it on, click the switch again."
   },
   "allSitesPopupHint": {
     "message": "เปิดสิทธิ์เข้าถึงทุกเว็บไซต์เพื่อใช้ปุ่มแปลข้อความที่เลือกและปุ่มลัดบนทุกหน้าโดยไม่ต้องเปิดหน้าต่างนี้ขึ้นมาก่อน"
@@ -2021,16 +2021,16 @@
     "message": "WebGPU บน GPU ของโทรศัพท์อาจให้คำแปลที่ผิด หากข้อความออกมาเป็นอักขระเพี้ยน Sakutto จะสลับกลับไปใช้ CPU เอง"
   },
   "fabEverywhereSetting": {
-    "message": "แสดงปุ่มแปลในทุกเว็บไซต์"
+    "message": "Show the floating translate button on every page"
   },
   "fabEverywhereSettingHelp": {
-    "message": "ปุ่มต้องการสิทธิ์เข้าถึงทุกเว็บไซต์ ซึ่งจะถามเพียงครั้งเดียว เว็บไซต์ที่ตั้งไว้ว่าไม่ต้องแปลจะถูกข้าม"
+    "message": "When this is on, Edge asks you to allow it to read and change your data on all websites, so the button can appear on every page. You can turn this off at any time, and you can remove the permission in Edge’s extension settings."
   },
   "fabEverywhereGrant": {
     "message": "อนุญาตปุ่มแปลในทุกเว็บไซต์"
   },
   "fabEverywhereGrantFailed": {
-    "message": "ไม่ได้รับสิทธิ์เข้าถึงเว็บไซต์ ปุ่มจะแสดงเฉพาะในหน้าที่คุณเปิด Sakutto"
+    "message": "Site access was not granted, so this stays off. To turn it on, click the switch again."
   },
   "openGpuHarness": {
     "message": "เปิดเครื่องมือทดสอบ GPU"
@@ -2142,5 +2142,11 @@
   },
   "tierLargeModelCpuMobile": {
     "message": "The current model is over 1 GB: on a phone it runs on the CPU even with WebGPU selected. GPU memory is shared with the page, and loading these models on WebGPU closed it. PLaMo 3 0.8B and the smaller models still use WebGPU."
+  },
+  "fabEverywhereNeedsAbove": {
+    "message": "Turn on the setting above first"
+  },
+  "allSitesPermissionRemoved": {
+    "message": "Site access was removed in Edge settings, so this has been turned off."
   }
 }

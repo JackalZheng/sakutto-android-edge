@@ -6,6 +6,7 @@ import {
   TRANSLATION_POPUP_SIZE_DEFAULT,
   TRANSLATION_POPUP_WIDTH_MIN_EM,
 } from '@/shared/settings';
+import { FLOATING_CONTROL_OPACITY_CSS } from './floating-opacity';
 import { LINE_TAG } from './render';
 
 /** Custom property carrying the popup text scale on each popup host. */
@@ -454,9 +455,7 @@ button:focus-visible {
 }
 button:focus-visible { outline: 2px solid #0e7490; outline-offset: 2px; }
 svg { display: block; width: ${String(SELECTION_ICON_PX)}px; height: ${String(SELECTION_ICON_PX)}px; }
-@media (prefers-reduced-motion: reduce) {
-  button { transition: none; }
-}
+${FLOATING_CONTROL_OPACITY_CSS}
 `;
 
 /**
@@ -1206,6 +1205,7 @@ export class PageOverlay {
         ? this.labels.chromeNote
         : this.labels.machine;
     this.place(this.popHost, anchor, true);
+    this.iconButton.classList.add('is-open');
     if (!opening) return;
     const active = this.doc.activeElement;
     this.returnFocus = active instanceof HTMLElement ? active : null;
@@ -1220,6 +1220,7 @@ export class PageOverlay {
     this.resetCopyFeedback();
     this.popHost.hidden = true;
     this.popHost.style.display = 'none';
+    this.iconButton.classList.remove('is-open');
     const back = this.returnFocus;
     this.returnFocus = null;
     back?.focus();
@@ -1354,7 +1355,12 @@ export class PageOverlay {
       event.preventDefault();
       event.stopPropagation();
     };
-    button.addEventListener('pointerdown', keepSelection);
+    button.addEventListener('pointerdown', (event) => {
+      button.classList.add('is-pressed');
+      keepSelection(event);
+    });
+    button.addEventListener('pointerup', () => button.classList.remove('is-pressed'));
+    button.addEventListener('pointercancel', () => button.classList.remove('is-pressed'));
     button.addEventListener('mousedown', keepSelection);
     button.addEventListener('click', (event) => {
       event.preventDefault();

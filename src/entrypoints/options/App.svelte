@@ -20,7 +20,7 @@
   import type { EngineCapabilities } from '@/shared/capabilities';
   import type { EngineStatus } from '@/shared/engine-status';
   import { hasBuiltInTranslatorUi, isFirefoxBuild } from '@/shared/browser';
-  import { hasAllSitesAccess, requestAllSitesAccess } from '@/dom/all-sites';
+  import { allSitesAccess, consumeUserRevoke } from './all-sites-access.svelte';
   import {
     DEFAULT_MODEL_ID,
     LARGE_MODEL_BYTES,
@@ -56,6 +56,7 @@
   import DownloadIcon from '@lucide/svelte/icons/download';
   import ExternalLinkIcon from '@lucide/svelte/icons/external-link';
   import GlobeIcon from '@lucide/svelte/icons/globe';
+  import HandIcon from '@lucide/svelte/icons/hand';
   import InfoIcon from '@lucide/svelte/icons/info';
   import KeyboardIcon from '@lucide/svelte/icons/keyboard';
   import LanguagesIcon from '@lucide/svelte/icons/languages';
@@ -95,6 +96,7 @@
 
   const PANE_OF_ANCHOR: Readonly<Record<string, string>> = {
     'all-sites': 's-sites',
+    'fab-everywhere': 's-sites',
     'engine-settings': 's-model',
     'model-folder': 's-model',
   };
@@ -155,8 +157,7 @@
     compat: 'gpuProfileCompat',
     r4: 'gpuProfileR4',
   } as const satisfies Record<AdrenoGpuProfile, MessageKey>;
-  let allSites = $state<boolean | null>(null);
-  let allSitesFailed = $state(false);
+  let permissionRemoved = $state(false);
   let harnessOpenFailed = $state(false);
   let activeModelId = $derived(engine?.model.id ?? DEFAULT_MODEL_ID);
 
@@ -211,14 +212,34 @@
     }
   }
 
-  /** A link such as the popup's `#all-sites` opens its pane and lands on the setting. */
+  function scrollActiveTab(): void {
+    document.querySelector('.sidebar a[aria-current="page"]')?.scrollIntoView({
+      block: 'nearest',
+      inline: 'center',
+    });
+  }
+
+  /**
+   * A link such as the popup's `#all-sites` opens its pane and lands on the setting.
+   * Tab clicks use `history.replaceState`, so Android's back button leaves the page
+   * instead of walking back through every tab.
+   */
   async function showLocationHash() {
     const id = decodeURIComponent(location.hash.slice(1));
     const pane = SECTIONS.some((section) => section.id === id) ? id : PANE_OF_ANCHOR[id];
     activeSection = pane ?? 's-translate';
     await tick();
+    scrollActiveTab();
     if (pane && pane !== id) document.getElementById(id)?.scrollIntoView();
     else window.scrollTo(0, 0);
+  }
+
+  function chooseSection(event: MouseEvent, id: string): void {
+    event.preventDefault();
+    const nextHash = `#${id}`;
+    if (location.hash !== nextHash) history.replaceState(null, '', nextHash);
+    activeSection = id;
+    void tick().then(() => scrollActiveTab());
   }
 
   async function loadRules() {
@@ -290,21 +311,47 @@
     engine = await requestEngineStatus();
   }
 
-  async function changeFabEverywhere(event: Event) {
-    const input = event.currentTarget as HTMLInputElement;
-    allSitesFailed = false;
-    // The grant prompt has to open inside this click, before anything else is awaited.
-    if (input.checked && allSites !== true) {
-      allSites = await requestAllSitesAccess();
-      allSitesFailed = !allSites;
-    }
-    await updateSettings({ fabEverywhere: input.checked });
+  function fabEverywhereOn(): boolean {
+    if (!settings) return false;
+    return androidEdge ? settings.fabEverywhere : settings.fabEverywhereDesktop;
   }
 
-  async function grantAllSites() {
-    allSites = await requestAllSitesAccess();
-    allSitesFailed = !allSites;
+  /**
+   * The indented sub-switch only stores the preference. It never asks for or removes the
+   * all-sites permission; that stays on the main switch above, which is disabled while off.
+   */
+  function changeFabEverywhere(event: Event): void {
+    const input = event.currentTarget as HTMLInputElement;
+    if (allSitesAccess.granted !== true) {
+      input.checked = fabEverywhereOn();
+      return;
+    }
+    void updateSettings(
+      androidEdge ? { fabEverywhere: input.checked } : { fabEverywhereDesktop: input.checked },
+    );
   }
+
+  /**
+   * Permission removed in Edge's extension settings (not by the main switch): both switches
+   * show off, and the hint is shown once. `visibilitychange` rechecks because Android may
+   * not fire `permissions.onRemoved`.
+   */
+  let grantSeen: boolean | null = null;
+  $effect(() => {
+    const granted = allSitesAccess.granted;
+    const previous = grantSeen;
+    grantSeen = granted;
+    if (granted === true) {
+      permissionRemoved = false;
+      return;
+    }
+    if (previous === true && granted === false && !consumeUserRevoke()) permissionRemoved = true;
+    if (!permissionRemoved || !settings || granted !== false) return;
+    if (androidEdge && settings.fabEverywhere) void updateSettings({ fabEverywhere: false });
+    if (!androidEdge && settings.fabEverywhereDesktop) {
+      void updateSettings({ fabEverywhereDesktop: false });
+    }
+  });
 
   async function changeGpuProfile(event: Event) {
     const select = event.currentTarget as HTMLSelectElement;
@@ -365,11 +412,6 @@
       if (settled.applied) void loadStoredSettings();
     });
     void loadStoredSettings().then(showLocationHash);
-    if (androidEdge) {
-      void hasAllSitesAccess().then((granted) => {
-        allSites = granted;
-      });
-    }
     const onHashChange = () => void showLocationHash();
     window.addEventListener('hashchange', onHashChange);
     void loadRules();
@@ -419,30 +461,39 @@
         <img class="app-icon" src="/icon/48.png" alt="" width="24" height="24" />
         <h1 class="icon-text">{t('extensionShortName')}</h1>
       </div>
-      <ul>
-        {#each SECTIONS as section (section.id)}
+      <div class="nav-scroll">
+        <ul>
+          {#each SECTIONS as section (section.id)}
+            <li>
+              <a
+                href="#{section.id}"
+                aria-current={activeSection === section.id ? 'page' : undefined}
+                onclick={(event) => chooseSection(event, section.id)}
+              >
+                {#if androidEdge && section.id === 's-shortcuts'}
+                  <HandIcon size={20} strokeWidth={1.75} />
+                {:else}
+                  <section.icon size={20} strokeWidth={1.75} />
+                {/if}
+                <span class="icon-text">
+                  {t(
+                    androidEdge && section.id === 's-shortcuts' ? 'gestureHeading' : section.label,
+                  )}
+                </span>
+              </a>
+            </li>
+          {/each}
+        </ul>
+        <ul class="sidebar-extra">
           <li>
-            <a
-              href="#{section.id}"
-              aria-current={activeSection === section.id ? 'page' : undefined}
-            >
-              <section.icon size={20} strokeWidth={1.75} />
-              <span class="icon-text">
-                {t(androidEdge && section.id === 's-shortcuts' ? 'gestureHeading' : section.label)}
-              </span>
-            </a>
+            <button type="button" onclick={openTyped}>
+              <TypeIcon size={20} strokeWidth={1.75} />
+              <span class="grow icon-text">{t('optionsNavTyped')}</span>
+              <ExternalLinkIcon size={14} strokeWidth={1.75} />
+            </button>
           </li>
-        {/each}
-      </ul>
-      <ul class="sidebar-extra">
-        <li>
-          <button type="button" onclick={openTyped}>
-            <TypeIcon size={20} strokeWidth={1.75} />
-            <span class="grow icon-text">{t('optionsNavTyped')}</span>
-            <ExternalLinkIcon size={14} strokeWidth={1.75} />
-          </button>
-        </li>
-      </ul>
+        </ul>
+      </div>
       {#if actionFailed}
         <p class="error" role="alert">{t('errorAction')}</p>
       {/if}
@@ -457,7 +508,9 @@
           <div class="prompt-text">
             <span class="prompt-title icon-text">{t('optionsModelMissing')}</span>
           </div>
-          <a class="button" href="#s-model">{t('optionsOpenModels')}</a>
+          <a class="button" href="#s-model" onclick={(event) => chooseSection(event, 's-model')}>
+            {t('optionsOpenModels')}
+          </a>
         </div>
       {/if}
       {#if settingsError === 'save'}
@@ -479,33 +532,6 @@
           </div>
           {#if settings}
             <TranslationSettings {settings} {uiLanguage} onChange={updateSettings} />
-            {#if androidEdge}
-              <div class="group">
-                <label class="setting">
-                  <span class="setting-text">
-                    <span class="setting-label">{t('fabEverywhereSetting')}</span>
-                    <span class="setting-desc">{t('fabEverywhereSettingHelp')}</span>
-                  </span>
-                  <input
-                    class="switch"
-                    type="checkbox"
-                    role="switch"
-                    checked={settings.fabEverywhere}
-                    onchange={changeFabEverywhere}
-                  />
-                </label>
-                {#if settings.fabEverywhere && allSites === false}
-                  <div class="setting">
-                    <button class="button secondary" type="button" onclick={grantAllSites}>
-                      {t('fabEverywhereGrant')}
-                    </button>
-                  </div>
-                {/if}
-                {#if allSitesFailed}
-                  <p class="setting-error" role="alert">{t('fabEverywhereGrantFailed')}</p>
-                {/if}
-              </div>
-            {/if}
           {:else if settingsError !== 'load'}
             <p class="muted">{t('statusChecking')}</p>
           {/if}
@@ -542,11 +568,35 @@
             <h2 id="h-sites">{t('optionsNavSites')}</h2>
           </div>
           <div class="group">
-            <AllSitesSetting
-              onPermissionDenied={() => {
-                permissionError = true;
-              }}
-            />
+            <AllSitesSetting />
+            {#if settings}
+              {@const mainOn = allSitesAccess.granted === true}
+              <label class="setting setting-sub" id="fab-everywhere" class:is-disabled={!mainOn}>
+                <span class="setting-text">
+                  <span class="setting-label">{t('fabEverywhereSetting')}</span>
+                  <span class="setting-desc">
+                    {allSitesAccess.granted === false
+                      ? t('fabEverywhereNeedsAbove')
+                      : t('fabEverywhereSettingHelp')}
+                  </span>
+                </span>
+                <input
+                  class="switch"
+                  type="checkbox"
+                  role="switch"
+                  data-sakutto="fab-everywhere"
+                  disabled={!mainOn}
+                  checked={androidEdge ? settings.fabEverywhere : settings.fabEverywhereDesktop}
+                  onchange={changeFabEverywhere}
+                />
+              </label>
+            {/if}
+            {#if permissionRemoved}
+              <p class="setting-status" role="status" data-sakutto="all-sites-removed">
+                <InfoIcon size={16} strokeWidth={1.75} />
+                <span>{t('allSitesPermissionRemoved')}</span>
+              </p>
+            {/if}
             {#if settings}
               <label class="setting">
                 <span class="setting-text">
@@ -688,6 +738,9 @@
                 placeholder="example.com"
                 autocomplete="off"
                 spellcheck="false"
+                onfocus={(event) => {
+                  event.currentTarget.scrollIntoView({ block: 'center' });
+                }}
               />
               {#if hostError}
                 <p class="error" role="alert">{t('siteHostInvalid')}</p>
@@ -753,7 +806,12 @@
       <div class="pane" id="pane-s-shortcuts" hidden={activeSection !== 's-shortcuts'}>
         <section aria-labelledby="h-shortcuts">
           <div class="section-head">
-            <h2 id="h-shortcuts">{t(androidEdge ? 'gestureHeading' : 'shortcutHeading')}</h2>
+            <h2 id="h-shortcuts">
+              {#if androidEdge}
+                <HandIcon size={18} strokeWidth={1.75} />
+              {/if}
+              {t(androidEdge ? 'gestureHeading' : 'shortcutHeading')}
+            </h2>
           </div>
           <div class="group">
             <ShortcutSettings
@@ -825,7 +883,7 @@
                       <p class="setting-desc">{t('tierAdrenoAutoHelp')}</p>
                     {/if}
                     {#if androidEdge && current.tier === 'g'}
-                      <p class="setting-error" role="note">{t('tierGpuMobileWarning')}</p>
+                      <p class="note">{t('tierGpuMobileWarning')}</p>
                     {/if}
                     {#if androidEdge && (current.tier === 'g' || current.tier === 'auto') && getModel(activeModelId).size > LARGE_MODEL_BYTES}
                       <p class="setting-desc" role="note">{t('tierLargeModelCpuMobile')}</p>
@@ -930,15 +988,6 @@
                   <p class="muted help">{t('diagRateHint')}</p>
                   <EngineStatusView {capabilities} failed={capabilitiesFailed} detailed />
                   <GpuDiagnosticView diagnostic={engine?.gpuDiagnostic} />
-                  {#if showGpuHarness}
-                    <button class="button secondary" type="button" onclick={openGpuHarness}>
-                      {t('openGpuHarness')}
-                    </button>
-                    <p class="setting-desc">{t('gpuHarnessHelp')}</p>
-                    {#if harnessOpenFailed}
-                      <p class="setting-error" role="alert">{t('errorAction')}</p>
-                    {/if}
-                  {/if}
                 {/if}
               </div>
             </details>
@@ -1053,6 +1102,22 @@
             </div>
           </div>
         </section>
+        {#if showGpuHarness}
+          <section aria-labelledby="h-gpu-harness">
+            <div class="group">
+              <div class="setting stack">
+                <span class="setting-label" id="h-gpu-harness">{t('openGpuHarness')}</span>
+                <p class="setting-desc">{t('gpuHarnessHelp')}</p>
+                <button class="button secondary" type="button" onclick={openGpuHarness}>
+                  {t('openGpuHarness')}
+                </button>
+                {#if harnessOpenFailed}
+                  <p class="setting-error" role="alert">{t('errorAction')}</p>
+                {/if}
+              </div>
+            </div>
+          </section>
+        {/if}
         <footer class="footer">
           <p class="notice">{t('machineTranslationNotice')}</p>
           <p class="notice">{t('unofficialNotice')}</p>
@@ -1105,6 +1170,10 @@
     font-weight: 500;
     letter-spacing: 0.25px;
     line-height: 1.3;
+  }
+
+  .nav-scroll {
+    display: contents;
   }
 
   .sidebar ul {
@@ -1279,6 +1348,12 @@
 
   .site-error {
     padding: 0 20px 12px;
+  }
+
+  .add-site-dialog {
+    max-height: 90dvh;
+    overflow: auto;
+    padding-bottom: calc(var(--space-4) + env(safe-area-inset-bottom));
   }
 
   .add-site-dialog h3 {
@@ -1511,6 +1586,54 @@
 
     .spacer {
       display: none;
+    }
+  }
+
+  @media (max-width: 600px) {
+    .sidebar {
+      position: sticky;
+      top: 0;
+      z-index: 3;
+      height: auto;
+      background: var(--opt-bg);
+    }
+
+    .brand {
+      min-height: 44px;
+    }
+
+    .nav-scroll {
+      display: flex;
+      overflow-x: auto;
+      scroll-snap-type: x mandatory;
+      background: var(--opt-bg);
+    }
+
+    .nav-scroll > ul {
+      display: flex;
+      flex-wrap: nowrap;
+      margin: 0;
+      padding: 0;
+      border: 0;
+    }
+
+    .sidebar-extra {
+      margin-top: 0;
+      padding-top: 0;
+      border-top: 0;
+    }
+
+    .nav-scroll a,
+    .nav-scroll button {
+      flex: none;
+      width: auto;
+      min-height: 48px;
+      white-space: nowrap;
+      scroll-snap-align: center;
+    }
+
+    .nav-scroll .icon-text {
+      white-space: nowrap;
     }
   }
 </style>

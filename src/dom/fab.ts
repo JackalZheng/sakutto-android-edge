@@ -1,3 +1,4 @@
+import { FLOATING_CONTROL_OPACITY_CSS } from './floating-opacity';
 import { appendSelectionIcon, attachUiShadow, uiShadow } from './overlay';
 
 /**
@@ -45,9 +46,7 @@ button:focus-visible {
 }
 button:focus-visible { outline: 2px solid #0e7490; outline-offset: 2px; }
 svg { display: block; width: 100%; height: 100%; }
-@media (prefers-reduced-motion: reduce) {
-  button { transition: none; }
-}
+${FLOATING_CONTROL_OPACITY_CSS}
 `;
 
 export interface FabActions {
@@ -121,6 +120,11 @@ export class FloatingActionButton {
     this.button.title = label;
   }
 
+  /** Full opacity while a menu, popup, or tooltip that belongs to this button is open. */
+  setMenuOpen(open: boolean): void {
+    this.button.classList.toggle('is-open', open);
+  }
+
   show(): void {
     this.host.hidden = false;
     this.host.style.display = 'block';
@@ -152,6 +156,7 @@ export class FloatingActionButton {
     event.preventDefault();
     event.stopPropagation();
     this.cancelGesture();
+    this.button.classList.add('is-pressed');
     this.pointerId = event.pointerId;
     this.startX = event.clientX;
     this.startY = event.clientY;
@@ -178,6 +183,7 @@ export class FloatingActionButton {
     if (!this.dragging) {
       if (Math.hypot(dx, dy) <= FAB_DRAG_PX) return;
       this.dragging = true;
+      this.button.classList.add('is-dragging');
       this.cancelTimer();
       this.suppressClick = true;
       this.anchorToViewport();
@@ -210,6 +216,7 @@ export class FloatingActionButton {
     this.pointerId = null;
     this.longPressed = false;
     this.dragging = false;
+    this.button.classList.remove('is-pressed', 'is-dragging');
     // A cancelled gesture fires no click, so a flag it set must not eat the next tap.
     this.suppressClick = false;
   }
