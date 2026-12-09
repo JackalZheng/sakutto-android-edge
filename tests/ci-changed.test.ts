@@ -108,6 +108,26 @@ describe('CI change scope', () => {
     ).toBe(false);
   });
 
+  it('does not require a changeset for a library version release pull request', () => {
+    const lines = [
+      'D\t.changeset/engine-wllama-cpu-parallel.md',
+      'D\t.changeset/speed-perceived-coldstart.md',
+      'M\tpackages/core/CHANGELOG.md',
+      'M\tpackages/core/package.json',
+      'M\tpackages/models/CHANGELOG.md',
+      'M\tpackages/models/package.json',
+    ];
+    expect(classifyNameStatus(parseNameStatus(lines)).needsChangeset).toBe(false);
+  });
+
+  it('still requires a changeset when package source changes alongside version files', () => {
+    expect(
+      classifyNameStatus(
+        parseNameStatus(['M\tpackages/core/package.json', 'M\tpackages/core/src/index.ts']),
+      ).needsChangeset,
+    ).toBe(true);
+  });
+
   it('does not count the changeset README, config, or an existing changeset', () => {
     expect(
       classifyNameStatus(
