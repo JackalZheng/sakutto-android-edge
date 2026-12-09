@@ -281,6 +281,7 @@ export interface Settings {
   targetLanguage: TargetLanguage;
   form: Formality;
   display: DisplayMode;
+  githubCodeCommentsOnly: boolean;
   /** Percent text size for hover, selection, status, and compose translation popups. */
   translationPopupSize: number;
   /** Chosen selection-popup width in em at 100% scale; `0` means automatic width. */
@@ -388,6 +389,7 @@ export type SettingsPatch = Partial<
     | 'targetLanguage'
     | 'form'
     | 'display'
+    | 'githubCodeCommentsOnly'
     | 'translationPopupSize'
     | 'translationPopupWidth'
     | 'imagePopupWidth'
@@ -434,6 +436,7 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
   targetLanguage: DEFAULT_TARGET_LANGUAGE,
   form: 'polite',
   display: 'replace',
+  githubCodeCommentsOnly: true,
   translationPopupSize: TRANSLATION_POPUP_SIZE_DEFAULT,
   translationPopupWidth: TRANSLATION_POPUP_WIDTH_AUTO,
   imagePopupWidth: TRANSLATION_POPUP_WIDTH_AUTO,
@@ -506,6 +509,7 @@ export function normalizeSettings(value: unknown, uiLanguage: string): Settings 
       : defaults.targetLanguage,
     form: value.form === 'plain' ? 'plain' : 'polite',
     display: value.display === 'bilingual' ? 'bilingual' : 'replace',
+    githubCodeCommentsOnly: value.githubCodeCommentsOnly !== false,
     translationPopupSize: normalizeTranslationPopupSize(value.translationPopupSize),
     translationPopupWidth: normalizeTranslationPopupWidth(value.translationPopupWidth),
     imagePopupWidth: normalizeTranslationPopupWidth(value.imagePopupWidth),

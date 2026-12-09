@@ -432,6 +432,23 @@
                 permissionError = true;
               }}
             />
+            {#if settings}
+              <label class="setting">
+                <span class="setting-text">
+                  <span class="setting-label">{t('githubCodeCommentsOnly')}</span>
+                </span>
+                <input
+                  class="switch"
+                  type="checkbox"
+                  role="switch"
+                  data-sakutto="github-code-comments"
+                  checked={settings.githubCodeCommentsOnly}
+                  onchange={(event) => {
+                    void updateSettings({ githubCodeCommentsOnly: event.currentTarget.checked });
+                  }}
+                />
+              </label>
+            {/if}
             <div class="site-rules-block">
               <div class="setting">
                 <div class="setting-text">

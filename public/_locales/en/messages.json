@@ -815,6 +815,9 @@
   "siteRulesHeading": {
     "message": "Per-site translation"
   },
+  "githubCodeCommentsOnly": {
+    "message": "Translate only code comments in GitHub files"
+  },
   "siteRuleAsk": {
     "message": "Ask each time"
   },

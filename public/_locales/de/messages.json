@@ -815,6 +815,9 @@
   "siteRulesHeading": {
     "message": "Zeitpunktübergreifende Übersetzung"
   },
+  "githubCodeCommentsOnly": {
+    "message": "In GitHub-Dateien nur Codekommentare übersetzen"
+  },
   "siteRuleAsk": {
     "message": "Jedes Mal fragen"
   },
