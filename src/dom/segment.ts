@@ -19,8 +19,8 @@ import {
   githubCommentForBlock,
   shouldTranslateGitHubComment,
   isGitHubCodeComment,
+  isGitHubCodeFileView,
   isGitHubCodeRegion,
-  isGitHubFileView,
   isGitHubPageProse,
   standaloneCommentRow,
 } from './github-code';
@@ -148,7 +148,7 @@ export function isCurrentGitHubComment(block: Element, comment: Element): boolea
 
 export function buildSegment(block: Element, githubCodeCommentsOnly = true): SegmentModel | null {
   if (isOwnUi(block)) return null;
-  const protectCode = githubCodeCommentsOnly && isGitHubFileView(block.ownerDocument);
+  const protectCode = githubCodeCommentsOnly && isGitHubCodeFileView(block.ownerDocument);
   const comment = protectCode ? githubCommentForBlock(block) : null;
   if (comment) {
     if (isTranslationExcluded(comment) || !shouldTranslateGitHubComment(comment)) return null;

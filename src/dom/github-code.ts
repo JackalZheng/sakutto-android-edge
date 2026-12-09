@@ -50,10 +50,18 @@ function isGitHubCommentProse(source: string): boolean {
   );
 }
 
-export function isGitHubFileView(document: Document | null): boolean {
+// Unhighlighted files can still be code. Only known prose filenames opt out.
+function isGitHubProseFile(pathname: string): boolean {
+  const name = pathname.slice(pathname.lastIndexOf('/') + 1);
+  return /\.(?:txt|text)$/iu.test(name) || /^(?:LICENSE|COPYING|NOTICE|AUTHORS)$/u.test(name);
+}
+
+export function isGitHubCodeFileView(document: Document | null): boolean {
   const location = document?.location;
   return (
-    location?.hostname === 'github.com' && /^\/[^/]+\/[^/]+\/blob\/.+/u.test(location.pathname)
+    location?.hostname === 'github.com' &&
+    /^\/[^/]+\/[^/]+\/blob\/.+/u.test(location.pathname) &&
+    !isGitHubProseFile(location.pathname)
   );
 }
 
@@ -74,7 +82,7 @@ export function isGitHubPageProse(element: Element): boolean {
 }
 
 function isGitHubCodeRow(element: Element): boolean {
-  if (!element.matches(CODE_ROW) || !isGitHubFileView(element.ownerDocument)) return false;
+  if (!element.matches(CODE_ROW) || !isGitHubCodeFileView(element.ownerDocument)) return false;
   // GitHub's non-virtualized file view can omit data-testid; its code text rows keep LC<number>.
   return (
     element.getAttribute('data-testid') === 'code-cell' ||

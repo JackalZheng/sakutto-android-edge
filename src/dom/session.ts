@@ -71,7 +71,7 @@ import {
   isTranslationExcluded,
   isTypedTextSelection,
 } from './blocks';
-import { githubCommentForBlock, isGitHubFileView, previousCodeRow } from './github-code';
+import { githubCommentForBlock, isGitHubCodeFileView, previousCodeRow } from './github-code';
 import type { OverlayLabels } from './overlay';
 import { PageOverlay, PAGE_STYLE_ELEMENT_ID } from './overlay';
 import { assessTranslation, stripPlaceholderTokens } from './placeholders';
@@ -859,7 +859,7 @@ export class PageSession {
     if (
       this.active &&
       (next.githubCodeCommentsOnly ?? true) !== (previous.githubCodeCommentsOnly ?? true) &&
-      isGitHubFileView(this.doc)
+      isGitHubCodeFileView(this.doc)
     ) {
       // The preset changes segment boundaries from code rows to comment spans or back.
       this.changingReveal(() => {

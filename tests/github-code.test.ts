@@ -109,6 +109,43 @@ function recordingSession(requests: string[], failOn?: string, batches?: string[
   });
 }
 
+it.each(['docs/guide.txt?plain=1#L1', 'notes.TEXT', 'LICENSE', 'COPYING', 'NOTICE', 'AUTHORS'])(
+  'translates the plain file body in %s with comment-only mode enabled',
+  async (path) => {
+    history.replaceState(null, '', `/example/repo/blob/main/${path}`);
+    const text = 'Please read these instructions carefully.';
+    document.body.innerHTML = `<div class="react-file-line react-code-text" id="LC1">${text}</div>`;
+    const requests: string[] = [];
+    const session = recordingSession(requests);
+    try {
+      await session.translate();
+      await session.whenIdle();
+      expect(requests).toEqual([text]);
+      expect(document.getElementById('LC1')?.textContent).toBe('翻訳結果');
+    } finally {
+      session.dispose();
+    }
+  },
+);
+
+it('translates only the explanatory comment in a Python file', () => {
+  history.replaceState(null, '', '/example/repo/blob/main/docs.txt/LICENSE.py?name=notes.txt');
+  document.body.innerHTML = `
+    <div class="react-file-line react-code-text" id="LC1">message = "Hello world"</div>
+    <div class="react-file-line react-code-text" id="LC2">show(message) <span class="pl-c"># Show the greeting</span></div>
+  `;
+  expect(listTranslatableBlocks(document).map((block) => buildSegment(block)?.source)).toEqual([
+    '# Show the greeting',
+  ]);
+});
+
+it.each(['Makefile', 'data.unknown'])('protects %s even without highlighting', (name) => {
+  history.replaceState(null, '', `/example/repo/blob/main/${name}`);
+  document.body.innerHTML = '<div class="react-file-line react-code-text" id="LC1">run check</div>';
+  expect(listTranslatableBlocks(document)).toEqual([]);
+  expect(buildSegment(document.getElementById('LC1')!)).toBeNull();
+});
+
 it('keeps a wrapped explanation together without packing across gaps in the file', async () => {
   const groups = [
     ['# Start the panel', '# before connecting the cable.'],

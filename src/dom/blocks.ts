@@ -2,8 +2,8 @@ import {
   GITHUB_CODE_COMMENT,
   githubCommentRow,
   isGitHubCodeComment,
+  isGitHubCodeFileView,
   isGitHubCodeRegion,
-  isGitHubFileView,
   isGitHubPageProse,
 } from './github-code';
 
@@ -856,7 +856,7 @@ export function* eachTranslatableBlock(
   const doc = root.nodeType === Node.DOCUMENT_NODE ? (root as Document) : root.ownerDocument;
   const start = root === doc ? doc.documentElement : root;
   if (!start) return;
-  const protectCode = githubCodeCommentsOnly && isGitHubFileView(doc);
+  const protectCode = githubCodeCommentsOnly && isGitHubCodeFileView(doc);
   const probe = new VisibilityProbe(start instanceof Element ? start : null);
   const layout = new LayoutProbe();
   const repeatedCells = repeatedCellTexts(start);
