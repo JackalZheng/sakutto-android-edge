@@ -277,8 +277,9 @@ async function runCommand(
  *
  * Desktop does not use this path for the floating button. When the reader has granted
  * all-sites access, `syncAllSitesContentScripts` registers the persistent content script,
- * and that script mounts the button only if `fabEverywhereDesktop` is on. This function
- * stays false on desktop so a stored `fabEverywhere: true` cannot start injecting pages.
+ * and that script mounts the button when `fabEverywhereDesktop` is on, the license is
+ * accepted, and the host is not a passive `never`. This function stays false on desktop
+ * so a stored `fabEverywhere: true` cannot start injecting pages.
  */
 export function shouldInjectOnLoad(input: {
   rule: Pick<SiteRule, 'auto'>;

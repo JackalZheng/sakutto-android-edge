@@ -464,9 +464,9 @@ export interface PageSessionOptions {
   /** Opens the toolbar popup or a top-level grant window from the in-page hint. */
   onFolderEnable?: () => void;
   /**
-   * Mount the floating translate button. Omitted means a touch runtime (today's phone
-   * behavior). The content script passes the desktop switch explicitly so a stored
-   * `fabEverywhere: true` does not show the button on desktop.
+   * Mount the floating translate button. Omitted means a touch runtime, which is how
+   * 1.3.0 behaved. The content script passes false on desktop unless the desktop switch,
+   * the license, and the site rule all allow it.
    */
   showFab?: boolean;
 }
@@ -715,8 +715,7 @@ export class PageSession {
     });
     this.onComposeRequest = options.onComposeRequest;
     // Touch runtimes have no keyboard shortcuts, so the floating button is the way to
-    // reach the page commands. Desktop mounts it only when the caller asks (`showFab`),
-    // which the content script sets from `fabEverywhereDesktop` plus license consent.
+    // reach the page commands. Desktop mounts it only when the caller asks (`showFab`).
     // Pointer handlers on the button do not listen for Alt+A or the context menu.
     this.fab = (options.showFab ?? isTouchRuntime()) ? this.createFab() : null;
 

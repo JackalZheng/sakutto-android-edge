@@ -76,7 +76,7 @@ import {
   type ShortcutSnapshot,
 } from '@/shared/messages';
 import { modelRemovalOutcome, modelRemovalStopsTranslation } from '@/shared/model-progress';
-import { isAndroidEdgeRuntime } from '@/shared/mobile';
+import { isTouchRuntime } from '@/shared/mobile';
 import { loadSettings, saveSettings, subscribeSettings } from '@/shared/storage';
 import {
   shouldMountFloatingButton,
@@ -387,6 +387,21 @@ function openFolderEnableWindow(): void {
   });
 }
 
+/**
+ * Touch always shows the button once this script is running. Desktop needs the switch,
+ * the license, and a host that is not a passive `never`.
+ */
+function floatingButtonVisible(
+  settings: Pick<Settings, 'fabEverywhere' | 'fabEverywhereDesktop' | 'consent'>,
+  auto: SiteRule['auto'],
+  explicitActivation: boolean,
+): boolean {
+  return shouldMountFloatingButton(settings, isTouchRuntime(), {
+    auto,
+    explicitActivation,
+  });
+}
+
 export function contentMain(): void {
   if (bridge.__sakuttoContentBridgeReady) return;
   if (pageHost(location.href) === null) return;
@@ -428,6 +443,9 @@ export function contentMain(): void {
   // explicit popup or command message flips this for the life of the document.
   let explicitActivationSeen = false;
   let selectionOffersSuppressed = false;
+  // Assigned once the page session exists. Settings, the site rule, and an explicit
+  // popup or command all call it again so the button follows the same mount rule.
+  let syncFloatingButton: (() => void) | null = null;
   let pendingExistingSelectionOffer = false;
   let onRuntimeMessage: Parameters<typeof browser.runtime.onMessage.addListener>[0] | null = null;
   let stopPortLifecycle: (() => void) | null = null;
@@ -559,7 +577,9 @@ export function contentMain(): void {
     if (explicitActivationSeen) return;
     explicitActivationSeen = true;
     void sessionPromise.then((session) => {
-      if (!session || invalidationToreDown || !selectionOffersSuppressed) return;
+      if (!session || invalidationToreDown) return;
+      syncFloatingButton?.();
+      if (!selectionOffersSuppressed) return;
       selectionOffersSuppressed = false;
       session.setSelectionOffersSuppressed(false);
       if (!pendingExistingSelectionOffer) return;
@@ -638,7 +658,7 @@ export function contentMain(): void {
           'translate-selection',
         )(event),
       onPageCommand: (command) => pageCommandBridge.deliver?.(command),
-      showFab: shouldMountFloatingButton(settings, isAndroidEdgeRuntime()),
+      showFab: floatingButtonVisible(settings, rule.auto, explicitActivationSeen),
     });
     pageSession = session;
     const readiness = composeReadiness(
@@ -707,6 +727,11 @@ export function contentMain(): void {
     });
 
     let liveRule = rule;
+    syncFloatingButton = () => {
+      session.setFloatingButton(
+        floatingButtonVisible(liveSettings, liveRule.auto, explicitActivationSeen),
+      );
+    };
     if (initialModelStatusTask) {
       void initialModelStatusTask.then((ok) => {
         if (!ok || checkInvalidated() || invalidationToreDown) return;
@@ -871,7 +896,7 @@ export function contentMain(): void {
       engineSource = liveSettings.engineSource;
       shortcutsEnabled = liveSettings.shortcutsEnabled;
       session.setLabels(overlayLabels());
-      session.setFloatingButton(shouldMountFloatingButton(liveSettings, isAndroidEdgeRuntime()));
+      syncFloatingButton?.();
       session.setPreferences(preferencesFor(liveSettings, liveRule, host));
       const readiness = composeReadiness(
         liveSettings,

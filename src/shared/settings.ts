@@ -601,15 +601,30 @@ export function fabEverywhereEnabled(
 
 /**
  * Whether the content script should mount the floating button.
- * Touch follows `fabEverywhere`. Desktop follows `fabEverywhereDesktop` and still needs
- * the license consent the rest of the extension already requires.
+ *
+ * Touch (`isTouchRuntime()`, the same predicate 1.3.0 used) always mounts once the
+ * script is running. `fabEverywhere` only decides whether the background injects that
+ * script on load; it does not hide a button a phone user just opened the popup to get.
+ *
+ * Desktop mounts only when `fabEverywhereDesktop` is on, the license is accepted, and
+ * this host is not `auto: 'never'`. A `never` host stays invisible for the passive
+ * all-sites injection, and appears after an explicit popup or command on that page.
  */
 export function shouldMountFloatingButton(
   settings: Pick<Settings, 'fabEverywhere' | 'fabEverywhereDesktop' | 'consent'> | null,
   touch: boolean,
+  site?: {
+    auto?: 'ask' | 'always' | 'never';
+    /** Popup, context menu, or command already reached this document. */
+    explicitActivation?: boolean;
+  },
 ): boolean {
-  if (!settings || !hasLicenseConsent(settings)) return false;
-  return fabEverywhereEnabled(settings, touch);
+  if (touch) return true;
+  if (!settings || !hasLicenseConsent(settings) || settings.fabEverywhereDesktop !== true) {
+    return false;
+  }
+  if (site?.auto === 'never' && site.explicitActivation !== true) return false;
+  return true;
 }
 
 export function isEngineSource(value: unknown): value is EngineSource {
