@@ -815,6 +815,9 @@
   "siteRulesHeading": {
     "message": "站点翻译"
   },
+  "githubCodeCommentsOnly": {
+    "message": "在 GitHub 文件中仅翻译代码注释"
+  },
   "siteRuleAsk": {
     "message": "每次都询问"
   },

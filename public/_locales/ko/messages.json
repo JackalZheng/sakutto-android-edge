@@ -815,6 +815,9 @@
   "siteRulesHeading": {
     "message": "사이트별 번역"
   },
+  "githubCodeCommentsOnly": {
+    "message": "GitHub 파일에서 코드 주석만 번역"
+  },
   "siteRuleAsk": {
     "message": "매번 질문하기"
   },

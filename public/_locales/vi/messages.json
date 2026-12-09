@@ -815,6 +815,9 @@
   "siteRulesHeading": {
     "message": "Dịch phiên bản trên từng trang web"
   },
+  "githubCodeCommentsOnly": {
+    "message": "Chỉ dịch chú thích trong mã của tệp GitHub"
+  },
   "siteRuleAsk": {
     "message": "Hỏi mỗi lần"
   },

@@ -815,6 +815,9 @@
   "siteRulesHeading": {
     "message": "Перевод на уровне сайта"
   },
+  "githubCodeCommentsOnly": {
+    "message": "Переводить только комментарии к коду в файлах GitHub"
+  },
   "siteRuleAsk": {
     "message": "Спрашивайте при каждом разе"
   },

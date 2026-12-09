@@ -815,6 +815,9 @@
   "siteRulesHeading": {
     "message": "サイトごとの翻訳"
   },
+  "githubCodeCommentsOnly": {
+    "message": "GitHubではコード（コメント以外）を翻訳から除外"
+  },
   "siteRuleAsk": {
     "message": "毎回確認"
   },

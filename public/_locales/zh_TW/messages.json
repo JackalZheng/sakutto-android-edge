@@ -815,6 +815,9 @@
   "siteRulesHeading": {
     "message": "單站翻譯"
   },
+  "githubCodeCommentsOnly": {
+    "message": "在 GitHub 檔案中只翻譯程式碼註解"
+  },
   "siteRuleAsk": {
     "message": "每次詢問"
   },

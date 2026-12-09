@@ -815,6 +815,9 @@
   "siteRulesHeading": {
     "message": "Terjemahan per situs"
   },
+  "githubCodeCommentsOnly": {
+    "message": "Terjemahkan hanya komentar kode di berkas GitHub"
+  },
   "siteRuleAsk": {
     "message": "Tanya setiap kali"
   },

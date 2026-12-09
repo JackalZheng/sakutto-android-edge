@@ -71,6 +71,7 @@ import {
   isTranslationExcluded,
   isTypedTextSelection,
 } from './blocks';
+import { githubCommentForBlock, isGitHubFileView, previousCodeRow } from './github-code';
 import type { OverlayLabels } from './overlay';
 import { PageOverlay, PAGE_STYLE_ELEMENT_ID } from './overlay';
 import { assessTranslation, stripPlaceholderTokens } from './placeholders';
@@ -102,6 +103,7 @@ import {
 import {
   allSlots,
   buildSegment,
+  isCurrentGitHubComment,
   placeholderIds,
   visibleOriginal,
   type SegmentModel,
@@ -195,6 +197,7 @@ export interface SessionPreferences {
   targetExplicit: boolean;
   form: Formality;
   display: 'replace' | 'bilingual';
+  githubCodeCommentsOnly?: boolean;
   /** Percent text size for the hover, selection, and status popups. */
   popupSize?: number;
   /** Selection popup width in em at 100% scale; `0` or missing means automatic width. */
@@ -449,6 +452,7 @@ export function preferencesFor(
     targetExplicit: true,
     form: settings.form,
     display: rule.display ?? settings.display,
+    githubCodeCommentsOnly: settings.githubCodeCommentsOnly,
     popupSize: settings.translationPopupSize,
     popupWidth: settings.translationPopupWidth,
     showPageBar: settings.showPageBar,
@@ -851,6 +855,18 @@ export class PageSession {
     if (next.auto !== previous.auto && this.active) this.publishState();
     if ((next.showPageBar !== false) !== (previous.showPageBar !== false) && this.active) {
       this.publishState();
+    }
+    if (
+      this.active &&
+      (next.githubCodeCommentsOnly ?? true) !== (previous.githubCodeCommentsOnly ?? true) &&
+      isGitHubFileView(this.doc)
+    ) {
+      // The preset changes segment boundaries from code rows to comment spans or back.
+      this.changingReveal(() => {
+        this.restore();
+        void this.translate();
+      });
+      return;
     }
     const languageChanged =
       next.targetLanguage !== previous.targetLanguage ||
@@ -1396,6 +1412,8 @@ export class PageSession {
 
   private async scanRoot(): Promise<void> {
     if (this.disposed || !this.active || this.navigating) return;
+    const signal = this.pageController?.signal;
+    const githubCodeCommentsOnly = this.prefs.githubCodeCommentsOnly;
     const roots: ParentNode[] = [];
     for (const document of collectDocuments(this.doc)) {
       roots.push(document);
@@ -1405,7 +1423,7 @@ export class PageSession {
     let index = 0;
     let sliceStart = performance.now();
     for (const root of roots) {
-      for (const block of eachTranslatableBlock(root)) {
+      for (const block of eachTranslatableBlock(root, githubCodeCommentsOnly)) {
         if (this.disposed || !this.active || this.navigating) return;
         this.addBlock(block, index);
         index += 1;
@@ -1413,7 +1431,7 @@ export class PageSession {
           if (this.hasVisibleProse()) this.pump();
           if (performance.now() - sliceStart >= SLICE_BUDGET_MS) {
             await new Promise((resolve) => setTimeout(resolve, 0));
-            if (this.disposed || !this.active || this.navigating) return;
+            if (this.disposed || !this.active || this.navigating || signal?.aborted) return;
             sliceStart = performance.now();
           }
         }
@@ -1447,7 +1465,7 @@ export class PageSession {
   private addBlock(block: Element, index: number): void {
     if (this.liveByBlock.has(block) || this.churningBlocks.has(block)) return;
 
-    const model = buildSegment(block);
+    const model = buildSegment(block, this.prefs.githubCodeCommentsOnly);
     if (model && this.hasOwnedSlotAncestor(block, model)) return;
     if (
       isAlreadyTargetLanguage(
@@ -1461,6 +1479,9 @@ export class PageSession {
     }
 
     if (!model) {
+      // The comment filter intentionally omits settings and non-prose. An
+      // eligible comment that fails during translation is counted separately.
+      if (this.prefs.githubCodeCommentsOnly !== false && githubCommentForBlock(block)) return;
       // A container whose only text belongs to nested blocks is covered by those blocks.
       // Reporting it would turn every page with a menu or a form into a partial result.
       if (
@@ -1999,6 +2020,9 @@ export class PageSession {
     // requests; below the fold every short heading may do so.
     const eager = this.eagerOnce;
     this.eagerOnce = false;
+    // A file comment can wrap mid-sentence. Let its first line wait for queued
+    // neighbours, even when it is the first visible prose on the page.
+    let commentRow = first.model?.commentRow;
     const wireTextOf = (item: Live): string =>
       item.flatten ? stripPlaceholderTokens(item.source) : (wireOf(item)?.text ?? item.source);
     const firstWire = wireTextOf(first);
@@ -2019,8 +2043,7 @@ export class PageSession {
     if (
       first.role === 'selection' ||
       first.solo ||
-      eager ||
-      immediateProse ||
+      (!commentRow && (eager || immediateProse)) ||
       (first.heading && !packableHeading)
     ) {
       if (immediateHeading) this.visibleHeadingStarted = true;
@@ -2051,6 +2074,11 @@ export class PageSession {
       const next = peeked.value;
       if (next.role !== 'page' || next.lang !== first.lang) break;
       if (next.solo) break;
+      const nextRow = next.model?.commentRow;
+      if (commentRow || nextRow) {
+        if (!commentRow || !nextRow || previousCodeRow(nextRow) !== commentRow) break;
+        commentRow = nextRow;
+      }
       // Only the first visible heading starts alone. Later visible headings can join
       // short neighbours; each block remains its own segment in the request, so the
       // translation contract and the answer splitting do not change.
@@ -2062,6 +2090,7 @@ export class PageSession {
         break;
       }
       if (
+        !commentRow &&
         next.band === 'visible' &&
         next.kind === 'prose' &&
         !next.heading &&
@@ -3292,6 +3321,17 @@ export class PageSession {
     partial: boolean,
     bilingual: boolean,
   ): void {
+    // A virtualized row can be reclassified without a text mutation while a
+    // translation is queued. Check the original token at the actual write,
+    // including deferred, streaming and bilingual paints.
+    const comment = model.githubComment;
+    if (comment) {
+      if (!this.ownsBlock(item) || item.model !== model) return;
+      if (!isCurrentGitHubComment(model.block, comment)) {
+        this.forgetLive(item, false);
+        return;
+      }
+    }
     if (item.role === 'page' && this.firstDomWriteAt === null) {
       this.firstDomWriteAt = performance.now();
       this.writePerf();
@@ -4014,7 +4054,7 @@ export class PageSession {
   private refreshBlock(block: Element): void {
     const existing = this.liveByBlock.get(block);
     if (!existing) return;
-    const model = buildSegment(block);
+    const model = buildSegment(block, this.prefs.githubCodeCommentsOnly);
     if (existing.state === 'running') {
       if (model && model.source === existing.source) {
         // React can replace the children while the request is in flight, before there is
@@ -4178,7 +4218,7 @@ export class PageSession {
         (node) => node.isConnected && this.expected.get(node) === (node.nodeValue ?? ''),
       );
     if (intact) return false;
-    const rebuilt = buildSegment(block);
+    const rebuilt = buildSegment(block, this.prefs.githubCodeCommentsOnly);
     return rebuilt !== null && rebuilt.source === item.source;
   }
 

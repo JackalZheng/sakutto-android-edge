@@ -35,6 +35,7 @@ function stored(overrides: Partial<Settings> = {}): Settings {
     targetLanguage: 'en',
     form: 'polite',
     display: 'replace',
+    githubCodeCommentsOnly: true,
     translationPopupSize: 100,
     translationPopupWidth: 0,
     imagePopupWidth: 0,
@@ -86,6 +87,14 @@ describe('settings defaults', () => {
   it('uses the UI language with polite form and replacement display', () => {
     expect(createDefaultSettings('fr-FR')).toEqual(stored({ targetLanguage: 'fr' }));
     expect(DEFAULT_SETTINGS.targetLanguage).toBe('en');
+  });
+
+  it('enables the GitHub comment preset for older settings and preserves an explicit opt-out', () => {
+    const older = { schemaVersion: SETTINGS_SCHEMA_VERSION, targetLanguage: 'en' };
+    expect(normalizeSettings(older, 'en').githubCodeCommentsOnly).toBe(true);
+    expect(
+      normalizeSettings({ ...older, githubCodeCommentsOnly: false }, 'en').githubCodeCommentsOnly,
+    ).toBe(false);
   });
 
   it('falls back to English when the UI language is not supported', () => {
