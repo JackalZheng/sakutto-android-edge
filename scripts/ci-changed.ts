@@ -83,6 +83,7 @@ function changedPaths(file: ChangedFile): string[] {
 }
 
 const LIBRARY_RELEASE_FILE = /^packages\/[^/]+\/(package\.json|CHANGELOG\.md)$/u;
+const LIBRARY_RELEASE_SUPPORT = new Set(['scripts/ci-changed.ts', 'tests/ci-changed.test.ts']);
 
 /** `pnpm changeset version` PRs: only package versions/changelogs and consumed changeset deletions. */
 export function isLibraryReleaseVersionBump(files: readonly ChangedFile[]): boolean {
@@ -101,6 +102,7 @@ export function isLibraryReleaseVersionBump(files: readonly ChangedFile[]): bool
       if (status === 'D' && isChangesetFile(path)) continue;
       return false;
     }
+    if (LIBRARY_RELEASE_SUPPORT.has(path)) continue;
     return false;
   }
   return true;

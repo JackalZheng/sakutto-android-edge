@@ -116,6 +116,8 @@ describe('CI change scope', () => {
       'M\tpackages/core/package.json',
       'M\tpackages/models/CHANGELOG.md',
       'M\tpackages/models/package.json',
+      'M\tscripts/ci-changed.ts',
+      'M\ttests/ci-changed.test.ts',
     ];
     expect(classifyNameStatus(parseNameStatus(lines)).needsChangeset).toBe(false);
   });
