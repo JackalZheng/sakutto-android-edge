@@ -34,7 +34,6 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
-          registry-url: https://registry.npmjs.org
 
       - run: pnpm install --frozen-lockfile
 
@@ -53,15 +52,15 @@ jobs:
       - name: Build and pack libraries
         run: node scripts/pack-libraries.mjs --keep-dist
 
-      # The first publish of each package authenticates with the NPM_TOKEN
-      # repository secret (exposed as NODE_AUTH_TOKEN). After a trusted publisher
-      # is configured for every package on npmjs.com, remove the NODE_AUTH_TOKEN
-      # line and the secret so publishing uses OIDC only.
+      # Authentication uses npm trusted publishing (OIDC) with the id-token: write
+      # permission above. Each package must have a trusted publisher on npmjs.com
+      # for this workflow (publish-libraries.yml); no NPM_TOKEN is needed.
+      # Keep registry-url out of setup-node: it writes an _authToken line to
+      # .npmrc that can interfere with the OIDC exchange.
       - name: Publish new versions
         shell: bash
         env:
           REGISTRY: https://registry.npmjs.org
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           set -euo pipefail
           version="${GITHUB_REF_NAME#libs-v}"

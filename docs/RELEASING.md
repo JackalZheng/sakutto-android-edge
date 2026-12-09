@@ -66,7 +66,7 @@ git push --atomic origin main libs-vX.Y.Z
 
 `pnpm changeset version` は、未消費の changeset を消費し、5 パッケージの `version` と各 `packages/<name>/CHANGELOG.md` を更新します。`pnpm release:libraries` は、`main` がきれいで、未消費の changeset がなく、5 パッケージのバージョンが一致し、`libs-vX.Y.Z` が既に存在せず、同じかより新しい `libs-v*` タグが HEAD にマージされていないときだけ、注釈付きタグ `libs-vX.Y.Z` を作ります。push はしません。
 
-`libs-vX.Y.Z` を push すると [`.github/workflows/publish-libraries.yml`](../.github/workflows/publish-libraries.yml) が動きます。ワークフローは `origin/main` を取得し、タグのコミットが `origin/main` の祖先でなければ公開せずに失敗します。タグの版が 5 パッケージの `version` と一致することを確認し、wllama をソースからビルドして `scripts/pack-libraries.mjs --keep-dist` で `dist` とライセンス・アセットを作り、npm にまだ無い版だけを core → models → runtime-wllama → ocr → pdf の順に `pnpm publish --provenance` で公開します。最初の publish は repository secret `NPM_TOKEN` を `NODE_AUTH_TOKEN` として使い、trusted publisher を設定したあとは OIDC だけで公開できます。拡張機能の `vX.Y.Z` タグではライブラリを公開しません。
+`libs-vX.Y.Z` を push すると [`.github/workflows/publish-libraries.yml`](../.github/workflows/publish-libraries.yml) が動きます。ワークフローは `origin/main` を取得し、タグのコミットが `origin/main` の祖先でなければ公開せずに失敗します。タグの版が 5 パッケージの `version` と一致することを確認し、wllama をソースからビルドして `scripts/pack-libraries.mjs --keep-dist` で `dist` とライセンス・アセットを作り、npm にまだ無い版だけを core → models → runtime-wllama → ocr → pdf の順に `pnpm publish --provenance` で公開します。公開の認証は npm trusted publishing（OIDC）で行い、npm のトークン（`NPM_TOKEN`）は使いません。npmjs.com で 5 パッケージそれぞれに、このワークフロー（`publish-libraries.yml`）を trusted publisher として登録しておく必要があります。拡張機能の `vX.Y.Z` タグではライブラリを公開しません。
 
 公開 API は `packages/<name>/api-report.txt` に記録し、CI の `pnpm api:check` が照合します。意図した API 変更のときだけ `pnpm api:update` を実行し、更新したレポートを同じ pull request にコミットしてください。
 
