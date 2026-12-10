@@ -522,13 +522,15 @@ test.describe('shared model folder', () => {
         })
         .toBe(true);
       expect(await listDirectory(page, ['sakutto', 'models'])).toEqual([]);
-      expect(
-        await page.evaluate(() => (globalThis as { __sakuttoPicker?: unknown }).__sakuttoPicker),
-      ).toEqual({
-        id: 'sakutto-models',
-        mode: 'readwrite',
-        startIn: 'documents',
-      });
+      await expect
+        .poll(() =>
+          page.evaluate(() => (globalThis as { __sakuttoPicker?: unknown }).__sakuttoPicker),
+        )
+        .toEqual({
+          id: 'sakutto-models',
+          mode: 'readwrite',
+          startIn: 'documents',
+        });
       await page.close();
     } finally {
       await extension.close();
@@ -734,13 +736,15 @@ test.describe('shared model folder', () => {
       const options = await extension.context.newPage();
       await options.goto(`chrome-extension://${extension.extensionId}/options.html#s-model`);
       await pickFolderInSettings(options);
-      expect(
-        await options.evaluate(() => (globalThis as { __sakuttoPicker?: unknown }).__sakuttoPicker),
-      ).toEqual({
-        id: 'sakutto-models',
-        mode: 'readwrite',
-        startIn: 'documents',
-      });
+      await expect
+        .poll(() =>
+          options.evaluate(() => (globalThis as { __sakuttoPicker?: unknown }).__sakuttoPicker),
+        )
+        .toEqual({
+          id: 'sakutto-models',
+          mode: 'readwrite',
+          startIn: 'documents',
+        });
       await expect
         .poll(async () => readSharedFolder(options), { timeout: 180_000 })
         .toMatchObject({ configured: true, permission: 'granted' });
