@@ -138,11 +138,20 @@ test.describe('page bench', () => {
         first.writeMs - first.tokenMs,
         `${page} held the first token before its first write`,
       ).toBeLessThanOrEqual(5);
+      // `paintMs` runs from the page's first token to its first DOM write. When a held label
+      // got that first token, the time until the first heading or paragraph token is not a
+      // paint tail, so the allowance starts from that block's token instead.
+      const pageFirstToken = Math.min(
+        ...(target?.trace?.perf ?? [])
+          .filter((block) => block.band === 'visible' && block.tokenMs !== null)
+          .map((block) => block.tokenMs ?? Infinity),
+        first.tokenMs,
+      );
       const paint = target?.metrics.engineWork.paintMs;
       expect(
         paint === null || paint === undefined ? Infinity : paint,
         `${page} has a paint tail`,
-      ).toBeLessThanOrEqual(5);
+      ).toBeLessThanOrEqual(first.tokenMs - pageFirstToken + 5);
     }
 
     expect(result.summary).toContain('Mock mode replaces the model');
