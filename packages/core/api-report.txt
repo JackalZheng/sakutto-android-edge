@@ -173,6 +173,20 @@ export declare class EngineError extends Error {
     });
 }
 export declare function isEngineError(value: unknown): value is EngineError;
+/**
+ * `EngineError.detail` of a 'gpu-lost' error whose real cause is garbled GPU output: the
+ * tokens decoded to invalid UTF-8 and the worker failed on them. Recovery treats it like
+ * output the guard flagged as broken, not like a lost device.
+ */
+export declare const GARBLED_OUTPUT_DETAIL = "garbled-output";
+export declare function isGarbledOutputError(value: unknown): value is EngineError;
+/**
+ * `EngineError.detail` of a 'gpu-lost' error whose real cause is a WebGPU validation error:
+ * the browser rejected a command the backend built, and ggml aborted. The same load would
+ * build the same command again, so recovery goes straight to the CPU instead of reloading.
+ */
+export declare const WEBGPU_VALIDATION_DETAIL = "webgpu-validation";
+export declare function isWebGpuValidationError(value: unknown): value is EngineError;
 export declare function isEngineErrorCode(value: unknown): value is EngineErrorCode;
 export declare function isAbortError(value: unknown): boolean;
 export declare function abortError(message?: string): EngineError;
@@ -186,9 +200,54 @@ export declare function isLengthTruncation(error: unknown): boolean;
 export declare function toEngineError(value: unknown): EngineError;
 ```
 
+## src/engine/in-browser/adreno-profiles.d.ts
+
+```ts
+/**
+ * The Adreno WebGPU profiles offered in the settings (1.3.0). Each is a set of ggml-webgpu tuning
+ * tokens (patches 0021-0025, see `WEBGPU_TUNING_TOKEN_PATTERN`) on top of the Adreno defaults
+ * ggml-webgpu applies by itself (subgroups off, mat-vec workgroup 64, the new SOFT_MAX, 16 kernels
+ * per submit, batched mat-vec for 5-64-token prompts and 128-wide row reductions: round 5), plus
+ * an optional context override. All of them come from the GPU harness sweeps on the POCO
+ * F5 Pro (Adreno 730, PLaMo 3 0.8B, warm run) and translated correctly there.
+ *
+ * Left out on purpose: the subgroup profiles (`adreno-upstream`, `adreno-subgroups`,
+ * `adreno-sg-tiled`) garble every translation on Adreno; 64 kernels per submit (`sub64`) lost the
+ * device in perf runs; the hybrid half-offload was slower and once stalled for 41 s.
+ */
+export declare const ADRENO_GPU_PROFILES: readonly ["optimized", "q4v2", "r6", "low-memory", "compat", "r4"];
+export type AdrenoGpuProfile = (typeof ADRENO_GPU_PROFILES)[number];
+export declare const DEFAULT_ADRENO_GPU_PROFILE: AdrenoGpuProfile;
+/** Round 6 with 4 rows per thread group: q4_K mat-vec v2 + fused gate/up SWIGLU + fused norm. */
+export declare const ADRENO_R6_TUNING: readonly string[];
+export interface AdrenoProfileSpec {
+    id: AdrenoGpuProfile;
+    /** ggml-webgpu tuning tokens (empty: the round-5 defaults). */
+    tuning: readonly string[];
+    /**
+     * n_ctx override; unset keeps the Adreno default (one slot, n_ctx 2048). Since 1.3.0 every
+     * profile runs one slot: on the POCO F5 Pro two slots ran one after the other and each title
+     * lost the shared prompt-prefix cache (Gemma 3 1B titles, one per request: 14.7 s on 1 slot,
+     * 31.8 s on 2, 28.0 s on 4).
+     */
+    nCtx?: number;
+    /** The GPU harness config this profile was measured as. */
+    harnessConfig: string;
+}
+export declare const ADRENO_PROFILE_SPECS: Readonly<Record<AdrenoGpuProfile, AdrenoProfileSpec>>;
+export declare function isAdrenoGpuProfile(value: unknown): value is AdrenoGpuProfile;
+/**
+ * Stored values from older builds: 1.3.0-dev's 'hybrid' (removed in 1.3.1) becomes the default.
+ */
+export declare function normalizeAdrenoGpuProfile(value: unknown): AdrenoGpuProfile;
+```
+
 ## src/engine/in-browser/backend.d.ts
 
 ```ts
+/** Over 1 GB: phone loads use the large-model caps. Same threshold as the model catalog. */
+export declare const LARGE_MODEL_BYTES = 1000000000;
+import { ADRENO_R6_TUNING, type AdrenoGpuProfile } from './adreno-profiles.js';
 export type ComputeTier = 'g' | 'c8' | 'c4' | 'c1';
 export type BackendKind = 'webgpu' | 'cpu-wasm' | 'local-server';
 export declare const CONTEXT_TOKENS = 2048;
@@ -220,6 +279,35 @@ export interface BackendProbe {
      * `docs/FIREFOX.md`); this flag must not lower Chrome's measured thread count.
      */
     sharedMemory?: boolean;
+    /** The WebGPU adapter is a Qualcomm Adreno (vendor `qualcomm` or architecture `adreno-*`). */
+    adreno?: boolean;
+}
+/**
+ * The WebGPU setup on an Adreno GPU (settings: "Adreno GPU profile"). ggml-webgpu applies the
+ * Adreno defaults by itself (subgroups off, mat-vec workgroup 64, the new SOFT_MAX, 128-wide row
+ * reductions, 16 kernels per submit, batched mat-vec for 5-64-token prompts: round 5); a profile
+ * adds tuning tokens on top and may change the slot count (`shared/adreno-profiles.ts`):
+ * - 'optimized' (default): round 6 (`ADRENO_R6_TUNING`), the q4_K mat-vec v2 with 4 rows per
+ *   thread group + fused gate/up SWIGLU + fused norm chain. POCO F5 Pro (Adreno 730), PLaMo 3
+ *   0.8B, warm: total 2.25 s, decode 22.2 t/s vs CPU 2.91 s / 17.3 t/s;
+ * - 'q4v2': only the q4_K mat-vec v2 (4 rows), no fusions (2.29 s);
+ * - 'r6': round 6 with 2 rows per group (2.54 s, lighter register pressure);
+ * - 'low-memory': 'optimized' with n_ctx 1024 (every profile has one slot since 1.3.0), for
+ *   low-RAM phones;
+ * - 'compat': round 5, the 1.3.0-dev default (2.69 s);
+ * - 'r4': round 4, no batched prompt mat-vec and 256-wide row reductions.
+ */
+export type { AdrenoGpuProfile };
+export { ADRENO_R6_TUNING };
+export interface DebugLoadOverrides {
+    /** false turns flash attention off; unset keeps llama.cpp's auto choice. */
+    flashAttn?: boolean;
+    /** Keep the KV cache (and so attention) on the CPU while the weights are on the GPU. */
+    noKvOffload?: boolean;
+    /** llama.cpp `-ot` rules, e.g. `blk\.(7|15)\.=CPU`. */
+    tensorOverrides?: string;
+    /** llama.cpp `n_ubatch` (physical batch); unset keeps llama.cpp's default (min(n_batch, 512)). */
+    nUbatch?: number;
 }
 export interface BackendSelection {
     tier: ComputeTier;
@@ -228,7 +316,16 @@ export interface BackendSelection {
     nThreads: number;
     nParallel: number;
     nCtx: number;
+    /** Prompt batch size passed to llama.cpp; unset keeps the loader default. */
+    nBatch?: number;
     sharedMemory?: boolean;
+    /** Debug harness only: extra llama.cpp load options. Production selections never set it. */
+    debugLoad?: DebugLoadOverrides;
+    /**
+     * ggml-webgpu tuning tokens for this load (see `composeWebGpuDebugString`). Set on Adreno
+     * WebGPU selections (an empty list clears an earlier profile); unset leaves them alone.
+     */
+    webgpuTuning?: readonly string[];
     /**
      * WebGPU only: the threads this machine gives a CPU load. `nThreads` is one beside the GPU,
      * so a fallback to the CPU cannot read the size of the machine from it.
@@ -242,13 +339,102 @@ export type TierPreference = 'auto' | ComputeTier;
 export declare function selectionForTier(preference: TierPreference, probe: BackendProbe): BackendSelection;
 export declare function cpuFallback(selection: BackendSelection): BackendSelection | null;
 /**
+ * The phone caps for an Edge for Android runtime: a phone's small cores and shared
+ * memory budget cannot use the desktop thread count, and a smaller prompt batch keeps
+ * first inference responsive. The parallel width is untouched — a WebGPU phone still
+ * translates on all its slots.
+ */
+export declare function applyMobileLimits(selection: BackendSelection): BackendSelection;
+/**
+ * Load limits for a model over 1 GB on a phone: one sequence of 1024 tokens and a 128-token
+ * batch. Hy-MT2 1.8B: KV 128 -> 64 MiB (32 full-attention layers), CPU compute (the logits
+ * for a whole batch over a 120k vocabulary) 122 -> 61 MiB, WebGPU compute 27 -> 13 MiB.
+ *
+ * Kept on the CPU too (where these models run on a phone, see `phoneKeepsOffGpu`): 1024 tokens
+ * is what every WebGPU slot gets as well, the planner splits a longer block to fit
+ * (`sourceTokenBudget`), and the single CPU sequence never needed more. n_ctx 2048 would only
+ * add 64 MiB of KV (Hy-MT2) to a page that is close to the phone's limit with a 1.1-1.8 GB file.
+ */
+export declare const LARGE_MODEL_PHONE_LIMITS: Readonly<{
+    nParallel: 1;
+    nCtx: 1024;
+    nBatch: 128;
+}>;
+/**
+ * The selection a phone actually loads: the phone caps, and for a model over 1 GB the
+ * large-model limits. Applied to every attempt, including the lighter and CPU fallbacks,
+ * which are derived without the caps. Other runtimes are returned unchanged.
+ */
+export declare function fitSelectionToModel(selection: BackendSelection, context: Pick<RuntimeContext, 'android' | 'modelBytes'>): BackendSelection;
+export interface RuntimeContext {
+    /** Edge for Android: phone caps, and WebGPU only on an explicit choice. */
+    android: boolean;
+    /** WebGPU produced broken output on this device before; see `gpu-output.ts`. */
+    gpuOutputBroken?: boolean;
+    /** The WebGPU adapter is an Adreno: "auto" uses WebGPU with `gpuProfile`. */
+    adreno?: boolean;
+    /** Settings: the Adreno WebGPU profile (default 'optimized'). */
+    gpuProfile?: AdrenoGpuProfile;
+    /**
+     * The active model drifts from the CPU result on Adreno WebGPU (Qwen3, Gemma 3; see
+     * `ModelEntry.gpuExperimental`): "auto" keeps it on the CPU there.
+     */
+    gpuExperimental?: boolean;
+    /** File size of the active model: over 1 GB, a phone loads it with `LARGE_MODEL_PHONE_LIMITS`. */
+    modelBytes?: number;
+    /**
+     * The active model crashed the engine page in a WebGPU load on this phone (load-crash guard,
+     * `model-load-guard.ts`): it runs on the CPU until WebGPU is chosen again in the settings.
+     */
+    gpuCrashed?: boolean;
+}
+/** True for a model over 1 GB on a phone (Qwen3 1.7B, Hy-MT2 1.8B, PLaMo 3 2B). */
+export declare function isLargeModelOnPhone(context: Pick<RuntimeContext, 'android' | 'modelBytes'>): boolean;
+/**
+ * Edge for Android: the active model runs on the CPU even under "auto" on an Adreno or an
+ * explicit WebGPU choice. A model over 1 GB crashed the engine page in its WebGPU load on the
+ * POCO F5 Pro (Hy-MT2 1.8B, PLaMo 3 2B): the GPU buffers come out of the same memory as the page,
+ * on top of the file the page already holds. The same models ran fine on the CPU there. A model
+ * the load-crash guard caught crashing on WebGPU here (`gpuCrashed`) runs on the CPU too.
+ */
+export declare function phoneKeepsOffGpu(context: RuntimeContext): boolean;
+/**
+ * The Adreno WebGPU selection for a profile: one slot, n_ctx 2048 (1024 for 'low-memory'), and
+ * its tuning tokens. Other selections are returned unchanged.
+ */
+export declare function applyAdrenoProfile(selection: BackendSelection, profile?: AdrenoGpuProfile): BackendSelection;
+/**
+ * The selection for a settings choice on this runtime.
+ *
+ * On Edge for Android without an Adreno GPU, "auto" never picks WebGPU. A phone cannot tell a
+ * wrong GPU from a right one before it has translated something, and only Adreno has been
+ * fixed and measured. WebGPU stays available as an explicit choice.
+ *
+ * On an Adreno GPU (phone or Windows on Snapdragon), "auto" picks WebGPU with the settings'
+ * Adreno profile (`applyAdrenoProfile`): with the round-6 kernels the POCO F5 Pro translated
+ * correctly and faster than its CPU (PLaMo 3 0.8B: total 2.25 s vs 2.91 s). The output guard
+ * still watches it, and once WebGPU produced broken output here (`gpuOutputBroken`), "auto"
+ * and an explicit GPU choice both run on the CPU until GPU is chosen again in the settings
+ * (or the extension is updated, see `background.ts`).
+ *
+ * 1.3.0: with a GPU-experimental model (`gpuExperimental`: Qwen3, Gemma 3, which drift from the
+ * CPU result on Adreno), "auto" on Adreno runs on the CPU; an explicit WebGPU choice still runs
+ * the Adreno profile so the model can be tested there.
+ *
+ * 1.3.0 (phone): a model over 1 GB, or one that crashed in a WebGPU load here, runs on the CPU
+ * for "auto" and an explicit WebGPU choice alike (`phoneKeepsOffGpu`). The CPU tiers are kept.
+ */
+export declare function resolveSelection(preference: TierPreference, probe: BackendProbe, context: RuntimeContext): BackendSelection;
+/** Where to run after WebGPU produced broken output: the CPU, with the phone caps. */
+export declare function cpuAfterBrokenOutput(selection: BackendSelection, context: RuntimeContext): BackendSelection;
+/**
  * True when a WebGPU load ended on the CPU. A manual CPU choice is the same backend on
  * both sides, so it must not be reported as "WebGPU could not load the model".
  */
 export declare function isGpuLoadFallback(requested: BackendSelection, loaded: BackendSelection): boolean;
 /**
  * The next lighter place to run after `selection` failed: four slots, then one
- * conservative WebGPU slot, then the CPU.
+ * conservative WebGPU slot (n_ctx 1024), then the CPU.
  */
 export declare function lighterSelection(selection: BackendSelection): BackendSelection | null;
 /** Losses further apart than this are unrelated, such as a driver update or a resume from sleep. */
@@ -260,6 +446,7 @@ export declare function selectionAfterGpuLoss(selection: BackendSelection, since
 ## src/engine/in-browser/engine.d.ts
 
 ```ts
+import { type PromptFormat } from '../prompt/model-prompt.js';
 import { JobScheduler } from '../queue/scheduler.js';
 import { type PlanConfig } from '../text/plan.js';
 import type { IdentifiedEngine, TranslateOptions, TranslateSegment, TranslationChunk } from '../types.js';
@@ -272,6 +459,8 @@ export interface SakuttoTranslationEngineOptions {
     loadRetryRuntime?: (signal: AbortSignal) => Promise<LlamaRuntime | null>;
     /** Fired once per piece that looked like a collapsed kernel. */
     onDegenerateBlock?: () => void;
+    /** The loaded model's prompt format (default PLaMo 3's PFML3). */
+    format?: PromptFormat;
 }
 export declare class SakuttoTranslationEngine implements IdentifiedEngine {
     readonly kind: "plamo";
@@ -281,6 +470,7 @@ export declare class SakuttoTranslationEngine implements IdentifiedEngine {
     private readonly scheduler;
     private readonly loadRetryRuntime;
     private readonly onDegenerateBlock;
+    private readonly format;
     private degenerateHits;
     constructor(runtime: LlamaRuntime, options?: SakuttoTranslationEngineOptions);
     translate(segments: readonly TranslateSegment[], options: TranslateOptions): AsyncIterable<TranslationChunk>;
@@ -342,19 +532,60 @@ export declare class SakuttoTranslationEngine implements IdentifiedEngine {
      * collapsed string, the source stays and the chunk is marked untranslated.
      */
     private recoverBroken;
+    private promptTarget;
+    /**
+     * Prompt for this format. Chat models lose the page's `<iN>` placeholders and any glossary
+     * entry that is only such a tag; PLaMo keeps both. `source` is the text the model actually
+     * sees, used for token budgets and broken-output checks.
+     */
+    private modelPrompt;
+    private clean;
     private getRetryRuntime;
 }
+/** Whether a prompt format is trusted with newline-packed short blocks. */
+export declare function packsLines(format: PromptFormat): boolean;
+/** Whether a prompt format keeps the page's inline-markup placeholders. */
+export declare function keepsInlineTags(format: PromptFormat): boolean;
+export declare function stripInlineTags(text: string): string;
+```
+
+## src/engine/in-browser/mobile-limits.d.ts
+
+```ts
+/**
+ * Conservative engine limits for a phone: fewer threads, smaller batch. They live in the library
+ * because the backend caps phone loads with them; the extension re-exports them from
+ * `src/shared/mobile.ts`.
+ */
+export declare const MOBILE_MAX_THREADS = 4;
+export declare const MOBILE_MAX_BATCH = 256;
 ```
 
 ## src/engine/in-browser/runtime.d.ts
 
 ```ts
 import type { BackendKind, BackendSelection } from './backend.js';
+/** llama.cpp server timings, sent on the last stream chunk. */
+export interface CompletionTimings {
+    cache_n?: number;
+    prompt_n?: number;
+    prompt_ms?: number;
+    prompt_per_second?: number;
+    predicted_n?: number;
+    predicted_ms?: number;
+    predicted_per_second?: number;
+}
 export interface CompletionRequest {
     prompt: string;
     maxTokens: number;
     signal: AbortSignal;
     onToken: (text: string) => void;
+    /** Stop strings for this request; the PLaMo translation stops when omitted. */
+    stop?: readonly string[];
+    /** llama.cpp's timings for this request, when the worker sends them. */
+    onTimings?: (timings: CompletionTimings) => void;
+    /** Overrides prompt-cache reuse; a perf run turns it off to time a warm prompt eval. */
+    cachePrompt?: boolean;
 }
 export interface CompletionResult {
     /** True when decoding stopped at maxTokens instead of EOS or a stop token. */
@@ -533,6 +764,77 @@ export interface HashOptions {
  * up the time budget so the host document keeps painting progress. Long hashes stay cancellable.
  */
 export declare function sha256OfBlob(blob: Blob, options?: HashOptions): Promise<string>;
+```
+
+## src/engine/prompt/model-prompt.d.ts
+
+```ts
+import type { LanguageCode } from '../../shared/languages.js';
+import type { Formality, GlossaryEntry } from '../types.js';
+/** How a model's translation prompt is built. */
+export type PromptFormat = 'plamo3' | 'qwen3' | 'gemma3' | 'hy-mt';
+/**
+ * Production translation prompts for every model format (1.3.0).
+ *
+ * - `plamo3`: PFML3 (`pfml3.ts`), unchanged.
+ * - `qwen3`: ChatML with an empty `<think></think>` block (the chat template's
+ *   `enable_thinking=False` form), so no reasoning is generated; `<think>` blocks are still
+ *   stripped from the output in case one appears.
+ * - `gemma3`: `<start_of_turn>` turns; the GGUF sets add_bos, so there is no literal `<bos>`.
+ * - `hy-mt`: Hy-MT2's model-card templates (Chinese instruction when either side is Chinese,
+ *   English otherwise; terminology, background and style forms); add_bos is off in the GGUF, so the BOS
+ *   text is part of the prompt.
+ *
+ * Decoding is greedy for every model (`runtime.ts`).
+ */
+export interface ModelPrompt {
+    prompt: string;
+    stop: readonly string[];
+}
+export interface ModelPromptInput {
+    text: string;
+    tgt: string;
+    src?: string | undefined;
+    form?: Formality | undefined;
+    glossary?: readonly GlossaryEntry[] | undefined;
+    context?: string | undefined;
+}
+export declare function stopTokensFor(format: PromptFormat): readonly string[];
+/** English names for the chat-model instructions and Hy-MT2's English template. */
+export declare const LANGUAGE_NAMES_EN: Readonly<Record<LanguageCode, string>>;
+/** Chinese names for Hy-MT2's Chinese template (the model card's own wording where it has one). */
+export declare const LANGUAGE_NAMES_ZH: Readonly<Record<LanguageCode, string>>;
+interface CheckedInput {
+    text: string;
+    tgt: string;
+    src: string | undefined;
+    form: Formality | undefined;
+    glossary: GlossaryEntry[];
+    context: string | undefined;
+}
+/**
+ * The user turn for Qwen3 / Gemma 3: one short English instruction line, the text, then any
+ * style / term notes in parentheses after it. Measured on the box (llama.cpp CPU, greedy): the
+ * 0.6B / 1B models follow this shape; a longer rule list before the text made Gemma 3 1B return
+ * nothing or ask for the text, and Qwen3 0.6B echo the source. Context is left out for these
+ * models for the same reason (they started translating it).
+ */
+export declare function chatInstruction(input: CheckedInput): string;
+/**
+ * Hy-MT2 model-card prompts (tencent/Hy-MT2-1.8B README, "Prompt templates"): the Chinese form
+ * when either side is Chinese, the English form otherwise. Glossary terms use the Terminology
+ * template, context the "Structured Data 2" background template, and a Japanese target's
+ * polite/plain choice the Style template.
+ */
+export declare function hyMtInstruction(input: CheckedInput): string;
+/** The prompt and stop strings for a model format. */
+export declare function buildModelPrompt(format: PromptFormat, input: ModelPromptInput): ModelPrompt;
+/**
+ * Cleans a model's raw output: PFML markers for PLaMo; for the chat models also `<think>`
+ * blocks, a stray stop/control token and a leading "Translation:" label.
+ */
+export declare function cleanOutputFor(format: PromptFormat, value: string): string;
+export {};
 ```
 
 ## src/engine/prompt/pfml3.d.ts

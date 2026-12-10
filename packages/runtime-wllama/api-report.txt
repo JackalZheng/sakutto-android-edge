@@ -98,6 +98,14 @@ export interface WllamaLoadParams {
      */
     swa_full?: boolean;
     flash_attn?: boolean;
+    /** Keep the KV cache in host memory, so attention runs on the CPU (debug harness only). */
+    no_kv_offload?: boolean;
+    /**
+     * GGUF metadata overrides as `TYPE:value` strings. The patched wllama (patch 0014) also
+     * reads the reserved key `sakutto.tensor_buft_overrides` as llama.cpp `-ot` rules
+     * (`regex=CPU,...`). Debug harness only.
+     */
+    kv_overrides?: Record<string, string>;
     use_mmap?: boolean;
     use_mlock?: boolean;
     warmup?: boolean;
@@ -105,11 +113,22 @@ export interface WllamaLoadParams {
     /** llama.cpp log threshold: 1 debug, 2 info, 3 warn, 4 error. */
     log_level?: number;
 }
+/** llama.cpp server timings, sent on the last stream chunk. */
+export interface WllamaCompletionTimings {
+    cache_n?: number;
+    prompt_n?: number;
+    prompt_ms?: number;
+    prompt_per_second?: number;
+    predicted_n?: number;
+    predicted_ms?: number;
+    predicted_per_second?: number;
+}
 export interface WllamaCompletionChunk {
     choices?: ReadonlyArray<{
         text?: string;
         finish_reason?: string | null;
     }>;
+    timings?: WllamaCompletionTimings;
 }
 export interface WllamaCompletionParams {
     prompt: string;
@@ -130,6 +149,14 @@ export interface Wllama {
     }): Promise<void>;
     tokenize?(text: string): Promise<number[] | number>;
     exit(): Promise<void>;
+    /**
+     * Debug only: run llama.cpp's test-backend-ops (linked by patch 0016) in a throwaway worker.
+     * Output arrives through the logger. Older bundles do not have it.
+     */
+    testBackendOps?(args: string[]): Promise<{
+        retcode: number;
+        success: boolean;
+    }>;
 }
 export interface WllamaModule {
     Wllama: new (assets: WllamaAssets, config?: WllamaConfig) => Wllama;
@@ -194,7 +221,26 @@ export declare class CompletionGate {
  * worker posts back. A failure the model itself reports is a typed WllamaError instead, and
  * leaves the runtime usable.
  */
+/**
+ * Failures that come from garbled output rather than from the GPU: tokens that decode to
+ * invalid UTF-8 made the worker's JSON step throw ("invalid UTF-8 byte") or left it with a
+ * broken result buffer ("Invalid typed array length"). Reads the cause chain, where the
+ * worker's message usually is.
+ */
+export declare function isGarbledOutputFailure(error: unknown): boolean;
+/**
+ * True when the log lines show that ggml aborted on a WebGPU validation error (wgpu ErrorType
+ * 2, or Dawn's validation wording) rather than on a lost device or a timeout. Retrying the
+ * same WebGPU setup would only hit it again.
+ */
+export declare function isWebGpuValidationAbort(lines: readonly string[]): boolean;
 export declare function isRuntimeDead(error: unknown): boolean;
+/** Warnings and WebGPU lines logged after the most recent load finished. */
+export declare function lastRuntimeLogTail(): readonly string[];
+/**
+ * Debug harness only: receives every llama.cpp log line printed after a load finished.
+ */
+export declare function setRuntimeLogListener(listener: ((line: string) => void) | null): void;
 export type GpuEvidence = 'engaged' | 'missing' | 'unknown';
 /** Re-verify WebGPU probe periodically so driver updates cannot stay stale indefinitely. */
 export declare const WEBGPU_PROBE_CACHE_TTL_MS: number;

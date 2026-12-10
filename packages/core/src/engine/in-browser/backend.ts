@@ -1,4 +1,4 @@
-import { MOBILE_MAX_BATCH, MOBILE_MAX_THREADS } from '@/shared/mobile';
+import { MOBILE_MAX_BATCH, MOBILE_MAX_THREADS } from './mobile-limits';
 
 /** Over 1 GB: phone loads use the large-model caps. Same threshold as the model catalog. */
 export const LARGE_MODEL_BYTES = 1_000_000_000;
@@ -7,7 +7,7 @@ import {
   ADRENO_R6_TUNING,
   DEFAULT_ADRENO_GPU_PROFILE,
   type AdrenoGpuProfile,
-} from '@/shared/adreno-profiles';
+} from './adreno-profiles';
 
 export type ComputeTier = 'g' | 'c8' | 'c4' | 'c1';
 

@@ -167,17 +167,44 @@ export declare const openOpfsModelStore: typeof OpfsModelFileStore.open;
 ## src/catalog.d.ts
 
 ```ts
-export type ModelId = 'plamo-3-translate-0.8b-q4_k_m' | 'plamo-3-translate-2b-q4_k_m';
+import type { PromptFormat } from '@sakutto/core/engine/prompt/model-prompt';
+export type { PromptFormat };
+export type ModelId = 'qwen3-0.6b-q4_k_m' | 'plamo-3-translate-0.8b-q4_k_m' | 'gemma-3-1b-it-q4_k_m' | 'qwen3-1.7b-q4_k_m' | 'hy-mt2-1.8b-q4_k_m' | 'plamo-3-translate-2b-q4_k_m';
 /** One officially published blob of a model file. */
 export interface ModelRevision {
     commit: string;
     size: number;
     sha256: string;
 }
+export type ModelLicenseId = 'plamo-community' | 'apache-2.0' | 'gemma';
+export interface ModelLicense {
+    id: ModelLicenseId;
+    /** Display name, untranslated. */
+    name: string;
+    /** Where the full terms live (bundled copy for PLaMo, upstream for the others). */
+    url: string;
+}
+export declare const MODEL_LICENSES: Readonly<Record<ModelLicenseId, ModelLicense>>;
 export interface ModelEntry {
     id: ModelId;
-    params: '0.8B' | '2B';
+    /** Display name, untranslated (product names). */
+    name: string;
+    params: '0.6B' | '0.8B' | '1B' | '1.7B' | '1.8B' | '2B';
     quantization: 'Q4_K_M';
+    /** llama.cpp architecture name in the GGUF (`general.architecture`). */
+    architecture: 'plamo3' | 'qwen3' | 'gemma3' | 'hunyuan-dense';
+    /** Transformer blocks (`<arch>.block_count`). */
+    layers: number;
+    /** How the translation prompt is built. */
+    format: PromptFormat;
+    license: ModelLicenseId;
+    /**
+     * Known to drift from the CPU result on Adreno WebGPU. "Automatic" keeps these on the CPU
+     * on an Adreno GPU; WebGPU stays available as an explicit choice.
+     */
+    gpuExperimental: boolean;
+    /** Translation-only model (PLaMo 3 Translate, Hy-MT2) rather than a general chat model. */
+    translationModel: boolean;
     repository: string;
     file: string;
     /** Revision used for new downloads. Always the first item of `revisions`. */
@@ -199,12 +226,20 @@ export declare function latestUrl(entry: Pick<ModelEntry, 'repository' | 'file'>
 export declare function knownRevisions(entry: RevisionPin): readonly ModelRevision[];
 export declare function revisionForSize(entry: RevisionPin, size: number): ModelRevision | undefined;
 export declare function revisionForDigest(entry: RevisionPin, digest: string): ModelRevision | undefined;
+/** All models, smallest file first; this is the order the settings list them in. */
+export declare const MODEL_LIST: readonly ModelEntry[];
 export declare const MODEL_CATALOG: Readonly<Record<ModelId, ModelEntry>>;
 export declare const DEFAULT_MODEL_ID: ModelId;
 export declare const HIGH_QUALITY_MODEL_ID: ModelId;
 export declare const SELECTABLE_MODEL_IDS: readonly ModelId[];
 export declare function isModelId(value: unknown): value is ModelId;
 export declare function getModel(modelId: ModelId): ModelEntry;
+/** The prompt format of a model id; unknown ids (tests, old records) get PLaMo's. */
+export declare function modelPromptFormat(modelId: string): PromptFormat;
+export declare function isGpuExperimentalModel(modelId: string): boolean;
+export declare function modelLicense(modelId: ModelId): ModelLicense;
+/** Over 1 GB: the settings suggest the low-memory Adreno profile and warn on a phone. */
+export declare const LARGE_MODEL_BYTES = 1000000000;
 ```
 
 ## src/copy.d.ts
@@ -361,18 +396,18 @@ export declare function isPermissionDenied(error: unknown): boolean;
 ## src/index.d.ts
 
 ```ts
-import { type ModelId } from './catalog.js';
+import { type ModelId, type ModelLicenseId } from './catalog.js';
 import type { DownloadProgress } from './download.js';
 import { type ModelManagerOptions } from './manager.js';
 export { AssetManager, type AssetManagerOptions, type AssetDownloadOptions } from './asset-manager.js';
 export type { AssetBundle, AssetFile, AssetPin, AssetStatus } from './asset.js';
-export { DEFAULT_MODEL_ID, MODEL_CATALOG, type ModelEntry, type ModelId } from './catalog.js';
+export { DEFAULT_MODEL_ID, HIGH_QUALITY_MODEL_ID, LARGE_MODEL_BYTES, MODEL_CATALOG, MODEL_LICENSES, SELECTABLE_MODEL_IDS, getModel, isGpuExperimentalModel, isModelId, modelLicense, modelPromptFormat, type ModelEntry, type ModelId, type ModelLicense, type ModelLicenseId, type PromptFormat, } from './catalog.js';
 export type { DownloadProgress } from './download.js';
 export type { ModelFileStore, ModelFileWriter, ModelFileStat, StorageEstimate } from './file-store.js';
 export type { ModelStatus, ModelState } from './status.js';
 export { DEFAULT_OCR_TIER, getOcrTier, isOcrTier, OCR_CHARSET, OCR_MODEL_CATALOG, OCR_TIER_CATALOG, SELECTABLE_OCR_TIERS, type OcrModelEntry, type OcrModelId, type OcrModelRole, type OcrModelWithRole, type OcrTier, type OcrTierEntry, } from './ocr-catalog.js';
 export interface ModelDownloadOptions {
-    acceptLicense: 'plamo-community';
+    acceptLicense: ModelLicenseId;
     signal?: AbortSignal;
     onProgress?: (progress: DownloadProgress) => void;
 }
