@@ -10,6 +10,11 @@ import {
   type ModelId,
 } from '@sakutto/models/catalog';
 
+// The model list labels each row with the catalog's product name (1.3.0 replaced the old
+// "標準（0.8B）" / "高精度（2B）" labels), so read the names from the catalog.
+const STANDARD_NAME = getModel(DEFAULT_MODEL_ID).name;
+const HIGH_NAME = getModel(HIGH_QUALITY_MODEL_ID).name;
+
 /**
  * Model bytes are not the real GGUF weights. The engine treats a file as installed when
  * `model.gguf` is the catalog size and `model.json` names the catalog hash, which is all
@@ -30,11 +35,11 @@ test.describe('selected model survives a browser restart', () => {
       await planter.close();
 
       const options = await openOptions(extension);
-      await options.getByRole('button', { name: '高精度（2B） このモデルを使う' }).click();
-      await expect(modelRow(options, '高精度（2B）').getByText('使用中')).toBeVisible({
+      await options.getByRole('button', { name: `${HIGH_NAME} このモデルを使う` }).click();
+      await expect(modelRow(options, HIGH_NAME).getByText('使用中')).toBeVisible({
         timeout: 60_000,
       });
-      await expect(modelRow(options, '標準（0.8B）').getByText('使用中')).toHaveCount(0);
+      await expect(modelRow(options, STANDARD_NAME).getByText('使用中')).toHaveCount(0);
       await expect.poll(() => readSelectedModel(extension!.worker)).toBe(HIGH_QUALITY_MODEL_ID);
       await options.close();
       await extension.close();
@@ -42,12 +47,12 @@ test.describe('selected model survives a browser restart', () => {
 
       extension = await launchExtension('ja', profile);
       const reopened = await openOptions(extension);
-      await expect(modelRow(reopened, '高精度（2B）').getByText('使用中')).toBeVisible({
+      await expect(modelRow(reopened, HIGH_NAME).getByText('使用中')).toBeVisible({
         timeout: 60_000,
       });
-      await expect(modelRow(reopened, '標準（0.8B）').getByText('使用中')).toHaveCount(0);
+      await expect(modelRow(reopened, STANDARD_NAME).getByText('使用中')).toHaveCount(0);
       await expect(
-        modelRow(reopened, '標準（0.8B）').getByRole('button', { name: 'このモデルを使う' }),
+        modelRow(reopened, STANDARD_NAME).getByRole('button', { name: 'このモデルを使う' }),
       ).toBeVisible();
       await expect(reopened.getByText('選んでいたモデルがこの端末にないため')).toHaveCount(0);
       expect(await readEngineModel(reopened)).toEqual({
@@ -85,7 +90,7 @@ test.describe('selected model survives a browser restart', () => {
 
       extension = await launchExtension('ja', profile);
       const options = await openOptions(extension);
-      await expect(modelRow(options, '高精度（2B）').getByText('使用中')).toBeVisible({
+      await expect(modelRow(options, HIGH_NAME).getByText('使用中')).toBeVisible({
         timeout: 60_000,
       });
       await expect(options.getByText('選んでいたモデルがこの端末にないため')).toBeVisible();
@@ -100,7 +105,7 @@ test.describe('selected model survives a browser restart', () => {
 
       extension = await launchExtension('ja', profile);
       const reopened = await openOptions(extension);
-      await expect(modelRow(reopened, '高精度（2B）').getByText('使用中')).toBeVisible({
+      await expect(modelRow(reopened, HIGH_NAME).getByText('使用中')).toBeVisible({
         timeout: 60_000,
       });
       await expect(reopened.getByText('選んでいたモデルがこの端末にないため')).toHaveCount(0);

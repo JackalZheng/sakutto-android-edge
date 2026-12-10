@@ -117,8 +117,18 @@ test.describe('page bench', () => {
     for (const page of ['long-article', 'single-long-paragraph', 'late-mount-spa']) {
       const target = result.records.find((record) => record.page === page);
       expect(target?.trace, `${page} has no per-block trace`).toBeDefined();
+      // Only headings and body paragraphs write their first chunk in the decode turn
+      // (`firstChunkImmediate`); a byline, nav item or sidebar label keeps its source until a
+      // sentence ends. With several requests in flight at once, such a label can get the
+      // page's first token, so it is left out here instead of making the check depend on
+      // which request the engine answers first.
       const visible = (target?.trace?.perf ?? []).filter(
-        (block) => block.band === 'visible' && block.tokenMs !== null && block.writeMs !== null,
+        (block) =>
+          block.band === 'visible' &&
+          block.kind === 'prose' &&
+          (block.heading || block.fast) &&
+          block.tokenMs !== null &&
+          block.writeMs !== null,
       );
       const first = [...visible].sort((a, b) => (a.tokenMs ?? 0) - (b.tokenMs ?? 0))[0];
       expect(first, `${page} painted nothing visible`).toBeDefined();
