@@ -91,6 +91,11 @@ const ADAPTER_NOISE = /no available adapters/i;
  * Chrome records that warning as an extension error only when the document URL
  * is chrome-extension://. An inline probe would need a CSP hash, which Manifest
  * V3 rejects, so the frame loads this bundled file instead.
+ *
+ * That only moves the log line. Edge 158 on Windows still lists "No available adapters." under
+ * the extension with the stack `gpu-probe.js (request)`: the message is written natively, so
+ * neither the frame nor `installAdapterNoiseFilter` can drop it. It is not a thrown error and
+ * the probe still answers; the probe asks fewer times where the answer cannot change (see `powerPreferenceIgnored`).
  */
 const GPU_PROBE_FILE = 'gpu-probe.js';
 const GPU_PROBE_SOURCE = 'sakutto-gpu-probe';

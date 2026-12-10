@@ -246,6 +246,63 @@ describe('WebGPU probe', () => {
     expect(source).toContain('requestAdapter');
   });
 
+  describe('bundled gpu-probe.js', () => {
+    const WINDOWS_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/158.0.0.0 Edg/158.0.0.0';
+    const LINUX_UA = 'Mozilla/5.0 (X11; Linux x86_64) Chrome/158.0.0.0';
+
+    async function runProbe(
+      userAgent: string,
+      requestAdapter: (options?: unknown) => Promise<unknown>,
+    ): Promise<{ replies: Record<string, unknown>[]; calls: number }> {
+      const source = readFileSync(resolve('public/gpu-probe.js'), 'utf8');
+      const replies: Record<string, unknown>[] = [];
+      let calls = 0;
+      const sandbox = {
+        navigator: {
+          userAgent,
+          gpu: {
+            requestAdapter: (options?: unknown) => {
+              calls += 1;
+              return requestAdapter(options);
+            },
+            wgslLanguageFeatures: new Set<string>(),
+          },
+        },
+        parent: { postMessage: (message: Record<string, unknown>) => replies.push(message) },
+      };
+      new Function('navigator', 'parent', source)(sandbox.navigator, sandbox.parent);
+      for (let i = 0; i < 20 && replies.length === 0; i += 1) await Promise.resolve();
+      return { replies, calls };
+    }
+
+    it('asks once and still answers when Windows has no adapter', async () => {
+      const { replies, calls } = await runProbe(WINDOWS_UA, async () => null);
+      expect(calls).toBe(1);
+      expect(replies).toHaveLength(1);
+      expect(replies[0]).toMatchObject({
+        source: 'sakutto-gpu-probe',
+        present: false,
+        adapterAttempts: ['high-performance'],
+      });
+    });
+
+    it('answers with the error when requestAdapter throws', async () => {
+      const { replies } = await runProbe(WINDOWS_UA, async () => {
+        throw new Error('boom');
+      });
+      expect(replies).toHaveLength(1);
+      expect(replies[0]).toMatchObject({ present: false, error: 'boom' });
+    });
+
+    it('keeps trying every preference elsewhere', async () => {
+      const { replies, calls } = await runProbe(LINUX_UA, async () => null);
+      expect(calls).toBe(3);
+      expect(replies[0]).toMatchObject({
+        adapterAttempts: ['high-performance', 'default', 'low-power'],
+      });
+    });
+  });
+
   it('treats an AMD adapter with shader-f16 as WebGPU ready', async () => {
     vi.stubGlobal('navigator', {
       gpu: {

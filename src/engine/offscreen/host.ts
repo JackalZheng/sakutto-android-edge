@@ -712,6 +712,11 @@ export class EngineHost {
     this.gpuDiagnostic = mergeGpuDiagnostic(lastGpuDiagnostic(), null);
     const gpuProbeTimedOut =
       capabilities.webgpu === 'unavailable' && /timed out/i.test(this.gpuDiagnostic?.error ?? '');
+    // `requestAdapter()` resolved null (no timeout, no thrown error). That is a soft answer and
+    // stays retryable for the next probe, but this engine's tier is chosen once below, so say
+    // why Auto is on the CPU. A browser restart is what clears it after GPU process crashes.
+    const gpuAdapterMissing =
+      capabilities.webgpu === 'unavailable' && lastWebGpuAdapterInfo()?.present === false;
     const probe = {
       webgpu: capabilities.webgpu === 'ready',
       hardwareConcurrency: capabilities.hardwareConcurrency,
@@ -746,10 +751,15 @@ export class EngineHost {
     if (chosenId) this.activeModelId = chosenId;
     let tierPreference: TierPreference =
       engineSettings?.tier ?? stored?.tier ?? this.runtimePrefs?.tier ?? 'auto';
-    if (gpuProbeTimedOut && (tierPreference === 'auto' || tierPreference === 'g')) {
+    if (
+      (gpuProbeTimedOut || gpuAdapterMissing) &&
+      (tierPreference === 'auto' || tierPreference === 'g')
+    ) {
       // The probe could not get an adapter before the GPU load. Show why Auto is on the CPU
       // instead of silently doing that; a manual CPU tier is not a WebGPU fallback.
-      this.markGpuFallback(gpuFallbackReasonForError(this.gpuDiagnostic?.error ?? ''));
+      this.markGpuFallback(
+        gpuProbeTimedOut ? gpuFallbackReasonForError(this.gpuDiagnostic?.error ?? '') : 'adapter',
+      );
     }
     const runtime: RuntimeContext = {
       android,

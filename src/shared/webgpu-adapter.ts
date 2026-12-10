@@ -19,6 +19,21 @@ const ADAPTER_PREFERENCES: ReadonlyArray<RequestAdapterPreference> = [
   'low-power',
 ];
 
+/**
+ * Chromium ignores `powerPreference` on Windows ("The powerPreference option is currently
+ * ignored when calling requestAdapter() on Windows", crbug.com/369219127). An empty answer
+ * there repeats for the next preference, and each one is logged natively as "No available
+ * adapters." under the extension. Only the UA string is read: `navigator.platform` is also
+ * set by Node in the tests.
+ */
+export function powerPreferenceIgnored(
+  userAgent: string | undefined = typeof navigator === 'undefined'
+    ? undefined
+    : navigator.userAgent,
+): boolean {
+  return typeof userAgent === 'string' && /Windows/.test(userAgent);
+}
+
 /** One `requestAdapter()` call gets this long before the next preference is tried. */
 export const ADAPTER_ATTEMPT_TIMEOUT_MS = 4000;
 /** All preferences together are bounded, so a wedged adapter cannot stall startup. */
@@ -283,6 +298,7 @@ export async function requestAdapterWithPreferences(
   const overallMs = timeouts.overallMs ?? defaults.overallMs;
   const deadline = Date.now() + overallMs;
 
+  const ignored = powerPreferenceIgnored();
   for (const preference of ADAPTER_PREFERENCES) {
     const remaining = deadline - Date.now();
     if (remaining <= 0) {
@@ -296,7 +312,11 @@ export async function requestAdapterWithPreferences(
         preference,
         Math.min(attemptMs, remaining),
       )) as AdapterSnapshot | null;
-      if (!adapter) continue;
+      if (!adapter) {
+        // The same question would get the same empty answer, and one more native error line.
+        if (ignored) break;
+        continue;
+      }
       if (!first) first = adapter;
       const features = featureNames(adapter.features);
       const hasF16 =
