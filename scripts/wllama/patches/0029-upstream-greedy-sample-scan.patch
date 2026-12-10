@@ -1,0 +1,112 @@
+Upstream Sakutto wllama patch 0011-greedy-sample-scan.patch (jammaru/sakutto @4132e4b), ported onto our
+llama.cpp pin d7d1b632 and our patches 0001-0026 for Sakutto for Android Edge 1.4.0.
+Adreno/Qualcomm defaults from our patches keep precedence.
+
+diff --git a/llama.cpp/common/sampling.cpp b/llama.cpp/common/sampling.cpp
+index 078bfd9..f970033 100644
+--- a/llama.cpp/common/sampling.cpp
++++ b/llama.cpp/common/sampling.cpp
+@@ -611,6 +611,72 @@ struct llama_sampler * common_sampler_get(const struct common_sampler * gsmpl) {
+     return gsmpl->chain;
+ }
+ 
++// True when the chain built by common_sampler_init() can only return the token with the largest logit.
++static bool common_sampler_takes_max(const struct common_sampler * gsmpl, const struct llama_context * ctx) {
++    const auto & params = gsmpl->params;
++
++    if (gsmpl->grmr || gsmpl->rbudget || params.backend_sampling || params.mirostat != 0 || params.n_probs != 0 ||
++        params.samplers.empty() || !params.logit_bias.empty()) {
++        return false;
++    }
++
++    // The model's suppress tokens add a logit bias to the chain.
++    int32_t n_suppress = 0;
++    llama_vocab_get_suppress_tokens(llama_model_get_vocab(llama_get_model(ctx)), &n_suppress);
++    if (n_suppress > 0) {
++        return false;
++    }
++
++    // The same test as in common_sampler_init(): the chain ends in the greedy sampler.
++    const auto last = params.samplers.back();
++    if (!((last == COMMON_SAMPLER_TYPE_TEMPERATURE && params.temp == 0.0f && params.dynatemp_range == 0.0f) ||
++          (last == COMMON_SAMPLER_TYPE_TOP_K && params.top_k == 1))) {
++        return false;
++    }
++
++    // Every sampler before it must keep the largest logit and must not move another one above it.
++    for (const auto type : params.samplers) {
++        switch (type) {
++            case COMMON_SAMPLER_TYPE_TOP_K:
++            case COMMON_SAMPLER_TYPE_TOP_P:
++            case COMMON_SAMPLER_TYPE_MIN_P:
++            case COMMON_SAMPLER_TYPE_TOP_N_SIGMA:
++                break;
++            case COMMON_SAMPLER_TYPE_TEMPERATURE:
++                // A temperature above zero divides the logits, and two of them can round to the same value.
++                if (params.temp > 0.0f || params.dynatemp_range != 0.0f) {
++                    return false;
++                }
++                break;
++            case COMMON_SAMPLER_TYPE_PENALTIES:
++                if (params.penalty_last_n != 0 &&
++                    (params.penalty_repeat != 1.0f || params.penalty_freq != 0.0f || params.penalty_present != 0.0f)) {
++                    return false;
++                }
++                break;
++            case COMMON_SAMPLER_TYPE_DRY:
++                if (params.dry_multiplier != 0.0f) {
++                    return false;
++                }
++                break;
++            case COMMON_SAMPLER_TYPE_TYPICAL_P:
++                if (params.typ_p < 1.0f) {
++                    return false;
++                }
++                break;
++            case COMMON_SAMPLER_TYPE_XTC:
++                if (params.xtc_probability > 0.0f) {
++                    return false;
++                }
++                break;
++            default:
++                return false;
++        }
++    }
++
++    return true;
++}
++
+ llama_token common_sampler_sample(struct common_sampler * gsmpl, struct llama_context * ctx, int idx, bool grammar_first) {
+     llama_synchronize(ctx);
+ 
+@@ -624,6 +690,30 @@ llama_token common_sampler_sample(struct common_sampler * gsmpl, struct llama_co
+     auto & chain = gsmpl->chain;
+     auto & cur_p = gsmpl->cur_p; // initialized by set_logits
+ 
++    // The chain would pick the largest logit. Find it in the logits instead: on a large vocabulary,
++    // building the candidate array and passing it through the chain costs several times the scan.
++    if (common_sampler_takes_max(gsmpl, ctx)) {
++        const float * logits  = llama_get_logits_ith(ctx, idx);
++        const int     n_vocab = llama_vocab_n_tokens(llama_model_get_vocab(llama_get_model(ctx)));
++        GGML_ASSERT(logits != nullptr);
++
++        // The largest value stays in a local: reading logits[id] back on every step would put a
++        // memory load into the chain that each step waits for.
++        float max_logit = logits[0];
++        id = 0;
++        for (llama_token token_id = 1; token_id < n_vocab; token_id++) {
++            if (logits[token_id] > max_logit) {
++                max_logit = logits[token_id];
++                id        = token_id;
++            }
++        }
++
++        gsmpl->cur.assign(1, llama_token_data{ id, max_logit, 0.0f });
++        cur_p = { gsmpl->cur.data(), gsmpl->cur.size(), 0, false };
++
++        return id;
++    }
++
+     gsmpl->set_logits(ctx, idx);
+ 
+     // Check if a backend sampler has already sampled a token in which case we

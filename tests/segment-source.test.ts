@@ -22,7 +22,7 @@ describe('segment source', () => {
     expect(leadModel.source).toContain('(');
     expect(leadModel.source).toContain('<i1>designated city</i1>');
     expect(leadModel.source).not.toContain('oːsaka');
-    expect(leadModel.source).not.toContain('[1]');
+    expect(leadModel.source).toMatch(/<i\d+>\[1\]<\/i\d+>/u);
     expect(listModel.source).toContain(', ');
     expect(visibleOriginal(universities)).toBe('Osaka University, Osaka Metropolitan University');
     expect(visibleOriginal(joined)).toBe('Osaka University Osaka Metropolitan University');
@@ -46,7 +46,20 @@ describe('segment source', () => {
     expect(model.source).toContain('Search');
     expect(model.source).toContain('models');
     expect(model.source).not.toContain('search');
-    expect(model.children).toHaveLength(0);
+    // Between two words the icon is an empty tag: it says where the glyph goes, and its frame
+    // holds no text slot, so nothing the model writes can reach the ligature.
+    expect(model.source).toBe('Search <i1></i1> models');
+    expect(model.children.map((child) => child.gaps.length)).toEqual([0]);
+  });
+
+  it('never builds a writable segment for the caption overlay host', () => {
+    document.body.innerHTML =
+      '<sakutto-captions>Original caption\nTranslated caption</sakutto-captions>';
+    const host = document.querySelector('sakutto-captions');
+    if (!host) throw new Error('missing caption host');
+
+    expect(buildSegment(host)).toBeNull();
+    expect(host.textContent).toBe('Original caption\nTranslated caption');
   });
 
   it('keeps a decorative separator between two links out of the source', () => {

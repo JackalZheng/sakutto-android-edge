@@ -1,0 +1,29 @@
+Upstream Sakutto wllama patch 0013-get-result-pending-first.patch (jammaru/sakutto @4132e4b), ported onto our
+llama.cpp pin d7d1b632 and our patches 0001-0026 for Sakutto for Android Edge 1.4.0.
+Adreno/Qualcomm defaults from our patches keep precedence.
+
+diff --git a/cpp/wllama-context.h b/cpp/wllama-context.h
+index 35d913a..b3e9571 100644
+--- a/cpp/wllama-context.h
++++ b/cpp/wllama-context.h
+@@ -917,8 +917,18 @@ struct wllama_context
+     }
+     server_response_reader &rd = *it->second;
+ 
+-    run_loop();
+-    auto [result, is_error] = get_next_result(rd);
++    // A result that is already waiting for this reader is returned without decoding another
++    // step. When every poll ran the loop, each poll of one reader also produced a token for
++    // all the others, so their results piled up and a reader learned that its request had
++    // ended only once the whole group had.
++    auto next = get_next_result(rd);
++    if (!next.first && rd.has_next())
++    {
++      run_loop();
++      next = get_next_result(rd);
++    }
++    auto &result = next.first;
++    const bool is_error = next.second;
+     // the task queue can be empty while the request is still streaming, keep polling until we get the stop result
+     const bool has_more = rd.has_next();
+ 

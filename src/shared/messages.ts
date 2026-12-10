@@ -1,5 +1,7 @@
 import { browser } from 'wxt/browser';
-import { isModelId, type ModelId } from '@/engine/model/catalog';
+import { readRuntimeLastError } from './runtime-last-error';
+import { isModelId, type ModelId } from '@sakutto/models/catalog';
+import { isSharedFolderStatus, type SharedFolderStatus } from '@/engine/model/folder-status';
 import {
   isEngineStatus,
   isModelStatus,
@@ -7,7 +9,17 @@ import {
   type ModelStatus,
 } from '@/shared/engine-status';
 import { isEngineCapabilities, type EngineCapabilities } from './capabilities';
-import type { EngineKind } from '@/engine/types';
+import type { EngineKind } from '@sakutto/core/engine/types';
+import type { OcrTier } from '@sakutto/models/ocr-catalog';
+import {
+  isOcrFailureResponse,
+  ocrRecognitionTimeoutMs,
+  type OcrFailureCode,
+  type OcrImagePayload,
+} from '@/engine/offscreen/protocol';
+import type { OcrResult } from '@sakutto/ocr/types';
+import type { AssetStatus } from '@sakutto/models/asset';
+import { isOcrResult, isOcrStatus } from './ocr';
 import { isSiteHost, type SiteAuto } from '@/dom/sites';
 import type { QualitySample } from './quality';
 import { isQualitySample } from './quality';
@@ -18,7 +30,6 @@ import { isRecord } from './object';
 
 export interface PageInfo {
   lang: string;
-  translatableBlocks: number;
 }
 
 export interface PageInfoRequest {
@@ -110,9 +121,19 @@ export interface OpenSetupRequest {
   type: 'ui:open-setup';
 }
 
+export interface CaptionTimedtextRequest {
+  type: 'captions:timedtext';
+  url: string;
+}
+
+export interface CaptionPlayerResponseRequest {
+  type: 'captions:player-response';
+}
+
 /**
  * The key each rebindable command holds right now, as the browser reports it: `Alt+A`,
- * `⌥⇧P` on a Mac, or `''` for a command with no key. `null` means the command was not listed.
+ * `Ctrl+Shift+A` / `⌃⇧A` on a Mac, or `''` for a command with no key. `null` means the
+ * command was not listed.
  */
 export interface ShortcutSnapshot {
   'translate-page': string | null;
@@ -132,13 +153,15 @@ export interface ShortcutAssigned {
   'translate-compose': boolean;
 }
 
-/**
- * Live bindings plus the persisted "ever assigned" map a page needs to decide whether the
- * in-page default should still run.
- */
+/** Live bindings plus the persisted "ever assigned" map used by Firefox restoration. */
 export interface ShortcutQueryResult {
   snapshot: ShortcutSnapshot;
   assigned: ShortcutAssigned;
+  /**
+   * The broad optional-origin grant. Content scripts cannot call `permissions.contains`
+   * themselves, so the background includes it with the bindings they already query.
+   */
+  allSitesAccess?: boolean;
 }
 
 export interface ModelDownloadRequest {
@@ -169,6 +192,67 @@ export interface ModelProgressMessage {
 export interface ModelInspectRequest {
   type: 'model:inspect';
   modelId: ModelId;
+}
+
+export interface OcrDownloadRequest {
+  type: 'ocr:download';
+  tier: OcrTier;
+}
+
+export interface OcrCancelRequest {
+  type: 'ocr:cancel';
+  tier: OcrTier;
+  /** Present for one recognition; absent to cancel the shared tier download. */
+  requestId?: string;
+}
+
+export interface OcrDeleteRequest {
+  type: 'ocr:delete';
+  tier: OcrTier;
+}
+
+export interface OcrInspectRequest {
+  type: 'ocr:inspect';
+  tier: OcrTier;
+}
+
+export interface OcrRecognizeRequest {
+  type: 'ocr:recognize';
+  tier: OcrTier;
+  requestId: string;
+  image: OcrImagePayload;
+}
+
+export interface OcrProgressMessage {
+  type: 'ocr:progress';
+  status: AssetStatus<OcrTier>;
+}
+
+export interface ModelAttachRequest {
+  type: 'model:attach';
+  modelId: ModelId;
+}
+
+export interface ModelFolderReloadRequest {
+  type: 'model-folder:reload';
+}
+
+export interface ModelFolderDeleteOpfsRequest {
+  type: 'model-folder:delete-opfs';
+  modelId: ModelId;
+}
+
+export interface ModelFolderAdoptRequest {
+  type: 'model-folder:adopt';
+}
+
+export interface ModelFolderToBrowserRequest {
+  type: 'model-folder:to-browser';
+}
+
+export interface ModelFolderToBrowserResult {
+  folder: SharedFolderStatus;
+  copied: readonly ModelId[];
 }
 
 export interface CacheClearRequest {
@@ -309,6 +393,21 @@ export function isOpenSetupRequest(value: unknown): value is OpenSetupRequest {
   return isRecord(value) && value.type === 'ui:open-setup';
 }
 
+export function isCaptionTimedtextRequest(value: unknown): value is CaptionTimedtextRequest {
+  return (
+    isRecord(value) &&
+    value.type === 'captions:timedtext' &&
+    typeof value.url === 'string' &&
+    value.url.length > 0
+  );
+}
+
+export function isCaptionPlayerResponseRequest(
+  value: unknown,
+): value is CaptionPlayerResponseRequest {
+  return isRecord(value) && value.type === 'captions:player-response';
+}
+
 function isShortcutBinding(value: unknown): value is string | null {
   return value === null || typeof value === 'string';
 }
@@ -339,7 +438,10 @@ export function isShortcutAssigned(value: unknown): value is ShortcutAssigned {
 
 export function isShortcutQueryResult(value: unknown): value is ShortcutQueryResult {
   return (
-    isRecord(value) && isShortcutSnapshot(value.snapshot) && isShortcutAssigned(value.assigned)
+    isRecord(value) &&
+    isShortcutSnapshot(value.snapshot) &&
+    isShortcutAssigned(value.assigned) &&
+    (value.allSitesAccess === undefined || typeof value.allSitesAccess === 'boolean')
   );
 }
 
@@ -367,6 +469,83 @@ export function isModelInspectRequest(value: unknown): value is ModelInspectRequ
   return isRecord(value) && value.type === 'model:inspect' && isModelId(value.modelId);
 }
 
+export function isOcrDownloadRequest(value: unknown): value is OcrDownloadRequest {
+  return isRecord(value) && value.type === 'ocr:download' && isOcrStatusTier(value.tier);
+}
+
+export function isOcrCancelRequest(value: unknown): value is OcrCancelRequest {
+  return (
+    isRecord(value) &&
+    value.type === 'ocr:cancel' &&
+    isOcrStatusTier(value.tier) &&
+    (value.requestId === undefined ||
+      (typeof value.requestId === 'string' && value.requestId.length > 0))
+  );
+}
+
+export function isOcrDeleteRequest(value: unknown): value is OcrDeleteRequest {
+  return isRecord(value) && value.type === 'ocr:delete' && isOcrStatusTier(value.tier);
+}
+
+export function isOcrInspectRequest(value: unknown): value is OcrInspectRequest {
+  return isRecord(value) && value.type === 'ocr:inspect' && isOcrStatusTier(value.tier);
+}
+
+export function isOcrRecognizeRequest(value: unknown): value is OcrRecognizeRequest {
+  return (
+    isRecord(value) &&
+    value.type === 'ocr:recognize' &&
+    isOcrStatusTier(value.tier) &&
+    typeof value.requestId === 'string' &&
+    value.requestId.length > 0 &&
+    isRecord(value.image) &&
+    typeof value.image.width === 'number' &&
+    typeof value.image.height === 'number' &&
+    typeof value.image.data === 'string'
+  );
+}
+
+export function isOcrProgressMessage(value: unknown): value is OcrProgressMessage {
+  return isRecord(value) && value.type === 'ocr:progress' && isOcrStatus(value.status);
+}
+
+function isOcrStatusTier(value: unknown): value is OcrTier {
+  return value === 'standard' || value === 'high';
+}
+
+export function isModelAttachRequest(value: unknown): value is ModelAttachRequest {
+  return isRecord(value) && value.type === 'model:attach' && isModelId(value.modelId);
+}
+
+export function isModelFolderReloadRequest(value: unknown): value is ModelFolderReloadRequest {
+  return isRecord(value) && value.type === 'model-folder:reload';
+}
+
+export function isModelFolderDeleteOpfsRequest(
+  value: unknown,
+): value is ModelFolderDeleteOpfsRequest {
+  return isRecord(value) && value.type === 'model-folder:delete-opfs' && isModelId(value.modelId);
+}
+
+export function isModelFolderAdoptRequest(value: unknown): value is ModelFolderAdoptRequest {
+  return isRecord(value) && value.type === 'model-folder:adopt';
+}
+
+export function isModelFolderToBrowserRequest(
+  value: unknown,
+): value is ModelFolderToBrowserRequest {
+  return isRecord(value) && value.type === 'model-folder:to-browser';
+}
+
+export function isModelFolderToBrowserResult(value: unknown): value is ModelFolderToBrowserResult {
+  return (
+    isRecord(value) &&
+    isSharedFolderStatus(value.folder) &&
+    Array.isArray(value.copied) &&
+    value.copied.every((id) => isModelId(id))
+  );
+}
+
 export function isCacheClearRequest(value: unknown): value is CacheClearRequest {
   return isRecord(value) && value.type === 'cache:clear';
 }
@@ -380,11 +559,7 @@ export function isQualitySampleRequest(value: unknown): value is QualitySampleRe
 }
 
 export function isPageInfo(value: unknown): value is PageInfo {
-  return (
-    isRecord(value) &&
-    typeof value.lang === 'string' &&
-    typeof value.translatableBlocks === 'number'
-  );
+  return isRecord(value) && typeof value.lang === 'string';
 }
 
 export function isEngineProbeResponse(value: unknown): value is EngineProbeResponse {
@@ -400,6 +575,7 @@ export async function requestPageState(tabId: number): Promise<PageViewState | n
     } satisfies PageStateRequest);
     return isPageViewState(response) ? response : null;
   } catch {
+    readRuntimeLastError();
     return null;
   }
 }
@@ -422,17 +598,23 @@ export async function requestPageCommand(
     );
     return isPageViewState(response) ? response : null;
   } catch {
+    readRuntimeLastError();
     return null;
   }
 }
 
-export async function requestPageInfo(tabId: number): Promise<PageInfo | null> {
+export async function requestPageInfo(tabId: number, frameId?: number): Promise<PageInfo | null> {
   try {
-    const response: unknown = await browser.tabs.sendMessage(tabId, {
-      type: 'page:info',
-    } satisfies PageInfoRequest);
+    const response: unknown = await browser.tabs.sendMessage(
+      tabId,
+      {
+        type: 'page:info',
+      } satisfies PageInfoRequest,
+      frameId === undefined ? {} : { frameId },
+    );
     return isPageInfo(response) ? response : null;
   } catch {
+    readRuntimeLastError();
     return null;
   }
 }
@@ -539,6 +721,140 @@ export async function requestModelInspect(modelId: ModelId): Promise<ModelStatus
   }
 }
 
+export async function requestOcrDownload(tier: OcrTier): Promise<boolean> {
+  try {
+    const response: unknown = await browser.runtime.sendMessage({
+      type: 'ocr:download',
+      tier,
+    } satisfies OcrDownloadRequest);
+    return response === true;
+  } catch {
+    return false;
+  }
+}
+
+export async function requestOcrCancel(tier: OcrTier, requestId?: string): Promise<void> {
+  try {
+    await browser.runtime.sendMessage({
+      type: 'ocr:cancel',
+      tier,
+      ...(requestId === undefined ? {} : { requestId }),
+    } satisfies OcrCancelRequest);
+  } catch {
+    // Cancelling is best effort.
+  }
+}
+
+export async function requestOcrDelete(tier: OcrTier): Promise<AssetStatus<OcrTier> | null> {
+  try {
+    const response: unknown = await browser.runtime.sendMessage({
+      type: 'ocr:delete',
+      tier,
+    } satisfies OcrDeleteRequest);
+    return isOcrStatus(response) ? response : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function requestModelAttach(modelId: ModelId): Promise<ModelStatus | null> {
+  try {
+    const response: unknown = await browser.runtime.sendMessage({
+      type: 'model:attach',
+      modelId,
+    } satisfies ModelAttachRequest);
+    return isModelStatus(response) ? response : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function requestOcrInspect(tier: OcrTier): Promise<AssetStatus<OcrTier> | null> {
+  try {
+    const response: unknown = await browser.runtime.sendMessage({
+      type: 'ocr:inspect',
+      tier,
+    } satisfies OcrInspectRequest);
+    return isOcrStatus(response) ? response : null;
+  } catch {
+    return null;
+  }
+}
+
+function createOcrRequestId(): string {
+  return typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID()
+    : `ocr-${String(Date.now())}-${Math.random().toString(36).slice(2)}`;
+}
+
+export interface OcrRecognizeOutcome {
+  result: OcrResult | null;
+  error: OcrFailureCode | null;
+  /** Diagnostic detail for a failed request; never shown directly to users. */
+  detail?: string;
+}
+
+/**
+ * Same request as `requestOcrRecognize`, but the caller can tell a model that was never
+ * downloaded from a recognition that failed or timed out, so it can show an actionable error
+ * instead of leaving a scanned page in the "reading" state forever.
+ */
+export async function requestOcrRecognizeDetailed(
+  tier: OcrTier,
+  image: OcrImagePayload,
+  signal?: AbortSignal,
+): Promise<OcrRecognizeOutcome> {
+  const requestId = createOcrRequestId();
+  const cancel = (): void => {
+    void requestOcrCancel(tier, requestId);
+  };
+  signal?.addEventListener('abort', cancel, { once: true });
+  if (signal?.aborted) {
+    signal.removeEventListener('abort', cancel);
+    return { result: null, error: null };
+  }
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<OcrRecognizeOutcome>((resolve) => {
+    timer = setTimeout(
+      () => {
+        void requestOcrCancel(tier, requestId);
+        resolve({ result: null, error: 'timeout' });
+      },
+      ocrRecognitionTimeoutMs(tier) + 2_000,
+    );
+  });
+  try {
+    const response: unknown = await Promise.race([
+      browser.runtime.sendMessage({
+        type: 'ocr:recognize',
+        tier,
+        requestId,
+        image,
+      } satisfies OcrRecognizeRequest),
+      timeout,
+    ]);
+    if (isOcrFailureResponse(response)) return { result: null, error: response.__ocrError };
+    return { result: isOcrResult(response) ? response : null, error: null };
+  } catch (error) {
+    return {
+      result: null,
+      error: null,
+      detail: error instanceof Error ? error.message : String(error),
+    };
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+    signal?.removeEventListener('abort', cancel);
+  }
+}
+
+export async function requestOcrRecognize(
+  tier: OcrTier,
+  image: OcrImagePayload,
+  signal?: AbortSignal,
+): Promise<OcrResult | null> {
+  return (await requestOcrRecognizeDetailed(tier, image, signal)).result;
+}
+
 export async function requestCacheClear(): Promise<boolean> {
   try {
     const response: unknown = await browser.runtime.sendMessage({
@@ -580,6 +896,66 @@ export async function requestModelUse(modelId: ModelId): Promise<ModelStatus | n
       modelId,
     } satisfies ModelUseRequest);
     return isModelStatus(response) ? response : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function requestModelFolderReload(): Promise<SharedFolderStatus | null> {
+  try {
+    const response: unknown = await browser.runtime.sendMessage({
+      type: 'model-folder:reload',
+    } satisfies ModelFolderReloadRequest);
+    return isSharedFolderStatus(response) ? response : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function requestResumeFolderGrantPending(): Promise<boolean> {
+  try {
+    const response: unknown = await browser.runtime.sendMessage({
+      type: 'folder:resume-pending',
+    });
+    return response === true;
+  } catch {
+    return false;
+  }
+}
+
+export async function requestModelFolderDeleteOpfs(
+  modelId: ModelId,
+): Promise<SharedFolderStatus | null> {
+  try {
+    const response: unknown = await browser.runtime.sendMessage({
+      type: 'model-folder:delete-opfs',
+      modelId,
+    } satisfies ModelFolderDeleteOpfsRequest);
+    return isSharedFolderStatus(response) ? response : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Link the persisted folder handle and move verified OPFS models into it. */
+export async function requestModelFolderAdopt(): Promise<SharedFolderStatus | null> {
+  try {
+    const response: unknown = await browser.runtime.sendMessage({
+      type: 'model-folder:adopt',
+    } satisfies ModelFolderAdoptRequest);
+    return isSharedFolderStatus(response) ? response : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Copy verified folder models into OPFS, then stop using the folder handle. */
+export async function requestModelFolderToBrowser(): Promise<ModelFolderToBrowserResult | null> {
+  try {
+    const response: unknown = await browser.runtime.sendMessage({
+      type: 'model-folder:to-browser',
+    } satisfies ModelFolderToBrowserRequest);
+    return isModelFolderToBrowserResult(response) ? response : null;
   } catch {
     return null;
   }

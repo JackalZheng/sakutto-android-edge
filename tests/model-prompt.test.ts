@@ -3,20 +3,20 @@ import {
   DEFAULT_MODEL_ID,
   isGpuExperimentalModel,
   MODEL_CATALOG,
-  MODEL_IDS,
   MODEL_LIST,
   modelLicense,
   modelPromptFormat,
-} from '@/engine/model/catalog';
-import { InBrowserEngine } from '@/engine/in-browser/engine';
+  SELECTABLE_MODEL_IDS as MODEL_IDS,
+} from '@sakutto/models/catalog';
+import { SakuttoTranslationEngine } from '@sakutto/core/engine/in-browser/engine';
 import {
   buildModelPrompt,
   cleanOutputFor,
   LANGUAGE_NAMES_EN,
   LANGUAGE_NAMES_ZH,
   stopTokensFor,
-} from '@/engine/prompt/model-prompt';
-import { buildTranslationPrompt, TRANSLATION_STOP_TOKENS } from '@/engine/prompt/pfml3';
+} from '@sakutto/core/engine/prompt/model-prompt';
+import { buildTranslationPrompt, TRANSLATION_STOP_TOKENS } from '@sakutto/core/engine/prompt/pfml3';
 import { SUPPORTED_LANGUAGES } from '@/shared/languages';
 import { collectChunks, FakeRuntime } from './support/fakes';
 
@@ -193,7 +193,7 @@ describe('cleanOutputFor', () => {
 describe('InBrowserEngine with a chat model', () => {
   it('sends the model prompt and stop tokens and cleans the output', async () => {
     const runtime = new FakeRuntime(() => '<think></think>こんにちは');
-    const engine = new InBrowserEngine(runtime, { format: 'qwen3' });
+    const engine = new SakuttoTranslationEngine(runtime, { format: 'qwen3' });
     const chunks = await collectChunks(
       engine.translate([{ id: 'a', text: 'Hello.' }], {
         tgt: 'ja',

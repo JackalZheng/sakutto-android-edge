@@ -1,5 +1,5 @@
 import { browser } from 'wxt/browser';
-import { DEFAULT_MODEL_ID, isModelId, type ModelId } from '@/engine/model/catalog';
+import { DEFAULT_MODEL_ID, isModelId, type ModelId } from '@sakutto/models/catalog';
 import { loadSettings, saveSettings } from './storage';
 
 /**
@@ -188,8 +188,8 @@ export async function recoverFromCrashedModelLoad(now = Date.now()): Promise<Mod
   const crashed = await takeCrashedModelLoad(now);
   if (crashed?.backend === 'cpu-wasm') {
     const settings = await loadSettings().catch(() => null);
-    if (settings?.modelId === crashed.modelId) {
-      await saveSettings({ modelId: DEFAULT_MODEL_ID }).catch(() => undefined);
+    if (settings?.selectedModelId === crashed.modelId) {
+      await saveSettings({ selectedModelId: DEFAULT_MODEL_ID }).catch(() => undefined);
     }
   }
   return { crashed, gpuCrashed: gpuCrashedModels(await loadCrashedModelLoads()) };

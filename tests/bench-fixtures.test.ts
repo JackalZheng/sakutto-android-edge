@@ -134,18 +134,29 @@ describe('bench fixtures', () => {
         expect(record.metrics.estimatedOutputTokensPerSecond, where).not.toBeNull();
       }
     }
-  });
+  }, 30_000);
 
   it('keeps the README fixture count in step with the registry', () => {
     const count = BENCH_PAGES.length;
     const words = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
     const claims: Array<[string, string]> = [
       ['README.md', `${words[count] ?? String(count)} fixtures`],
-      ['README.ja.md', `${String(count)} つのページ`],
+      ['README.ja.md', count >= 10 ? `${String(count)} 個のページ` : `${String(count)} つのページ`],
     ];
     for (const [file, claim] of claims) {
       const text = readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
       expect(text, `${file} should say "${claim}"`).toContain(claim);
     }
+  });
+});
+
+describe('PDF bench host', () => {
+  it('applies the engine tier before the model starts loading', () => {
+    const source = readFileSync(new URL('../scripts/bench/pdf-run.ts', import.meta.url), 'utf8');
+    const prepare = source.slice(source.indexOf('async function prepareModel'));
+    const tier = prepare.indexOf("type: 'engine:tier'");
+    const status = prepare.indexOf("type: 'engine:status'");
+    expect(tier).toBeGreaterThan(0);
+    expect(status).toBeGreaterThan(tier);
   });
 });

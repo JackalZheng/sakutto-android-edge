@@ -4,7 +4,7 @@ import {
   selectionForTier,
   type BackendProbe,
   type BackendSelection,
-} from './in-browser/backend';
+} from '@sakutto/core/engine/in-browser/backend';
 import { looksLikeBrokenTranslation } from './text/garbage';
 import type { GpuDiagnostic, WebGpuDebugProfile } from '@/shared/gpu-diagnostic';
 

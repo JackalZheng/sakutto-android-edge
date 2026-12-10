@@ -1,0 +1,64 @@
+Upstream Sakutto wllama patch 0016-webgpu-masked-tile-skip-vendor-gate.patch (jammaru/sakutto @4132e4b), ported onto our
+llama.cpp pin d7d1b632 and our patches 0001-0026 for Sakutto for Android Edge 1.4.0.
+Adreno/Qualcomm defaults from our patches keep precedence.
+
+diff --git a/llama.cpp/ggml/src/ggml-webgpu/ggml-webgpu-shader-lib.hpp b/llama.cpp/ggml/src/ggml-webgpu/ggml-webgpu-shader-lib.hpp
+index 3c8bcae..2be0761 100644
+--- a/llama.cpp/ggml/src/ggml-webgpu/ggml-webgpu-shader-lib.hpp
++++ b/llama.cpp/ggml/src/ggml-webgpu/ggml-webgpu-shader-lib.hpp
+@@ -153,6 +153,7 @@ struct ggml_webgpu_shader_lib_context {
+     uint32_t    max_subgroup_size        = 0;
+     bool        supports_dot_product     = false;
+     std::string vendor;
++    std::string architecture;
+     bool        sakutto_q4v2             = false;  // patch 0025: use mul_mat_vec_q4k_v2
+     bool        sakutto_q4v2_glu         = false;  // patch 0025: ... with a fused SWIGLU
+ };
+@@ -3356,6 +3357,12 @@ class ggml_webgpu_shader_lib {
+             defines.push_back("MAX_SUBGROUP_SIZE=" + std::to_string(context.max_subgroup_size) + "u");
+             variant += "_tile_sg" + std::to_string(context.min_subgroup_size) + "_" +
+                        std::to_string(context.max_subgroup_size);
++            // The masked-tile skip is off AMD/ATI only; those adapters keep the tile
++            // shader that stages and scores every tile.
++            if (!ggml_webgpu_adapter_is_amd(context.vendor, context.architecture)) {
++                defines.push_back("SKIP_MASKED_TILES");
++                variant += "_skipmt";
++            }
+         } else {
+             shader_src = wgsl_flash_attn;
+             defines.push_back(std::string("SG_MAT_M=") + std::to_string(context.sg_mat_m));
+diff --git a/llama.cpp/ggml/src/ggml-webgpu/ggml-webgpu.cpp b/llama.cpp/ggml/src/ggml-webgpu/ggml-webgpu.cpp
+index ff0fad5..4492a8a 100644
+--- a/llama.cpp/ggml/src/ggml-webgpu/ggml-webgpu.cpp
++++ b/llama.cpp/ggml/src/ggml-webgpu/ggml-webgpu.cpp
+@@ -2436,6 +2436,8 @@ static ggml_webgpu_flash_attn_op ggml_webgpu_flash_attn_prepare(webgpu_context &
+     op.shader_lib_ctx.sg_mat_k                 = ctx->global_ctx->capabilities.sg_mat_k;
+     op.shader_lib_ctx.min_subgroup_size        = ctx->global_ctx->capabilities.min_subgroup_size;
+     op.shader_lib_ctx.max_subgroup_size        = ctx->global_ctx->capabilities.max_subgroup_size;
++    op.shader_lib_ctx.vendor                   = ctx->global_ctx->vendor;
++    op.shader_lib_ctx.architecture             = ctx->global_ctx->architecture;
+ 
+     op.has_mask   = mask != nullptr;
+     op.has_sinks  = sinks != nullptr;
+diff --git a/llama.cpp/ggml/src/ggml-webgpu/wgsl-shaders/flash_attn_tile.wgsl b/llama.cpp/ggml/src/ggml-webgpu/wgsl-shaders/flash_attn_tile.wgsl
+index 247666a..3c16733 100644
+--- a/llama.cpp/ggml/src/ggml-webgpu/wgsl-shaders/flash_attn_tile.wgsl
++++ b/llama.cpp/ggml/src/ggml-webgpu/wgsl-shaders/flash_attn_tile.wgsl
+@@ -28,7 +28,7 @@ var<workgroup> kv_shmem: array<f16, kv_shmem_size>;
+ 
+ var<workgroup> q_shmem: array<Q_TYPE, Q_TILE * HEAD_DIM_QK>;
+ var<workgroup> p_shmem: array<f16, Q_TILE * KV_TILE>;
+-#ifdef MASK
++#if defined(MASK) && defined(SKIP_MASKED_TILES)
+ // Per query row of the workgroup: 1 when the row may attend to a cell of the KV tile in hand.
+ var<workgroup> row_live: array<u32, Q_TILE>;
+ #endif
+@@ -113,7 +113,7 @@ fn main(@builtin(workgroup_id) wg_id: vec3<u32>,
+             local_scores[slot] = FLOAT_MIN;
+         }
+ 
+-#ifdef MASK
++#if defined(MASK) && defined(SKIP_MASKED_TILES)
+         // A cell masked with -inf scores -inf whatever K holds: it cannot raise the running
+         // maximum, and its weight is exp(-inf) = 0. A tile that every row of the workgroup has
+         // masked out leaves the sums as they are, so its K and V are not staged. With several

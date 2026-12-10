@@ -4,10 +4,16 @@ import {
   CHROME_SUPPORTED_LANGUAGES,
   canonicalLanguage,
   chooseTargetLanguage,
+  effectivePageTarget,
   resolvePageTarget,
   fromChromeLanguage,
   isChromeLanguage,
   isChromeOnlyLanguage,
+  isPlamoOnlyTarget,
+  isTargetLanguage,
+  JA_EASY_TARGET,
+  plamoPromptTargetLanguage,
+  SUPPORTED_LANGUAGES,
   toChromeLanguage,
 } from '@/shared/languages';
 
@@ -89,5 +95,48 @@ describe('default target language', () => {
     expect(resolvePageTarget(null, 'en', false)).toBe('en');
     expect(resolvePageTarget('en', 'pt', true)).toBe('pt');
     expect(resolvePageTarget('en', 'en', true)).toBe('en');
+  });
+
+  it('uses the saved global target on every site unless that site stored its own', () => {
+    expect(effectivePageTarget('ja', undefined)).toBe('ja');
+    expect(effectivePageTarget('ja', 'en')).toBe('en');
+    expect(effectivePageTarget('en', undefined)).toBe('en');
+    expect(effectivePageTarget('xx', undefined)).toBe('en');
+  });
+});
+
+describe('Easy Japanese', () => {
+  it('is a PLaMo target outside the language and Chrome lists', () => {
+    expect(JA_EASY_TARGET).toBe('ja-easy');
+    expect(SUPPORTED_LANGUAGES).not.toContain(JA_EASY_TARGET);
+    expect(CHROME_SUPPORTED_LANGUAGES).not.toContain(JA_EASY_TARGET);
+    expect(isTargetLanguage('ja-easy')).toBe(true);
+    expect(isTargetLanguage('JA_EASY')).toBe(true);
+    expect(isTargetLanguage('ja-easy-extra')).toBe(false);
+    expect(isChromeLanguage('ja-easy')).toBe(false);
+    expect(isChromeOnlyLanguage('ja-easy')).toBe(false);
+    expect(isPlamoOnlyTarget('ja-easy')).toBe(true);
+    expect(isPlamoOnlyTarget('JA_EASY')).toBe(true);
+    expect(isPlamoOnlyTarget('ja')).toBe(false);
+    expect(isPlamoOnlyTarget('en')).toBe(false);
+  });
+
+  it('names ja-easy in the PLaMo prompt and keeps supported targets canonical', () => {
+    expect(plamoPromptTargetLanguage('ja-easy')).toBe('ja-easy');
+    expect(plamoPromptTargetLanguage('JA_EASY')).toBe('ja-easy');
+    expect(plamoPromptTargetLanguage('en-US')).toBe('en');
+    expect(plamoPromptTargetLanguage('zh-TW')).toBe('zh-hant');
+  });
+
+  it('drops targets the PLaMo model does not support', () => {
+    expect(plamoPromptTargetLanguage('xx')).toBe('');
+    expect(plamoPromptTargetLanguage('pt-BR')).toBe('');
+    expect(plamoPromptTargetLanguage('cs')).toBe('');
+  });
+
+  it('keeps a Japanese page translating when Easy Japanese is the target', () => {
+    expect(chooseTargetLanguage('ja', 'ja-easy', false)).toBe('ja-easy');
+    expect(resolvePageTarget('ja', 'ja-easy', true)).toBe('ja-easy');
+    expect(effectivePageTarget('ja-easy', undefined)).toBe('ja-easy');
   });
 });

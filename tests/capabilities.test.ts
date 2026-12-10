@@ -2,13 +2,21 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { probeCapabilities, resetCapabilityProbe } from '@/shared/capabilities';
+import { selectBackend } from '@sakutto/core/engine/in-browser/backend';
+import {
+  isHardWebGpuFailure,
+  lastWebGpuAdapterInfo,
+  probeCapabilities,
+  resetCapabilityProbe,
+} from '@/shared/capabilities';
 import { resetWebGpuDebugProfile, setWebGpuDebugProfile } from '@/shared/gpu-diagnostic';
+import { ADAPTER_FIRST_OVERALL_TIMEOUT_MS } from '@/shared/webgpu-adapter';
 
 describe('WebGPU probe', () => {
   afterEach(() => {
     resetCapabilityProbe();
     resetWebGpuDebugProfile();
+    vi.useRealTimers();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
@@ -27,6 +35,57 @@ describe('WebGPU probe', () => {
     expect(requestAdapter.mock.calls[0]?.[0]).toEqual({ powerPreference: 'high-performance' });
     expect(await probeCapabilities()).toBe(capabilities);
     expect(requestAdapter).toHaveBeenCalledTimes(requestAdapter.mock.calls.length);
+  });
+
+  it('treats a requestAdapter that never resolves as unavailable and selects the CPU', async () => {
+    vi.useFakeTimers();
+    const requestAdapter = vi.fn(() => new Promise<never>(() => undefined));
+    vi.stubGlobal('navigator', { gpu: { requestAdapter }, hardwareConcurrency: 8 });
+
+    const pending = probeCapabilities();
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(ADAPTER_FIRST_OVERALL_TIMEOUT_MS);
+    const capabilities = await pending;
+
+    expect(capabilities.webgpu).toBe('unavailable');
+    expect(requestAdapter).toHaveBeenCalled();
+    expect(
+      selectBackend({
+        webgpu: capabilities.webgpu === 'ready',
+        hardwareConcurrency: capabilities.hardwareConcurrency,
+        ...(capabilities.gpuFastBatches === undefined
+          ? {}
+          : { fastBatches: capabilities.gpuFastBatches }),
+      }).backend,
+    ).toBe('cpu-wasm');
+  });
+
+  it('selects WebGPU on Linux X11 when the adapter has shader-f16', async () => {
+    const requestAdapter = vi.fn(async () => ({
+      info: { vendor: 'amd', description: 'AMD Radeon RX 7800 XT' },
+      features: new Set(['shader-f16']),
+    }));
+    vi.stubGlobal('navigator', {
+      userAgentData: { platform: 'Linux' },
+      platform: 'Linux x86_64',
+      userAgent:
+        'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36',
+      gpu: { requestAdapter },
+      hardwareConcurrency: 16,
+    });
+
+    const capabilities = await probeCapabilities();
+
+    expect(capabilities.webgpu).toBe('ready');
+    expect(
+      selectBackend({
+        webgpu: capabilities.webgpu === 'ready',
+        hardwareConcurrency: capabilities.hardwareConcurrency,
+        ...(capabilities.gpuFastBatches === undefined
+          ? {}
+          : { fastBatches: capabilities.gpuFastBatches }),
+      }),
+    ).toMatchObject({ backend: 'webgpu', tier: 'g' });
   });
 
   it.each([
@@ -68,10 +127,11 @@ describe('WebGPU probe', () => {
     expect(requestAdapter).toHaveBeenCalledTimes(calls);
   });
 
-  it('asks for an adapter from a srcdoc frame on an extension page', async () => {
-    const requestAdapter = vi.fn(async () => {
-      throw new Error('the extension page must not call requestAdapter');
-    });
+  it('falls through to the direct adapter search when the quiet frame has no adapter', async () => {
+    const requestAdapter = vi.fn(async () => ({
+      info: { vendor: 'amd', description: 'AMD Radeon Vega' },
+      features: new Set(['shader-f16']),
+    }));
     vi.stubGlobal('navigator', { gpu: { requestAdapter }, hardwareConcurrency: 4 });
     vi.stubGlobal('chrome', {
       runtime: {
@@ -100,14 +160,147 @@ describe('WebGPU probe', () => {
     );
 
     const capabilities = await pending;
-    expect(capabilities.webgpu).toBe('unavailable');
-    expect(requestAdapter).not.toHaveBeenCalled();
+    expect(capabilities.webgpu).toBe('ready');
+    // The quiet frame's empty answer must not short-circuit the retrying direct search.
+    expect(requestAdapter).toHaveBeenCalled();
+    expect(
+      selectBackend({
+        webgpu: capabilities.webgpu === 'ready',
+        hardwareConcurrency: capabilities.hardwareConcurrency,
+        fastBatches: capabilities.gpuFastBatches === true,
+      }),
+    ).toMatchObject({ backend: 'webgpu', tier: 'g' });
+  });
+
+  it('falls through when the quiet frame finds an adapter without shader-f16', async () => {
+    const requestAdapter = vi.fn(async () => ({
+      info: { vendor: 'amd' },
+      features: new Set(['shader-f16']),
+    }));
+    vi.stubGlobal('navigator', { gpu: { requestAdapter }, hardwareConcurrency: 4 });
+    vi.stubGlobal('chrome', {
+      runtime: {
+        id: 'extid',
+        getURL: (path: string) => `chrome-extension://extid/${path}`,
+      },
+    });
+
+    const pending = probeCapabilities();
+    const frame = await vi.waitFor(() => {
+      const node = document.querySelector('iframe');
+      if (!(node instanceof HTMLIFrameElement) || !node.contentWindow) {
+        throw new Error('waiting for the probe frame');
+      }
+      return node;
+    });
+    window.dispatchEvent(
+      new MessageEvent('message', {
+        origin: window.location.origin,
+        source: frame.contentWindow,
+        data: {
+          source: 'sakutto-gpu-probe',
+          present: true,
+          vendor: 'amd',
+          shaderF16: false,
+          maxBufferSize: null,
+        },
+      }),
+    );
+
+    expect((await pending).webgpu).toBe('ready');
+    expect(requestAdapter).toHaveBeenCalled();
+  });
+
+  it('does not cache a soft empty adapter answer for the session', async () => {
+    let empty = true;
+    const requestAdapter = vi.fn(async () => {
+      if (empty) return null;
+      return { info: { vendor: 'amd' }, features: new Set(['shader-f16']) };
+    });
+    vi.stubGlobal('navigator', { gpu: { requestAdapter }, hardwareConcurrency: 8 });
+
+    expect((await probeCapabilities()).webgpu).toBe('unavailable');
+    expect(lastWebGpuAdapterInfo()?.diagnostic.error).toBeNull();
+    expect(isHardWebGpuFailure(lastWebGpuAdapterInfo())).toBe(false);
+    // The soft result is cleared after its callers have read the diagnostic.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    empty = false;
+    expect((await probeCapabilities()).webgpu).toBe('ready');
+    expect(requestAdapter.mock.calls.length).toBeGreaterThan(1);
+  });
+
+  it('keeps a hard missing-WebGPU answer cached', async () => {
+    vi.stubGlobal('navigator', { hardwareConcurrency: 4 });
+
+    const capabilities = await probeCapabilities();
+
+    expect(capabilities.webgpu).toBe('unsupported');
+    expect(isHardWebGpuFailure(lastWebGpuAdapterInfo())).toBe(true);
+    expect(await probeCapabilities()).toBe(capabilities);
   });
 
   it('keeps the bundled probe on the message the extension page accepts', () => {
     const source = readFileSync(resolve('public/gpu-probe.js'), 'utf8');
     expect(source).toContain("source: 'sakutto-gpu-probe'");
     expect(source).toContain('requestAdapter');
+  });
+
+  describe('bundled gpu-probe.js', () => {
+    const WINDOWS_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/158.0.0.0 Edg/158.0.0.0';
+    const LINUX_UA = 'Mozilla/5.0 (X11; Linux x86_64) Chrome/158.0.0.0';
+
+    async function runProbe(
+      userAgent: string,
+      requestAdapter: (options?: unknown) => Promise<unknown>,
+    ): Promise<{ replies: Record<string, unknown>[]; calls: number }> {
+      const source = readFileSync(resolve('public/gpu-probe.js'), 'utf8');
+      const replies: Record<string, unknown>[] = [];
+      let calls = 0;
+      const sandbox = {
+        navigator: {
+          userAgent,
+          gpu: {
+            requestAdapter: (options?: unknown) => {
+              calls += 1;
+              return requestAdapter(options);
+            },
+            wgslLanguageFeatures: new Set<string>(),
+          },
+        },
+        parent: { postMessage: (message: Record<string, unknown>) => replies.push(message) },
+      };
+      new Function('navigator', 'parent', source)(sandbox.navigator, sandbox.parent);
+      for (let i = 0; i < 20 && replies.length === 0; i += 1) await Promise.resolve();
+      return { replies, calls };
+    }
+
+    it('asks once and still answers when Windows has no adapter', async () => {
+      const { replies, calls } = await runProbe(WINDOWS_UA, async () => null);
+      expect(calls).toBe(1);
+      expect(replies).toHaveLength(1);
+      expect(replies[0]).toMatchObject({
+        source: 'sakutto-gpu-probe',
+        present: false,
+        adapterAttempts: ['high-performance'],
+      });
+    });
+
+    it('answers with the error when requestAdapter throws', async () => {
+      const { replies } = await runProbe(WINDOWS_UA, async () => {
+        throw new Error('boom');
+      });
+      expect(replies).toHaveLength(1);
+      expect(replies[0]).toMatchObject({ present: false, error: 'boom' });
+    });
+
+    it('keeps trying every preference elsewhere', async () => {
+      const { replies, calls } = await runProbe(LINUX_UA, async () => null);
+      expect(calls).toBe(3);
+      expect(replies[0]).toMatchObject({
+        adapterAttempts: ['high-performance', 'default', 'low-power'],
+      });
+    });
   });
 
   it('treats an AMD adapter with shader-f16 as WebGPU ready', async () => {

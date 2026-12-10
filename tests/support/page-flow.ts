@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { vi } from 'vitest';
 import { uiShadow } from '@/dom/overlay';
 import { PageSession, type SessionPreferences } from '@/dom/session';
-import { InBrowserEngine } from '@/engine/in-browser/engine';
+import { SakuttoTranslationEngine } from '@sakutto/core/engine/in-browser/engine';
 import { SimRuntime, type SimCosts } from './sim-runtime';
 
 export const flowLabels = {
@@ -14,7 +14,13 @@ export const flowLabels = {
   selectionFailed: 'この選択範囲を翻訳できませんでした。',
   selectionTitle: '選択したテキスト',
   selectionIcon: '選択したテキストを翻訳します',
+  selectionResize: '翻訳ポップアップの幅を変更します',
+  selectionCopy: '訳文をコピー',
+  selectionCopied: 'コピーしました',
+  selectionCopyFailed: 'コピーできませんでした。訳文を選んでコピーしてください。',
   close: '閉じる',
+  barHide: 'ページ翻訳バーを隠す',
+  barHidden: 'ページ翻訳バーを隠しました。設定で再表示できます。',
   bilingualOn: 'このサイトの表示を対訳にしました。',
   replaceOn: 'このサイトの表示を置換にしました。',
   barLabel: '翻訳の進み具合',
@@ -87,7 +93,7 @@ export async function runFlow(input: {
   translate?: (source: string) => string;
 }): Promise<FlowResult> {
   const runtime = new SimRuntime(input.costs, input.translate);
-  const engine = new InBrowserEngine(runtime, {
+  const engine = new SakuttoTranslationEngine(runtime, {
     contextTokens: 2048,
   });
   const preferences: SessionPreferences = {

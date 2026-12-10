@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_PLAN_CONFIG, planWork } from '@/engine/text/plan';
-import { completionTokenBudget, estimateTokens } from '@/engine/text/tokens';
-import type { TranslateSegment } from '@/engine/types';
+import { DEFAULT_PLAN_CONFIG, planWork } from '@sakutto/core/engine/text/plan';
+import { completionTokenBudget, estimateTokens } from '@sakutto/core/engine/text/tokens';
+import type { TranslateSegment } from '@sakutto/core/engine/types';
 
 function segments(...texts: string[]): TranslateSegment[] {
   return texts.map((text, index) => ({ id: `s${String(index)}`, text }));
@@ -42,6 +42,21 @@ describe('translation planning', () => {
     expect(items).toHaveLength(1);
     expect(items[0]?.kind).toBe('batch');
     expect(items[0]).toMatchObject({ text: 'Sign in\nSettings\nLearn more' });
+  });
+
+  it('does not pack a piece the caller split deliberately', () => {
+    const pieces = [
+      { id: 'pdf-block#0', text: 'First piece.', noBatch: true },
+      { id: 'other-block', text: 'Between blocks.' },
+      { id: 'pdf-block#1', text: 'Second piece.', noBatch: true },
+    ];
+
+    const items = planWork(pieces);
+
+    expect(items.map((item) => item.kind)).toEqual(['single', 'single', 'single']);
+    expect(items[0]).toMatchObject({ segment: { id: 'pdf-block#0' } });
+    expect(items[1]).toMatchObject({ segment: { id: 'other-block' } });
+    expect(items[2]).toMatchObject({ segment: { id: 'pdf-block#1' } });
   });
 
   it('gives each paragraph-sized segment a prompt of its own', () => {
@@ -107,5 +122,54 @@ describe('translation planning', () => {
     expect(completionTokenBudget('hello')).toBe(32);
     expect(completionTokenBudget('こんにちは世界')).toBe(32);
     expect(completionTokenBudget('a'.repeat(200))).toBe(2 * estimateTokens('a'.repeat(200)) + 16);
+  });
+
+  it('leaves room to write every placeholder tag back', () => {
+    // A row of links: the tags are most of the text, and the model spells each one out.
+    const links = '<i1>new</i1> | <i2>past</i2> | <i3>comments</i3> | <i10>submit</i10>';
+    const tags = '<i1></i1><i2></i2><i3></i3><i10></i10>'.length;
+    expect(completionTokenBudget(links, 20)).toBe(20 * 2 + 16 + tags);
+    expect(completionTokenBudget(links)).toBeGreaterThanOrEqual(
+      Math.max(32, 2 * estimateTokens(links) + 16) + tags,
+    );
+    // Text that only looks like markup is not a placeholder and gets no extra room.
+    expect(completionTokenBudget('a < b, <b>bold</b>, <i>x</i>', 10)).toBe(10 * 2 + 16);
+  });
+
+  it('counts a token for every digit, which the model writes back one by one', () => {
+    // Seven lines like this one are the submission history of an arXiv page. The model keeps
+    // every number, and at a quarter token per character the budget was half of what it wrote.
+    const line = 'Mon, 12 Jun 2017 17:57:34 UTC (1,102 KB)';
+    const digits = [...line].filter((character) => /[0-9]/u.test(character)).length;
+    expect(digits).toBe(16);
+    expect(completionTokenBudget(line.repeat(7))).toBeGreaterThanOrEqual(7 * 2 * digits);
+    // Letters keep their weight: prose without numbers gets the budget it had.
+    expect(completionTokenBudget('a'.repeat(200))).toBe(2 * estimateTokens('a'.repeat(200)) + 16);
+    expect(completionTokenBudget('1'.repeat(200))).toBe(2 * 200 + 16);
+    expect(completionTokenBudget('.'.repeat(200))).toBe(2 * 100 + 16);
+  });
+
+  it('budgets byte-fallback-heavy flags and emoji so completions can finish', () => {
+    const england = '\u{1F3F4}\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F}';
+    const scotland = '\u{1F3F4}\u{E0067}\u{E0062}\u{E0073}\u{E0063}\u{E0074}\u{E007F}';
+    const family = '👨\u200D👩\u200D👧\u200D👦';
+    const fromEngland = `I am from England ${england} and I love tea.`;
+    const goEngland = `Go England! ${england}`;
+    const fromScotland = `I am from Scotland ${scotland}.`;
+    const familySentence = `The ${family} waved.`;
+    const mixed = `I am from England ${england} with my ${family}.`;
+    const bmpSymbols = '©®™♥☀✈⚠★';
+
+    expect(estimateTokens(england)).toBe(2);
+    expect(estimateTokens(scotland)).toBe(2);
+    expect(estimateTokens(family)).toBe(2);
+    expect(estimateTokens(bmpSymbols)).toBe(2);
+    expect(completionTokenBudget(fromEngland)).toBeGreaterThanOrEqual(80);
+    expect(completionTokenBudget(goEngland)).toBeGreaterThan(32);
+    expect(completionTokenBudget(fromScotland)).toBeGreaterThanOrEqual(80);
+    expect(completionTokenBudget(familySentence)).toBeGreaterThan(32);
+    expect(completionTokenBudget(mixed)).toBeGreaterThanOrEqual(80);
+    expect(completionTokenBudget(bmpSymbols)).toBeLessThan(completionTokenBudget(england));
+    expect(completionTokenBudget('★'.repeat(40))).toBeLessThan(200);
   });
 });

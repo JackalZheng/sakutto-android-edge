@@ -1,20 +1,83 @@
-import { EngineError, isEngineErrorCode, type EngineErrorCode } from '../errors';
-import { isModelId, type ModelId } from '../model/catalog';
-import { isTranslationChunk } from '../types';
+import { EngineError, isEngineErrorCode, type EngineErrorCode } from '@sakutto/core/engine/errors';
+import { isModelId, type ModelId } from '@sakutto/models/catalog';
+import { isOcrTier, type OcrTier } from '@sakutto/models/ocr-catalog';
+import type { AssetStatus } from '@sakutto/models/asset';
+import { isTranslationChunk } from '@sakutto/core/engine/types';
 import type {
   Formality,
   GlossaryEntry,
   TranslateOptions,
   TranslateSegment,
   TranslationChunk,
-} from '../types';
-import { isModelStatus, type ModelStatus } from '../../shared/engine-status';
-import { MAX_GLOSSARY_MESSAGE_ENTRIES, MAX_GLOSSARY_TEXT } from '../../shared/glossary';
-import { isTargetLanguage } from '../../shared/languages';
-import { isTierPreference, type TierPreference } from '../../shared/settings';
+} from '@sakutto/core/engine/types';
+import { isModelStatus, type EngineSource, type ModelStatus } from '../../shared/engine-status';
+import {
+  MAX_GLOSSARY_ENTRIES,
+  MAX_GLOSSARY_MESSAGE_ENTRIES,
+  MAX_GLOSSARY_TEXT,
+} from '@sakutto/core/shared/glossary';
+import { isTargetLanguage, type TargetLanguage } from '../../shared/languages';
+import {
+  isEngineSource,
+  isIdleMinutes,
+  isTierPreference,
+  type IdleMinutes,
+  type TierPreference,
+} from '../../shared/settings';
 
 export const ENGINE_HOST_PORT = 'sakutto:engine-host';
 export const TRANSLATION_PORT = 'sakutto:translate';
+/**
+ * A model-progress event that is not tied to one request. The host uses it to publish
+ * loading/loaded transitions so every open surface can refresh itself.
+ */
+export const MODEL_STATUS_PROGRESS_ID = 'sakutto:model-status';
+
+/**
+ * OCR is the only host operation with no streaming progress. A recognition that never posts a
+ * result (stalled WASM init, a lost port, a wedged session) must not leave the reader pending
+ * forever. Standard tier measures ~35.5 s/page on the committed real scan (2x render, maxSide 1600), so a
+ * bound below that aborts a healthy recognition before it can produce an overlay. Leave
+ * headroom for slower devices but keep a hard stop for a wedged WASM session.
+ */
+export const OCR_RECOGNITION_TIMEOUT_MS = 60_000;
+/** High tier measures ~214 s/page on the same scan with the larger detector/recognizer. */
+export const OCR_HIGH_RECOGNITION_TIMEOUT_MS = 240_000;
+/** The caller's bound must follow the tier it actually asked the host to run. */
+export function ocrRecognitionTimeoutMs(tier: OcrTier): number {
+  return tier === 'high' ? OCR_HIGH_RECOGNITION_TIMEOUT_MS : OCR_RECOGNITION_TIMEOUT_MS;
+}
+/**
+ * Local page/UI safety net for the tier actually requested. It sits above the matching host
+ * bound, so the typed host timeout arrives first; it only fires when the host timer is lost.
+ * Defaulting every page to the high-tier bound would leave a standard-tier scan 'reading' for
+ * about four minutes when that fallback is the only timer left.
+ */
+export function ocrPageTimeoutMs(tier: OcrTier): number {
+  return ocrRecognitionTimeoutMs(tier) + 2_000;
+}
+/** High-tier alias for callers that do not track the requested tier. */
+export const OCR_PAGE_TIMEOUT_MS = ocrPageTimeoutMs('high');
+/**
+ * A delete waits for the host's shared recognition queue, so its client bound has to outlast
+ * even a high-tier run that is only cancelled after the delete request arrives.
+ */
+export const OCR_DELETE_TIMEOUT_MS = OCR_PAGE_TIMEOUT_MS;
+
+export type OcrFailureCode = 'model-missing' | 'timeout' | 'failed';
+
+export interface OcrFailureResponse {
+  __ocrError: OcrFailureCode;
+}
+
+export function isOcrFailureResponse(value: unknown): value is OcrFailureResponse {
+  return (
+    isRecord(value) &&
+    (value.__ocrError === 'model-missing' ||
+      value.__ocrError === 'timeout' ||
+      value.__ocrError === 'failed')
+  );
+}
 
 export interface SerializedTranslateOptions {
   src?: string;
@@ -24,6 +87,8 @@ export interface SerializedTranslateOptions {
   context?: string;
   priority: number;
   eager?: boolean;
+  preempt?: boolean;
+  bypassCache?: boolean;
 }
 
 export function serializeTranslateOptions(options: TranslateOptions): SerializedTranslateOptions {
@@ -37,6 +102,8 @@ export function serializeTranslateOptions(options: TranslateOptions): Serialized
       : {}),
     ...(options.context !== undefined ? { context: options.context } : {}),
     ...(options.eager ? { eager: true } : {}),
+    ...(options.preempt ? { preempt: true } : {}),
+    ...(options.bypassCache ? { bypassCache: true } : {}),
   };
 }
 
@@ -53,6 +120,8 @@ export function deserializeTranslateOptions(
     ...(serialized.glossary ? { glossary: serialized.glossary } : {}),
     ...(serialized.context !== undefined ? { context: serialized.context } : {}),
     ...(serialized.eager ? { eager: true } : {}),
+    ...(serialized.preempt ? { preempt: true } : {}),
+    ...(serialized.bypassCache ? { bypassCache: true } : {}),
   };
 }
 
@@ -97,11 +166,15 @@ export interface ModelDownloadRequest {
   type: 'model-download';
   requestId: string;
   modelId: ModelId;
+  /** Re-attach to an already running, non-aborted download without starting a new one. */
+  attachOnly?: boolean;
 }
 
 export interface ModelCancelRequest {
   type: 'model-cancel';
   requestId: string;
+  /** Cancel the model operation even when its request ID lived in an earlier worker. */
+  modelId?: ModelId;
 }
 
 export interface ModelDeleteRequest {
@@ -127,6 +200,44 @@ export interface ModelStatusRequest {
   modelId: ModelId;
 }
 
+export interface OcrImagePayload {
+  width: number;
+  height: number;
+  /** Base64-encoded RGBA bytes, row-major with no stride. */
+  data: string;
+}
+
+export interface OcrRecognizeRequest {
+  type: 'ocr-recognize';
+  requestId: string;
+  tier: OcrTier;
+  image: OcrImagePayload;
+}
+
+export interface OcrCancelRequest {
+  type: 'ocr-cancel';
+  /** Request id of the recognition or model download to abort. */
+  requestId: string;
+}
+
+export interface OcrStatusRequest {
+  type: 'ocr-status';
+  requestId: string;
+  tier: OcrTier;
+}
+
+export interface OcrDownloadRequest {
+  type: 'ocr-download';
+  requestId: string;
+  tier: OcrTier;
+}
+
+export interface OcrDeleteRequest {
+  type: 'ocr-delete';
+  requestId: string;
+  tier: OcrTier;
+}
+
 export interface CacheClearRequest {
   type: 'cache-clear';
   requestId: string;
@@ -138,8 +249,70 @@ export interface TierSetRequest {
   tier: TierPreference;
 }
 
+export interface LocalServerHostConfig {
+  url: string;
+  model: string;
+  apiKey: string;
+  timeoutMs: number;
+  allowRemote: boolean;
+  parallel: number;
+}
+
+export interface SourceSetRequest {
+  type: 'source-set';
+  requestId: string;
+  engineSource: EngineSource;
+  localServer: LocalServerHostConfig;
+}
+
 export interface BenchmarkRequest {
   type: 'benchmark';
+  requestId: string;
+}
+
+/**
+ * The service worker's copy of `selectedModelId`. Chrome's offscreen document cannot
+ * read `chrome.storage`, so the worker sends the saved choice whenever it opens a port.
+ */
+export interface ModelSetRequest {
+  type: 'model-set';
+  requestId: string;
+  modelId: ModelId;
+}
+
+/**
+ * Settings the offscreen document otherwise reads from storage: idle unload, the
+ * performance tier, and the inputs for cache prewarm. Pushed with `model-set`.
+ */
+export interface RuntimeSetRequest {
+  type: 'runtime-set';
+  requestId: string;
+  idleMinutes: IdleMinutes;
+  tier: TierPreference;
+  targetLanguage: TargetLanguage;
+  form: Formality;
+  glossary: GlossaryEntry[];
+  consented: boolean;
+}
+
+export interface FolderReloadRequest {
+  type: 'folder-reload';
+  requestId: string;
+}
+
+export interface FolderDeleteOpfsRequest {
+  type: 'folder-delete-opfs';
+  requestId: string;
+  modelId: ModelId;
+}
+
+export interface FolderAdoptRequest {
+  type: 'folder-adopt';
+  requestId: string;
+}
+
+export interface FolderToBrowserRequest {
+  type: 'folder-to-browser';
   requestId: string;
 }
 
@@ -154,9 +327,21 @@ export type EngineHostRequest =
   | ModelUseRequest
   | ModelWarmRequest
   | ModelStatusRequest
+  | OcrRecognizeRequest
+  | OcrCancelRequest
+  | OcrStatusRequest
+  | OcrDownloadRequest
+  | OcrDeleteRequest
   | CacheClearRequest
   | TierSetRequest
-  | BenchmarkRequest;
+  | SourceSetRequest
+  | BenchmarkRequest
+  | ModelSetRequest
+  | RuntimeSetRequest
+  | FolderReloadRequest
+  | FolderDeleteOpfsRequest
+  | FolderAdoptRequest
+  | FolderToBrowserRequest;
 
 export interface ChunkEvent {
   type: 'chunk';
@@ -181,6 +366,12 @@ export interface ModelProgressEvent {
   status: ModelStatus;
 }
 
+export interface OcrProgressEvent {
+  type: 'ocr-progress';
+  requestId: string;
+  status: AssetStatus<OcrTier>;
+}
+
 export interface ResponseEvent {
   type: 'response';
   requestId: string;
@@ -195,8 +386,26 @@ export interface ResponseErrorEvent {
   error: EngineErrorPayload;
 }
 
+/**
+ * The host picked a model (an explicit Use, or a fallback because the saved one is
+ * not on disk) and cannot write `chrome.storage` itself. The service worker saves it.
+ * Posted on the engine port, ahead of the response for the request that caused it,
+ * so the save finishes before that request resolves.
+ */
+export interface ModelPersistEvent {
+  type: 'model-persist';
+  modelId: ModelId;
+}
+
 export type EngineHostMessage =
-  ChunkEvent | DoneEvent | ErrorEvent | ModelProgressEvent | ResponseEvent | ResponseErrorEvent;
+  | ChunkEvent
+  | DoneEvent
+  | ErrorEvent
+  | ModelProgressEvent
+  | OcrProgressEvent
+  | ResponseEvent
+  | ResponseErrorEvent
+  | ModelPersistEvent;
 
 export interface TranslationStartRequest {
   type: 'start';
@@ -207,6 +416,11 @@ export interface TranslationStartRequest {
 
 export interface TranslationCancelRequest {
   type: 'cancel';
+  requestId: string;
+}
+
+export interface TranslationPingRequest {
+  type: 'ping';
   requestId: string;
 }
 
@@ -227,11 +441,19 @@ export interface TranslationErrorEvent {
   error: EngineErrorPayload;
 }
 
-export type TranslationClientMessage = TranslationStartRequest | TranslationCancelRequest;
+export interface TranslationPongEvent {
+  type: 'pong';
+  requestId: string;
+}
+
+export type TranslationClientMessage =
+  TranslationStartRequest | TranslationCancelRequest | TranslationPingRequest;
 
 export type TranslationServerMessage =
-  TranslationChunkEvent | TranslationDoneEvent | TranslationErrorEvent;
+  TranslationChunkEvent | TranslationDoneEvent | TranslationErrorEvent | TranslationPongEvent;
 
+export const MAX_OCR_PIXELS = 16_777_216;
+export const MAX_OCR_DIMENSION = 16_384;
 const MAX_SEGMENTS = 2000;
 const MAX_SEGMENT_ID = 200;
 /**
@@ -244,7 +466,8 @@ const MAX_SEGMENT_ID = 200;
 export const MAX_SEGMENT_TEXT = 100_000;
 const MAX_CONTEXT_TEXT = 20_000;
 const MAX_LANGUAGE_TAG = 35;
-const MAX_PRIORITY = 100;
+/** Offscreen translate requests outside ± this value are dropped. */
+export const MAX_PRIORITY = 100;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -254,10 +477,13 @@ function isBoundedText(value: unknown, maximum: number): value is string {
   return typeof value === 'string' && value.length <= maximum;
 }
 
-function isGlossary(value: unknown): value is GlossaryEntry[] {
+function isGlossary(
+  value: unknown,
+  maximum = MAX_GLOSSARY_MESSAGE_ENTRIES,
+): value is GlossaryEntry[] {
   return (
     Array.isArray(value) &&
-    value.length <= MAX_GLOSSARY_MESSAGE_ENTRIES &&
+    value.length <= maximum &&
     value.every(
       (entry) =>
         isRecord(entry) &&
@@ -277,7 +503,23 @@ export function isSerializedTranslateOptions(value: unknown): value is Serialize
   if (value.context !== undefined && !isBoundedText(value.context, MAX_CONTEXT_TEXT)) return false;
   if (value.glossary !== undefined && !isGlossary(value.glossary)) return false;
   if (value.eager !== undefined && typeof value.eager !== 'boolean') return false;
+  if (value.preempt !== undefined && typeof value.preempt !== 'boolean') return false;
+  if (value.bypassCache !== undefined && typeof value.bypassCache !== 'boolean') return false;
   return true;
+}
+
+function isLocalServerHostConfig(value: unknown): value is LocalServerHostConfig {
+  return (
+    isRecord(value) &&
+    typeof value.url === 'string' &&
+    typeof value.model === 'string' &&
+    typeof value.apiKey === 'string' &&
+    typeof value.timeoutMs === 'number' &&
+    Number.isFinite(value.timeoutMs) &&
+    typeof value.allowRemote === 'boolean' &&
+    typeof value.parallel === 'number' &&
+    Number.isFinite(value.parallel)
+  );
 }
 
 function isRequestId(value: Record<string, unknown>): boolean {
@@ -298,6 +540,53 @@ function isSegments(value: unknown): value is TranslateSegment[] {
   );
 }
 
+function isOcrImagePayload(value: unknown): value is OcrImagePayload {
+  if (!isRecord(value)) return false;
+  if (!Number.isSafeInteger(value.width) || !Number.isSafeInteger(value.height)) return false;
+  const width = value.width as number;
+  const height = value.height as number;
+  if (width < 1 || height < 1 || width > MAX_OCR_DIMENSION || height > MAX_OCR_DIMENSION) {
+    return false;
+  }
+  const pixels = width * height;
+  if (pixels > MAX_OCR_PIXELS || typeof value.data !== 'string') return false;
+  const bytes = pixels * 4;
+  const expectedLength = Math.ceil(bytes / 3) * 4;
+  return (
+    value.data.length === expectedLength &&
+    /^[A-Za-z0-9+/]*={0,2}$/u.test(value.data) &&
+    !value.data.slice(0, -2).includes('=')
+  );
+}
+
+function isAssetStatus(value: unknown): value is AssetStatus<OcrTier> {
+  if (!isRecord(value) || !isOcrTier(value.id)) return false;
+  if (
+    typeof value.state !== 'string' ||
+    ![
+      'absent',
+      'partial',
+      'downloading',
+      'verifying',
+      'ready',
+      'loading',
+      'loaded',
+      'error',
+    ].includes(value.state)
+  ) {
+    return false;
+  }
+  return (
+    typeof value.received === 'number' &&
+    Number.isFinite(value.received) &&
+    typeof value.total === 'number' &&
+    Number.isFinite(value.total) &&
+    typeof value.progress === 'number' &&
+    Number.isFinite(value.progress) &&
+    (value.error === undefined || typeof value.error === 'string')
+  );
+}
+
 export function isEngineHostRequest(value: unknown): value is EngineHostRequest {
   if (!isRecord(value) || !isRequestId(value)) return false;
 
@@ -307,19 +596,50 @@ export function isEngineHostRequest(value: unknown): value is EngineHostRequest 
     case 'status':
     case 'ping':
     case 'cancel':
-    case 'model-cancel':
+    case 'ocr-cancel':
     case 'model-warm':
       return true;
+    case 'model-cancel':
+      return value.modelId === undefined || isModelId(value.modelId);
     case 'model-download':
+      return (
+        isModelId(value.modelId) &&
+        (value.attachOnly === undefined || typeof value.attachOnly === 'boolean')
+      );
     case 'model-delete':
     case 'model-use':
     case 'model-status':
       return isModelId(value.modelId);
+    case 'ocr-recognize':
+      return isOcrTier(value.tier) && isOcrImagePayload(value.image);
+    case 'ocr-status':
+    case 'ocr-download':
+    case 'ocr-delete':
+      return isOcrTier(value.tier);
     case 'cache-clear':
     case 'benchmark':
       return true;
     case 'tier-set':
       return isTierPreference(value.tier);
+    case 'source-set':
+      return isEngineSource(value.engineSource) && isLocalServerHostConfig(value.localServer);
+    case 'model-set':
+      return isModelId(value.modelId);
+    case 'folder-reload':
+    case 'folder-adopt':
+    case 'folder-to-browser':
+      return true;
+    case 'folder-delete-opfs':
+      return isModelId(value.modelId);
+    case 'runtime-set':
+      return (
+        isIdleMinutes(value.idleMinutes) &&
+        isTierPreference(value.tier) &&
+        isTargetLanguage(value.targetLanguage) &&
+        (value.form === 'polite' || value.form === 'plain') &&
+        isGlossary(value.glossary, MAX_GLOSSARY_ENTRIES) &&
+        typeof value.consented === 'boolean'
+      );
     default:
       return false;
   }
@@ -339,12 +659,18 @@ export function isTranslationCancelRequest(value: unknown): value is Translation
   return isRecord(value) && value.type === 'cancel' && isRequestId(value);
 }
 
+export function isTranslationPingRequest(value: unknown): value is TranslationPingRequest {
+  return isRecord(value) && value.type === 'ping' && isRequestId(value);
+}
+
 function isErrorPayload(value: unknown): value is EngineErrorPayload {
   return isRecord(value) && isEngineErrorCode(value.code) && typeof value.message === 'string';
 }
 
 export function isEngineHostMessage(value: unknown): value is EngineHostMessage {
-  if (!isRecord(value) || !isRequestId(value)) return false;
+  if (!isRecord(value)) return false;
+  if (value.type === 'model-persist') return isModelId(value.modelId);
+  if (!isRequestId(value)) return false;
 
   switch (value.type) {
     case 'chunk':
@@ -355,6 +681,8 @@ export function isEngineHostMessage(value: unknown): value is EngineHostMessage 
       return isErrorPayload(value.error);
     case 'model-progress':
       return isModelStatus(value.status);
+    case 'ocr-progress':
+      return isAssetStatus(value.status);
     case 'response':
       return (
         typeof value.ok === 'boolean' && (value.ok ? 'value' in value : isErrorPayload(value.error))
@@ -371,6 +699,7 @@ export function isTranslationServerMessage(value: unknown): value is Translation
     case 'chunk':
       return isTranslationChunk(value.chunk);
     case 'done':
+    case 'pong':
       return true;
     case 'error':
       return isErrorPayload(value.error);

@@ -5,10 +5,10 @@ import {
   selectionForTier,
   type BackendProbe,
   type BackendSelection,
-} from './in-browser/backend';
+} from '@sakutto/core/engine/in-browser/backend';
 import { composeWebGpuDebugString, type WebGpuDebugProfile } from '@/shared/gpu-diagnostic';
 import { ADRENO_PROFILE_SPECS } from '@/shared/adreno-profiles';
-import { MODEL_LIST } from './model/catalog';
+import { MODEL_LIST } from '@sakutto/models/catalog';
 import {
   formatWorkloadRuns,
   formatWorkloadTable,

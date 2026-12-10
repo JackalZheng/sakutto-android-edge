@@ -4,10 +4,10 @@ import {
   resolveSelection,
   selectBackend,
   type BackendSelection,
-} from '@/engine/in-browser/backend';
+} from '@sakutto/core/engine/in-browser/backend';
 import { LazyInBrowserEngine } from '@/engine/in-browser/lazy-engine';
 import { looksLikeBrokenTranslation } from '@/engine/text/garbage';
-import type { TranslateOptions } from '@/engine/types';
+import type { TranslateOptions } from '@sakutto/core/engine/types';
 import { collectChunks, FakeRuntime } from './support/fakes';
 
 const PARAGRAPH =

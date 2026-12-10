@@ -1,7 +1,11 @@
 name: PR path labels
 
+# GitHub now blocks `pull_request_target` on public repositories unless an Actions event policy
+# allows it, so the run ended in startup_failure before any job started. `pull_request` needs no
+# policy. Its token can only write labels on pull requests from this repository's own branches,
+# so fork and Dependabot pull requests (read-only token) are skipped instead of failing.
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, synchronize, reopened]
 
 concurrency:
@@ -14,11 +18,11 @@ permissions:
 
 jobs:
   label:
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      # No checkout: pull_request_target must not run untrusted PR code.
-      # actions/labeler reads .github/labeler.yml from the base branch via the API.
+      # No checkout: actions/labeler reads .github/labeler.yml and the changed files via the API.
       - uses: actions/labeler@v7
         with:
           configuration-path: .github/labeler.yml

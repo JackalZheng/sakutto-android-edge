@@ -1,0 +1,154 @@
+Upstream Sakutto wllama patch 0015-webgpu-wave64-vendor-gate.patch (jammaru/sakutto @4132e4b), ported onto our
+llama.cpp pin d7d1b632 and our patches 0001-0026 for Sakutto for Android Edge 1.4.0.
+Adreno/Qualcomm defaults from our patches keep precedence.
+
+diff --git a/llama.cpp/ggml/include/ggml-webgpu.h b/llama.cpp/ggml/include/ggml-webgpu.h
+index 65b8ed9..23fe91d 100644
+--- a/llama.cpp/ggml/include/ggml-webgpu.h
++++ b/llama.cpp/ggml/include/ggml-webgpu.h
+@@ -14,6 +14,11 @@ GGML_BACKEND_API ggml_backend_t ggml_backend_webgpu_init(void);
+ 
+ GGML_BACKEND_API ggml_backend_reg_t ggml_backend_webgpu_reg(void);
+ 
++// True when dev is this backend's device and its adapter is AMD/ATI hardware.
++// The backend argmax of llama_set_argmax_only() stays off that hardware, which
++// reads the logits back and scans them on the CPU; other output devices are unaffected.
++GGML_BACKEND_API bool ggml_backend_webgpu_dev_is_amd(ggml_backend_dev_t dev);
++
+ #ifdef  __cplusplus
+ }
+ #endif
+diff --git a/llama.cpp/ggml/src/ggml-webgpu/ggml-webgpu-shader-lib.hpp b/llama.cpp/ggml/src/ggml-webgpu/ggml-webgpu-shader-lib.hpp
+index 0a6712a..3c8bcae 100644
+--- a/llama.cpp/ggml/src/ggml-webgpu/ggml-webgpu-shader-lib.hpp
++++ b/llama.cpp/ggml/src/ggml-webgpu/ggml-webgpu-shader-lib.hpp
+@@ -111,6 +111,27 @@ inline bool ggml_webgpu_tensor_equal(const ggml_tensor * a, const ggml_tensor *
+     return a->buffer == b->buffer && ggml_webgpu_tensor_addr(a) == ggml_webgpu_tensor_addr(b);
+ }
+ 
++// True when the adapter is AMD/ATI hardware: an "amd"/"ati" vendor string
++// (case-insensitive), or an architecture Dawn reports as "gcn-*", "rdna-*", "gfx*".
++// Wave64 subgroup ops on that hardware have miscompiled before, so the safe
++// kernels of the v1.3.0 build stay on it; every other vendor keeps the fast paths.
++inline bool ggml_webgpu_adapter_is_amd(const std::string & vendor, const std::string & architecture) {
++    std::string v;
++    v.reserve(vendor.size());
++    for (const char c : vendor) {
++        v.push_back(c >= 'A' && c <= 'Z' ? (char) (c - 'A' + 'a') : c);
++    }
++    if (v == "amd" || v == "ati") {
++        return true;
++    }
++    std::string a;
++    a.reserve(architecture.size());
++    for (const char c : architecture) {
++        a.push_back(c >= 'A' && c <= 'Z' ? (char) (c - 'A' + 'a') : c);
++    }
++    return a.rfind("gcn-", 0) == 0 || a.rfind("rdna-", 0) == 0 || a.rfind("gfx", 0) == 0;
++}
++
+ struct ggml_webgpu_shader_lib_context {
+     ggml_tensor * src0;
+     ggml_tensor * src1;
+diff --git a/llama.cpp/ggml/src/ggml-webgpu/ggml-webgpu.cpp b/llama.cpp/ggml/src/ggml-webgpu/ggml-webgpu.cpp
+index a31fffc..ff0fad5 100644
+--- a/llama.cpp/ggml/src/ggml-webgpu/ggml-webgpu.cpp
++++ b/llama.cpp/ggml/src/ggml-webgpu/ggml-webgpu.cpp
+@@ -246,6 +246,7 @@ struct webgpu_global_context_struct {
+     webgpu_pipeline set_tensor_n_pipeline;
+ 
+     std::string vendor;
++    std::string architecture;
+ 
+     // Route every MUL_MAT through the tiled matrix shader instead of the mat-vec shader
+     // (n <= GGML_WEBGPU_MUL_MAT_VEC_MAX_ROWS). Set by the Sakutto debug profiles "no-matvec"
+@@ -5228,6 +5229,22 @@ static const char * ggml_backend_webgpu_device_get_description(ggml_backend_dev_
+     return ctx->device_desc.c_str();
+ }
+ 
++// True for this backend's device when its adapter is AMD/ATI hardware, which
++// ggml_webgpu_adapter_is_amd() recognizes. The safe kernels of the v1.3.0 build
++// stay on that hardware; every other vendor keeps the fast paths.
++bool ggml_backend_webgpu_dev_is_amd(ggml_backend_dev_t dev) {
++    if (dev == nullptr || dev->iface.get_name == nullptr || dev->context == nullptr) {
++        return false;
++    }
++    const char * name = dev->iface.get_name(dev);
++    if (name == nullptr || std::string(name) != GGML_WEBGPU_NAME) {
++        return false;
++    }
++    ggml_backend_webgpu_device_context * ctx = static_cast<ggml_backend_webgpu_device_context *>(dev->context);
++    return ctx->webgpu_global_ctx != nullptr &&
++           ggml_webgpu_adapter_is_amd(ctx->webgpu_global_ctx->vendor, ctx->webgpu_global_ctx->architecture);
++}
++
+ static void ggml_backend_webgpu_device_get_memory(ggml_backend_dev_t dev, size_t * free, size_t * total) {
+     ggml_backend_webgpu_device_context * ctx = static_cast<ggml_backend_webgpu_device_context *>(dev->context);
+     // TODO: for now, return maxBufferSize as both free and total memory
+@@ -5818,6 +5835,18 @@ static bool ggml_webgpu_correctness_probe(ggml_backend_webgpu_reg_context * ctx)
+ 
+     caps.subgroup_size = caps.supports_subgroups ? subgroup_size : 0;
+ 
++    // The width gate below turns vec off only through the probed subgroup size. A Dawn
++    // D3D12 path on GCN can probe 32 while the hardware runs wave64, and the vec kernel's
++    // variable-delta subgroupShuffleDown is the pattern that has miscompiled there.
++    // AMD/ATI adapters decode with the tile shader, as in 0009; every other vendor,
++    // NVIDIA, Apple, Intel, and unknown ones included, keeps the measured fast paths.
++    if (ggml_webgpu_adapter_is_amd(ctx->webgpu_global_ctx->vendor, ctx->webgpu_global_ctx->architecture)) {
++        caps.flash_attn_vec        = false;
++        caps.wide_subgroup_shuffle = false;
++        GGML_LOG_INFO("ggml_webgpu: adapter vendor %s: vec flash-attn off (wave64), tile shader only\n",
++                      ctx->webgpu_global_ctx->vendor.c_str());
++    }
++
+     uint32_t f16_sum = 0;
+     if (!ggml_webgpu_run_u32_probe(ctx, ggml_webgpu_probe_f16_sum_wgsl(), "correctness_f16_sum", &f16_sum) ||
+         f16_sum != GGML_WEBGPU_PROBE_F16_SUM) {
+@@ -5880,10 +5909,10 @@ static bool ggml_webgpu_correctness_probe(ggml_backend_webgpu_reg_context * ctx)
+     const double ms = 0;
+ #endif
+     GGML_LOG_INFO(
+-        "ggml_webgpu: correctness probe: ok subgroups=%s subgroup_size=%u add=%u ms=%.1f f16=%u matmul=%u sgadd=%u "
+-        "wide_shuffle=%s vec=%s\n",
+-        caps.supports_subgroups ? "true" : "false", subgroup_size, add_sum, ms, f16_sum, f16_matmul, sg_add,
+-        wide_shuffle, vec);
++        "ggml_webgpu: correctness probe: ok vendor=%s subgroups=%s subgroup_size=%u add=%u ms=%.1f f16=%u matmul=%u "
++        "sgadd=%u wide_shuffle=%s vec=%s\n",
++        ctx->webgpu_global_ctx->vendor.c_str(), caps.supports_subgroups ? "true" : "false", subgroup_size, add_sum,
++        ms, f16_sum, f16_matmul, sg_add, wide_shuffle, vec);
+     return true;
+ }
+ 
+@@ -5911,6 +5940,7 @@ static void create_webgpu_device(ggml_backend_webgpu_reg_context * ctx) {
+     ctx->webgpu_global_ctx->command_submit_batch_size = ggml_backend_webgpu_get_command_submit_batch_size();
+     ctx->webgpu_global_ctx->max_inflight_batches      = ggml_backend_webgpu_get_max_inflight_batches();
+     ctx->webgpu_global_ctx->vendor                    = info.vendor;
++    ctx->webgpu_global_ctx->architecture              = info.architecture;
+     ctx->webgpu_global_ctx->capabilities.supports_subgroups =
+         ctx->webgpu_global_ctx->adapter.HasFeature(wgpu::FeatureName::Subgroups);
+     // for dot4I8packed
+diff --git a/llama.cpp/src/llama-context.cpp b/llama.cpp/src/llama-context.cpp
+index ee561f8..36ca2f3 100644
+--- a/llama.cpp/src/llama-context.cpp
++++ b/llama.cpp/src/llama-context.cpp
+@@ -1,6 +1,7 @@
+ #include "llama-context.h"
+ 
+ #include "ggml.h"
++#include "ggml-webgpu.h"
+ #include "llama-arch.h"
+ #include "llama-graph.h"
+ #include "llama-impl.h"
+@@ -1906,8 +1907,11 @@ llm_graph_result * llama_context::process_ubatch(const llama_ubatch & ubatch, ll
+         // The caller wants the largest logit of each row, which the backend can find itself. On the
+         // CPU the logits are in host memory already and there is no read to save, so the caller
+         // scans them as before.
++        // The GPU argmax stays off AMD/ATI WebGPU adapters, whose wave64 subgroup ops are
++        // the miscompiled pattern; they keep the logits readback and the CPU scan, as before 0012.
+         if (argmax_only && n_outputs > 0 && res->get_logits() != nullptr &&
+-            ggml_backend_dev_type(model.dev_output()) != GGML_BACKEND_DEVICE_TYPE_CPU) {
++            ggml_backend_dev_type(model.dev_output()) != GGML_BACKEND_DEVICE_TYPE_CPU &&
++            !ggml_backend_webgpu_dev_is_amd(model.dev_output())) {
+             res->t_argmax = ggml_argmax(res->get_ctx(), res->get_logits());
+             ggml_set_output(res->t_argmax);
+             ggml_build_forward_expand(gf, res->t_argmax);

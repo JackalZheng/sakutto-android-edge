@@ -1,12 +1,20 @@
+import { FOLDER_PERMISSION_ERROR } from '@/engine/model/folder-permission';
 import { hasBuiltInTranslatorUi } from '@/shared/browser';
-import type { EngineStatus } from '@/shared/engine-status';
+import { modelCanTranslate, type EngineStatus } from '@/shared/engine-status';
 import type { MessageKey } from '@/shared/i18n';
-import { isChromeOnlyLanguage } from '@/shared/languages';
+import { isChromeOnlyLanguage, isPlamoOnlyTarget } from '@/shared/languages';
 import { formatByteSize } from './format';
 
 export interface RuntimeLabel {
   key: MessageKey;
   substitutions?: string[];
+}
+
+function gpuFallbackLabel(reason: EngineStatus['gpuFallbackReason']): MessageKey {
+  if (reason === 'output') return 'runtimePlamoGpuFallbackOutput';
+  if (reason === 'device') return 'runtimePlamoGpuFallbackDevice';
+  if (reason === 'adapter') return 'runtimePlamoGpuFallbackAdapter';
+  return 'runtimePlamoGpuFallback';
 }
 
 export function runtimeLabel(input: {
@@ -16,6 +24,8 @@ export function runtimeLabel(input: {
 }): RuntimeLabel {
   const { status, pageSimple, targetLanguage } = input;
   if (!status) return { key: 'runtimeChecking' };
+
+  if (status.engineSource === 'local-server') return { key: 'runtimeLocalServer' };
 
   const state = status.model.state;
   if (state === 'downloading') {
@@ -34,15 +44,30 @@ export function runtimeLabel(input: {
 
   // Only a pair the model cannot translate at all is handled by Chrome, and that engine
   // is the page's real translator rather than a stand-in for a warming model.
-  if (hasBuiltInTranslatorUi() && (isChromeOnlyLanguage(targetLanguage) || pageSimple)) {
+  if (
+    hasBuiltInTranslatorUi() &&
+    !isPlamoOnlyTarget(targetLanguage) &&
+    (isChromeOnlyLanguage(targetLanguage) || pageSimple)
+  ) {
     return { key: 'runtimeChrome' };
   }
 
-  if (status.plamoReady) {
+  // A verified file can answer even before the runtime reports `loaded`: the first request
+  // loads it. Do not let a stale `plamoReady` flag keep the popup on "waiting".
+  if (status.plamoReady || modelCanTranslate(status.model)) {
     if (status.backend === 'webgpu') return { key: 'runtimePlamoGpu' };
-    return { key: status.gpuFallback === true ? 'runtimePlamoGpuFallback' : 'runtimePlamoCpu' };
+    return {
+      key:
+        status.gpuFallback === true
+          ? gpuFallbackLabel(status.gpuFallbackReason)
+          : 'runtimePlamoCpu',
+    };
   }
 
-  if (state === 'error') return { key: 'runtimeError' };
+  // A missing folder grant has its own restore card. Do not also say the model
+  // failed to load — the GGUF is typically still on disk.
+  if (state === 'error' && status.model.error !== FOLDER_PERMISSION_ERROR) {
+    return { key: 'runtimeError' };
+  }
   return { key: 'runtimeWaiting' };
 }

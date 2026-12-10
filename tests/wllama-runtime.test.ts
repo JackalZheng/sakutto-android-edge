@@ -1,13 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { selectBackend } from '@/engine/in-browser/backend';
+import { selectBackend } from '@sakutto/core/engine/in-browser/backend';
 import {
+  WEBGPU_LOAD_TIMEOUT_MS,
+  WEBGPU_PROBE_CACHE_TTL_MS,
+  clearCachedWebGpuProbe,
   createWllamaRuntime,
   gpuEvidence,
   isGarbledOutputFailure,
   isRuntimeDead,
   setRuntimeLogListener,
 } from '@/engine/in-browser/runtime';
-import type { WllamaLogger } from '@/engine/wllama/module';
+import { isWebGpuValidationAbort, loadWllamaRuntime } from '@sakutto/runtime-wllama/runtime';
+import { createWllama } from '@/engine/wllama';
+import type { WllamaLogger } from '@sakutto/runtime-wllama/module';
 
 const native = vi.hoisted(() => ({
   log: [] as string[],
@@ -20,7 +25,7 @@ const native = vi.hoisted(() => ({
 vi.mock('@/engine/wllama', () => ({
   createWllama: vi.fn(async (options: { logger: WllamaLogger }) => ({
     loadModel: vi.fn(async (...args: unknown[]) => {
-      native.loadModel(...args);
+      await native.loadModel(...args);
       native.logger = options.logger;
       for (const line of native.log) options.logger.log(line);
     }),
@@ -40,7 +45,7 @@ const cpu = selectBackend({ webgpu: false, hardwareConcurrency: 8 });
 
 beforeEach(() => {
   native.log = [];
-  native.loadModel.mockClear();
+  native.loadModel.mockReset();
   native.exit.mockClear();
 });
 
@@ -112,6 +117,26 @@ describe('wllama runtime load', () => {
     );
   });
 
+  it('gives up a WebGPU load that never settles and terminates the worker', async () => {
+    vi.useFakeTimers();
+    try {
+      native.loadModel.mockImplementation(() => new Promise<never>(() => undefined));
+
+      const pending = createWllamaRuntime(new Blob(), gpu);
+      const rejection = expect(pending).rejects.toMatchObject({
+        code: 'gpu-unavailable',
+        detail: expect.stringContaining('timed out'),
+      });
+      await vi.advanceTimersByTimeAsync(0);
+      await vi.advanceTimersByTimeAsync(WEBGPU_LOAD_TIMEOUT_MS);
+      await rejection;
+
+      expect(native.exit).toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('asks for one thread when SharedArrayBuffer is unavailable', async () => {
     const isolated = selectBackend({
       webgpu: false,
@@ -159,13 +184,23 @@ describe('wllama runtime load', () => {
     expect(runtime.parallel).toBe(params['n_parallel']);
   });
 
-  it('leaves the single CPU sequence on one shared KV cache', async () => {
+  it('leaves a single-slot CPU sequence without continuous batching and enables it on multi-slot CPU', async () => {
     native.log = ['load_tensors: offloaded 0/29 layers to GPU'];
-    await createWllamaRuntime(new Blob(), cpu);
+    const singleCpu = selectBackend({
+      webgpu: false,
+      hardwareConcurrency: 1,
+      sharedMemory: false,
+    });
+    await createWllamaRuntime(new Blob(), singleCpu);
 
-    const params = native.loadModel.mock.calls[0]?.[1] as Record<string, unknown>;
-    expect(params).not.toHaveProperty('kv_unified');
-    expect(params).not.toHaveProperty('cont_batching');
+    const singleParams = native.loadModel.mock.calls[0]?.[1] as Record<string, unknown>;
+    expect(singleParams).not.toHaveProperty('kv_unified');
+    expect(singleParams).not.toHaveProperty('cont_batching');
+
+    native.loadModel.mockClear();
+    await createWllamaRuntime(new Blob(), { ...cpu, nParallel: 4, nCtx: 4096 });
+    const multiParams = native.loadModel.mock.calls[0]?.[1] as Record<string, unknown>;
+    expect(multiParams['cont_batching']).toBe(true);
   });
 
   it('rejects a WebGPU load whose correctness probe failed after device ready', async () => {
@@ -213,7 +248,7 @@ describe('wllama runtime load', () => {
     native.log = ['load_tensors: offloaded 0/29 layers to GPU'];
     await expect(createWllamaRuntime(new Blob(), cpu)).resolves.toMatchObject({
       backend: 'cpu-wasm',
-      parallel: 1,
+      parallel: 4,
     });
 
     native.log = [];
@@ -232,6 +267,24 @@ describe('a dead WASM runtime', () => {
     expect(isRuntimeDead('RuntimeError: Aborted()')).toBe(true);
     expect(isRuntimeDead(new Error('request exceeds the available context size'))).toBe(false);
     expect(isRuntimeDead(undefined)).toBe(false);
+  });
+
+  it('tells a WebGPU validation abort from a lost device', () => {
+    expect(
+      isWebGpuValidationAbort([
+        'ggml_webgpu: Device error! Reason: 2, Message: Writable storage buffer binding aliasing found between [BindGroup "quantize_q8_q4_K_sg_reduce"]',
+      ]),
+    ).toBe(true);
+    expect(
+      isWebGpuValidationAbort([
+        '[Invalid CommandBuffer] is invalid due to a previous error. - While calling [Queue].Submit',
+      ]),
+    ).toBe(true);
+    expect(
+      isWebGpuValidationAbort(['ggml_webgpu: Device error! Reason: 3, Message: out of memory']),
+    ).toBe(false);
+    expect(isWebGpuValidationAbort(['ggml_webgpu: device lost'])).toBe(false);
+    expect(isWebGpuValidationAbort([])).toBe(false);
   });
 });
 
@@ -296,5 +349,69 @@ describe('debug harness perf hooks', () => {
     setRuntimeLogListener(null);
     native.logger?.log('SAKUTTO_GPUSTAT g=2 n=1');
     expect(seen).toEqual(['SAKUTTO_GPUSTAT g=1 n=1']);
+  });
+});
+
+describe('WebGPU probe cache scoping and expiry', () => {
+  it('reuses a fresh probe token for the same adapter and invalidates on adapter change or TTL expiry', async () => {
+    const store = new Map<string, string>();
+    const prevStorage = globalThis.localStorage;
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      value: {
+        getItem: (key: string) => store.get(key) ?? null,
+        setItem: (key: string, value: string) => {
+          store.set(key, value);
+        },
+        removeItem: (key: string) => {
+          store.delete(key);
+        },
+      },
+    });
+    const gProbe = globalThis as { __SAKUTTO_WEBGPU_CACHED_PROBE__?: string };
+    try {
+      clearCachedWebGpuProbe();
+      let nowMs = 1_700_000_000_000;
+      native.log = [
+        'load_tensors: offloaded 29/29 layers to GPU',
+        'ggml_webgpu: probe_cache_token=v1:ok-token',
+      ];
+      await loadWllamaRuntime(new Blob(), gpu, createWllama, {
+        adapterKey: 'nvidia|ada|rtx4090',
+        now: () => nowMs,
+      });
+
+      // Same adapter within TTL passes the cached token.
+      await loadWllamaRuntime(new Blob(), gpu, createWllama, {
+        adapterKey: 'nvidia|ada|rtx4090',
+        now: () => nowMs + 60_000,
+      });
+      expect(gProbe.__SAKUTTO_WEBGPU_CACHED_PROBE__).toBe('v1:ok-token');
+
+      // Different adapter invalidates the cached token.
+      await loadWllamaRuntime(new Blob(), gpu, createWllama, {
+        adapterKey: 'amd|rdna3|rx7900',
+        now: () => nowMs + 60_000,
+      });
+      expect(gProbe.__SAKUTTO_WEBGPU_CACHED_PROBE__).toBeUndefined();
+
+      // Re-save for the original adapter, then expire past TTL.
+      await loadWllamaRuntime(new Blob(), gpu, createWllama, {
+        adapterKey: 'nvidia|ada|rtx4090',
+        now: () => nowMs,
+      });
+      nowMs += WEBGPU_PROBE_CACHE_TTL_MS + 1;
+      await loadWllamaRuntime(new Blob(), gpu, createWllama, {
+        adapterKey: 'nvidia|ada|rtx4090',
+        now: () => nowMs,
+      });
+      expect(gProbe.__SAKUTTO_WEBGPU_CACHED_PROBE__).toBeUndefined();
+    } finally {
+      clearCachedWebGpuProbe();
+      Object.defineProperty(globalThis, 'localStorage', {
+        configurable: true,
+        value: prevStorage,
+      });
+    }
   });
 });

@@ -4,8 +4,10 @@ import type { OverlayLabels } from '@/dom/overlay';
 import { PageSession, preferencesFor } from '@/dom/session';
 import { t } from '@/shared/i18n';
 import { isTargetLanguage } from '@/shared/languages';
+import { FOLDER_PERMISSION_ERROR } from '@/engine/model/folder-permission';
+import { sharedFolderNeedsUserAction } from '@/shared/engine-status';
 import { isModelProgressMessage, requestEngineStatus } from '@/shared/messages';
-import { loadSettings } from '@/shared/storage';
+import { loadSettings, saveSettings, subscribeSettings } from '@/shared/storage';
 import { translateViaBackground } from '@/shared/translation-client';
 
 function overlayLabels(): OverlayLabels {
@@ -17,7 +19,13 @@ function overlayLabels(): OverlayLabels {
     selectionFailed: t('selectionFailed'),
     selectionTitle: t('selectionTitle'),
     selectionIcon: t('selectionIcon'),
+    selectionResize: t('selectionResizeHandle'),
+    selectionCopy: t('selectionCopy'),
+    selectionCopied: t('selectionCopied'),
+    selectionCopyFailed: t('selectionCopyFailed'),
     close: t('close'),
+    barHide: t('pageBarHide'),
+    barHidden: t('pageBarHidden'),
     bilingualOn: t('displayNowBilingual'),
     replaceOn: t('displayNowReplace'),
     barLabel: t('pageProgressLabel'),
@@ -29,6 +37,8 @@ function overlayLabels(): OverlayLabels {
     barBilingual: t('displayBilingual'),
     barReplace: t('displayReplace'),
     barAlways: t('alwaysTranslateSite'),
+    engineFailed: t('localServerFailed'),
+    folderPermission: t('modelFolderPermissionPage'),
     barAlwaysOn: t('pageAlwaysOn'),
     fabLabel: t('commandTranslate'),
   };
@@ -51,23 +61,46 @@ const targetLanguage = isTargetLanguage(requested) ? requested : settings.target
 if (!isTargetLanguage(requested)) showSample(targetLanguage);
 
 const session = new PageSession(document, {
-  engine: { translate: __SAKUTTO_FAKE_ENGINE__ ? fakeTranslate : translateViaBackground },
+  engine: {
+    async *translate(segments, options) {
+      if (__SAKUTTO_FAKE_ENGINE__ && settings.engineSource !== 'local-server') {
+        yield* fakeTranslate(segments, options);
+        return;
+      }
+      yield* translateViaBackground(segments, options);
+    },
+  },
   labels: overlayLabels(),
   preferences: preferencesFor(
     { ...settings, targetLanguage },
     { host: 'sample', auto: 'ask' },
     'sample',
   ),
+  onBarDismiss: () => {
+    void saveSettings({ showPageBar: false });
+  },
+});
+
+subscribeSettings((next) => {
+  session.setPreferences(
+    preferencesFor({ ...next, targetLanguage }, { host: 'sample', auto: 'ask' }, 'sample'),
+  );
 });
 
 browser.runtime.onMessage.addListener((message) => {
   if (!isModelProgressMessage(message)) return;
-  if (message.status.state === 'loaded') session.retryUntranslated();
+  if (message.status.error === FOLDER_PERMISSION_ERROR) session.noteFolderPermission();
+  if (message.status.state === 'loaded' || message.status.state === 'ready') {
+    session.retryUntranslated();
+  }
 });
 
 void requestEngineStatus()
   .then((status) => {
-    if (status?.model.state === 'loaded') session.retryUntranslated();
+    if (sharedFolderNeedsUserAction(status)) session.noteFolderPermission();
+    if (status?.model.state === 'loaded' || status?.model.state === 'ready') {
+      session.retryUntranslated();
+    }
   })
   .catch(() => undefined);
 

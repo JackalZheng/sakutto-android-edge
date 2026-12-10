@@ -1,20 +1,30 @@
-import type { GlossaryEntry, TranslateOptions } from '@/engine/types';
+import { isModelChangedError } from '@sakutto/core/engine/errors';
+import type { GlossaryEntry, TranslateOptions } from '@sakutto/core/engine/types';
 import {
   canonicalLanguage,
-  displayLanguage,
   isTargetLanguage,
+  JA_EASY_TARGET,
   SUPPORTED_LANGUAGES,
   type TargetLanguage,
 } from '@/shared/languages';
+import { FLOATING_CONTROL_OPACITY_CSS } from './floating-opacity';
 import { COMPOSE_PREVIEW_MS, planComposeTranslation } from '@/shared/compose-translation';
-import { displayShortcut, matchesShortcut } from '@/shared/shortcuts';
+import { displayShortcut } from '@/shared/shortcuts';
+import { displayTargetLanguage } from '@/ui/language-label';
 import {
   COMPOSE_PLACEMENTS,
   isComposePlacement,
+  TRANSLATION_POPUP_SIZE_DEFAULT,
   type ComposeFreePoint,
   type ComposePlacement,
   type Formality,
+  type PlainTextLineBreakMode,
 } from '@/shared/settings';
+import {
+  applyPlainTextLineBreaks,
+  plainTextTranslationInput,
+  type PlainTextBreakMap,
+} from '@/shared/plain-text-line-breaks';
 import {
   isTranslateShortcut,
   MAX_TYPED_CHARS,
@@ -22,6 +32,7 @@ import {
   type TypedReadiness,
 } from '@/shared/typed-translation';
 import { collectDocuments, focusedEditableField } from './blocks';
+import { FrameWindowListener } from './frame-windows';
 import {
   collapseComposeCaret,
   composeEditableRoot,
@@ -43,7 +54,12 @@ import {
 } from './compose-field';
 import { isRecord } from '@/shared/object';
 import type { PageEngine } from './session';
-import { uiShadow } from './overlay';
+import {
+  popupTextScaleFactor,
+  POPUP_TEXT_SCALE_VAR,
+  setPlainTextContent,
+  uiShadow,
+} from './overlay';
 
 export interface ComposeLabels {
   title: string;
@@ -88,6 +104,10 @@ export interface ComposePreferences {
   explicitTarget: boolean;
   /** One shortcut press translates and replaces, without waiting for the preview button. */
   instantReplace: boolean;
+  /** Percent text size for the translation preview in the compose panel. */
+  popupSize?: number;
+  /** How source line breaks are reflected in the preview. Missing means `none`. */
+  plainTextLineBreaks?: PlainTextLineBreakMode;
   /** Shown on the Replace button, e.g. `Alt+T`. Empty when the command is off. */
   replaceShortcut: string;
   /** Global default from settings. */
@@ -101,7 +121,10 @@ export interface ComposePreferences {
 /** Size of the あA button. Matches the port's 44px touch-target standard. */
 export const COMPOSE_ICON_PX = 44;
 const ICON_PX = COMPOSE_ICON_PX;
-/** Chrome's command and the page keydown can both arrive for one keypress. */
+/**
+ * Defensive deduplication for duplicate native compose command delivery.
+ * Chrome's command and the page keydown can both arrive for one keypress.
+ */
 const COMPOSE_SHORTCUT_DEDUP_MS = 200;
 
 const uiShadows = new WeakMap<Element, ShadowRoot>();
@@ -135,22 +158,27 @@ button {
 button:hover,
 button:focus-visible { border-color: #67e8f9; }
 button:focus-visible { outline: 2px solid #0e7490; outline-offset: 2px; }
-@media (prefers-reduced-motion: reduce) {
-  button { transition: none; }
-}
+${FLOATING_CONTROL_OPACITY_CSS}
 `;
 
 const PANEL_STYLE = `
-:host { all: initial; }
+:host {
+  display: block;
+  font: initial;
+  color: initial;
+}
 .card {
   position: relative;
   box-sizing: border-box;
-  padding: 8px 10px 8px 12px;
-  border-radius: 12px;
+  max-width: min(32em, calc(100vw - 16px));
+  padding: 0.615em 0.769em 0.615em 0.923em;
+  border-radius: 0.923em;
   border: 1px solid #d5dde6;
   background: #ffffff;
   color: #18202d;
-  font: 13px/1.45 "Segoe UI", "Hiragino Sans", "Noto Sans JP", sans-serif;
+  font-family: "Segoe UI", "Hiragino Sans", "Noto Sans JP", sans-serif;
+  font-size: calc(13px * var(${POPUP_TEXT_SCALE_VAR}, 1));
+  line-height: 1.45;
   box-shadow: 0 10px 28px rgb(15 23 32 / 14%);
 }
 .card.dark {
@@ -161,12 +189,12 @@ const PANEL_STYLE = `
 }
 .body {
   position: relative;
-  margin: 0 0 6px;
+  margin: 0 0 0.462em;
   max-height: 6.5em;
   overflow: auto;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  font-size: 14px;
+  font-size: 1.077em;
   line-height: 1.45;
 }
 .body:empty, .card.undo .body:empty { display: none; }
@@ -196,8 +224,10 @@ const PANEL_STYLE = `
 }
 .toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  justify-content: flex-end;
+  gap: 2px 6px;
   min-width: 0;
 }
 .chip {
@@ -234,11 +264,9 @@ const PANEL_STYLE = `
   font-size: 16px;
 }
 .hint {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  flex: 1 1 0;
+  min-width: 5.5em;
+  overflow-wrap: anywhere;
   color: #5b6675;
   font-size: 11px;
 }
@@ -273,6 +301,8 @@ const PANEL_STYLE = `
 .card.dark .handle:hover, .card.dark .handle:focus-visible { background: rgb(255 255 255 / 10%); }
 .handle:active { cursor: grabbing; }
 button.more {
+  /* The leading controls stay on the left when the hint and buttons wrap below them. */
+  margin-inline-end: auto;
   padding: 0;
   width: 22px;
   height: 22px;
@@ -709,6 +739,13 @@ class ComposeOverlay {
     this.fillLanguages();
   }
 
+  /** Resize only the translation preview; the toolbar keeps its chrome size. */
+  setPopupTextScale(percent: number): void {
+    const scale = String(popupTextScaleFactor(percent));
+    this.panelHost.style.setProperty(POPUP_TEXT_SCALE_VAR, scale);
+    this.card.style.setProperty(POPUP_TEXT_SCALE_VAR, scale);
+  }
+
   showIcon(anchor: DOMRect): void {
     this.iconButton.setAttribute('aria-label', this.labels.icon);
     this.iconButton.title = this.labels.icon;
@@ -756,7 +793,7 @@ class ComposeOverlay {
     } else if (state.needsSetup) {
       this.body.textContent = this.labels.setup;
     } else {
-      this.body.textContent = state.preview;
+      setPlainTextContent(this.body, state.preview);
     }
     this.body.lang = state.lang;
     this.status.textContent = state.note;
@@ -772,6 +809,7 @@ class ComposeOverlay {
     this.paintHint();
     this.paintMenu();
     this.placePanel(anchor);
+    this.syncIconChrome();
   }
 
   hidePanel(): void {
@@ -779,6 +817,7 @@ class ComposeOverlay {
     this.stopDrag();
     this.panelHost.hidden = true;
     this.panelHost.style.display = 'none';
+    this.syncIconChrome();
   }
 
   menuOpen(): boolean {
@@ -788,6 +827,7 @@ class ComposeOverlay {
   closeMenu(): void {
     this.menu.hidden = true;
     this.moreButton.setAttribute('aria-expanded', 'false');
+    this.syncIconChrome();
   }
 
   panelVisible(): boolean {
@@ -823,7 +863,12 @@ class ComposeOverlay {
       event.preventDefault();
       event.stopPropagation();
     };
-    button.addEventListener('pointerdown', keepFocus);
+    button.addEventListener('pointerdown', (event) => {
+      button.classList.add('is-pressed');
+      keepFocus(event);
+    });
+    button.addEventListener('pointerup', () => button.classList.remove('is-pressed'));
+    button.addEventListener('pointercancel', () => button.classList.remove('is-pressed'));
     button.addEventListener('mousedown', keepFocus);
     button.addEventListener('click', (event) => {
       event.preventDefault();
@@ -847,10 +892,14 @@ class ComposeOverlay {
   private fillLanguages(): void {
     const current = this.targetSelect.value;
     this.targetSelect.replaceChildren();
-    for (const language of SUPPORTED_LANGUAGES) {
+    for (const language of [
+      ...SUPPORTED_LANGUAGES.slice(0, 1),
+      JA_EASY_TARGET,
+      ...SUPPORTED_LANGUAGES.slice(1),
+    ]) {
       const option = this.doc.createElement('option');
       option.value = language;
-      option.textContent = displayLanguage(language, this.uiLanguage);
+      option.textContent = displayTargetLanguage(language, this.uiLanguage);
       this.targetSelect.append(option);
     }
     if ([...this.targetSelect.options].some((option) => option.value === current)) {
@@ -1126,11 +1175,16 @@ class ComposeOverlay {
     }
   }
 
+  private syncIconChrome(): void {
+    this.iconButton.classList.toggle('is-open', this.panelVisible() || this.menuOpen());
+  }
+
   private toggleMenu(): void {
     if (this.menu.hidden) {
       this.paintMenu();
       this.menu.hidden = false;
       this.moreButton.setAttribute('aria-expanded', 'true');
+      this.syncIconChrome();
     } else {
       this.closeMenu();
     }
@@ -1249,6 +1303,8 @@ export interface ComposeControllerOptions {
   labels: ComposeLabels;
   preferences: ComposePreferences;
   composeKey?: (event: KeyboardEvent) => boolean;
+  /** Routes an unassigned in-page key through the same dispatcher as commands.onCommand. */
+  onComposeCommand?: (source?: EventTarget | null) => void;
   previewMs?: number;
   onWarm?: () => void;
   onSetup?: () => void;
@@ -1266,7 +1322,8 @@ export interface ComposeControllerOptions {
 export class ComposeController {
   private readonly engine: PageEngine;
   private readonly overlay: ComposeOverlay;
-  private readonly composeKey: (event: KeyboardEvent) => boolean;
+  private readonly composeKey: ((event: KeyboardEvent) => boolean) | undefined;
+  private readonly onComposeCommand: ((source?: EventTarget | null) => void) | undefined;
   private readonly previewMs: number;
   private readonly onWarm: (() => void) | undefined;
   private readonly onSetup: (() => void) | undefined;
@@ -1275,7 +1332,10 @@ export class ComposeController {
   private readonly onFollowSettings: (() => void) | undefined;
   private readonly onFreePoint: ((point: ComposeFreePoint | null) => void) | undefined;
   private readonly boundDocs = new Set<Document>();
-  private readonly boundWindows = new Set<Window>();
+  // Window capture runs before a page that stopPropagation()s on its editor.
+  private readonly keyWindows = new FrameWindowListener('keydown', (event) => {
+    this.onKeyDown(event);
+  });
   private prefs: ComposePreferences;
   private labels: ComposeLabels;
   private field: Element | null = null;
@@ -1295,7 +1355,9 @@ export class ComposeController {
   private lastShortcutAt = 0;
   private lastDraftLen = 0;
   private replaceWhenReady = false;
+  private destroyed = false;
   private debounceTimer: ReturnType<typeof setTimeout> | null = null;
+  private blurTimer: ReturnType<typeof setTimeout> | null = null;
   private request: AbortController | null = null;
   private generation = 0;
   private scrollFrame = 0;
@@ -1316,8 +1378,9 @@ export class ComposeController {
     this.engine = options.engine;
     this.labels = options.labels;
     this.prefs = options.preferences;
+    this.composeKey = options.composeKey;
+    this.onComposeCommand = options.onComposeCommand;
     this.previewMs = options.previewMs ?? COMPOSE_PREVIEW_MS;
-    this.composeKey = options.composeKey ?? ((event) => matchesShortcut(event, 'Alt+T'));
     this.onWarm = options.onWarm;
     this.onSetup = options.onSetup;
     this.onTarget = options.onTarget;
@@ -1327,6 +1390,7 @@ export class ComposeController {
     this.overlay = new ComposeOverlay(doc, options.labels);
     this.overlay.setReplaceShortcut(this.prefs.replaceShortcut);
     this.overlay.setUiLanguage(this.prefs.uiLanguage);
+    this.overlay.setPopupTextScale(this.prefs.popupSize ?? TRANSLATION_POPUP_SIZE_DEFAULT);
     this.overlay.setHandlers({
       onIcon: () => this.openFromIcon(),
       onReplace: () => {
@@ -1360,6 +1424,12 @@ export class ComposeController {
     if (this.panelOpen) this.render();
   }
 
+  setReplaceShortcut(shortcut: string): void {
+    if (this.prefs.replaceShortcut === shortcut) return;
+    this.prefs = { ...this.prefs, replaceShortcut: shortcut };
+    this.overlay.setReplaceShortcut(shortcut);
+  }
+
   setPreferences(prefs: ComposePreferences): void {
     const languageChanged =
       prefs.targetLanguage !== this.prefs.targetLanguage ||
@@ -1368,6 +1438,7 @@ export class ComposeController {
     this.prefs = prefs;
     this.overlay.setReplaceShortcut(prefs.replaceShortcut);
     this.overlay.setUiLanguage(prefs.uiLanguage);
+    this.overlay.setPopupTextScale(prefs.popupSize ?? TRANSLATION_POPUP_SIZE_DEFAULT);
     if (!prefs.enabled) {
       this.dismiss();
       this.overlay.hideIcon();
@@ -1380,7 +1451,7 @@ export class ComposeController {
     } else if (this.panelOpen) this.render();
   }
 
-  /** Chrome command, context menu, or the in-page key. Never sends the message. */
+  /** Native browser command or context menu. Never sends the message. */
   handleShortcut(source?: EventTarget | null): void {
     if (this.replacing) return;
     const now = Date.now();
@@ -1410,13 +1481,22 @@ export class ComposeController {
   }
 
   destroy(): void {
+    if (this.destroyed) return;
+    this.destroyed = true;
     this.abort();
     this.clearDebounce();
+    if (this.blurTimer !== null) {
+      clearTimeout(this.blurTimer);
+      this.blurTimer = null;
+    }
     this.resizeObserver?.disconnect();
     this.resizeObserver = null;
     this.draftObserver?.disconnect();
     this.draftObserver = null;
-    if (this.scrollFrame !== 0) this.doc.defaultView?.cancelAnimationFrame(this.scrollFrame);
+    if (this.scrollFrame !== 0) {
+      this.doc.defaultView?.cancelAnimationFrame(this.scrollFrame);
+      this.scrollFrame = 0;
+    }
     this.overlay.destroy();
     for (const doc of this.boundDocs) {
       doc.removeEventListener('focusin', this.onFocusIn, true);
@@ -1427,22 +1507,15 @@ export class ComposeController {
       doc.removeEventListener('compositionend', this.onCompositionEnd, true);
     }
     this.boundDocs.clear();
-    for (const view of this.boundWindows) {
-      view.removeEventListener('keydown', this.onKeyDown, true);
-    }
-    this.boundWindows.clear();
+    this.keyWindows.clear();
     this.doc.defaultView?.removeEventListener('scroll', this.onScroll, true);
     this.doc.defaultView?.removeEventListener('resize', this.onScroll);
   }
 
   private bindDocuments(): void {
-    for (const doc of collectDocuments(this.doc)) {
-      const view = doc.defaultView;
-      if (view && !this.boundWindows.has(view)) {
-        // Window capture runs before a page that stopPropagation()s on its editor.
-        view.addEventListener('keydown', this.onKeyDown, true);
-        this.boundWindows.add(view);
-      }
+    const documents = collectDocuments(this.doc);
+    this.keyWindows.sync(documents);
+    for (const doc of documents) {
       if (this.boundDocs.has(doc)) continue;
       doc.addEventListener('focusin', this.onFocusIn, true);
       doc.addEventListener('focusout', this.onFocusOut, true);
@@ -1514,9 +1587,13 @@ export class ComposeController {
   }
 
   private handleBlur(event: Event): void {
+    if (this.destroyed) return;
     const next = event instanceof FocusEvent ? event.relatedTarget : null;
     if (next instanceof Node && this.overlay.contains(next)) return;
-    window.setTimeout(() => {
+    if (this.blurTimer !== null) clearTimeout(this.blurTimer);
+    this.blurTimer = setTimeout(() => {
+      this.blurTimer = null;
+      if (this.destroyed) return;
       this.syncIcon();
     }, 50);
   }
@@ -1581,9 +1658,9 @@ export class ComposeController {
   }
 
   private handleKey(event: Event): void {
-    if (!(event instanceof KeyboardEvent) || event.repeat) return;
+    if (!(event instanceof KeyboardEvent) || event.repeat || event.isComposing) return;
     if (event.key === 'Escape') {
-      if (event.isComposing || !this.panelOpen) return;
+      if (!this.panelOpen) return;
       if (!this.escapeClosesFrom(event.target)) return;
       event.preventDefault();
       event.stopPropagation();
@@ -1595,15 +1672,15 @@ export class ComposeController {
       this.dismiss();
       return;
     }
-    if (this.composeKey(event)) {
+    if (this.composeKey?.(event)) {
       event.preventDefault();
       event.stopPropagation();
       event.stopImmediatePropagation();
       if (this.replacing) return;
-      this.handleShortcut(event.target);
+      if (this.onComposeCommand) this.onComposeCommand(event.target);
+      else this.handleShortcut(event.target);
       return;
     }
-    if (event.isComposing) return;
     if (this.panelOpen && isTranslateShortcut(event)) {
       event.preventDefault();
       event.stopPropagation();
@@ -1925,16 +2002,28 @@ export class ComposeController {
     this.preview = '';
     this.render();
     const token = ++this.generation;
-    void this.runTranslate(trimmed, plan.targetLanguage, controller.signal, token);
+    const mode = this.prefs.plainTextLineBreaks ?? 'none';
+    const { engineText, breakMap } = plainTextTranslationInput(trimmed, mode);
+    void this.runTranslate(engineText, breakMap, plan.targetLanguage, controller.signal, token);
   }
 
   private async runTranslate(
-    text: string,
+    engineText: string,
+    breakMap: PlainTextBreakMap | null,
     target: TargetLanguage,
     signal: AbortSignal,
     token: number,
+    attempt = 0,
   ): Promise<void> {
     let output = '';
+    const mode = this.prefs.plainTextLineBreaks ?? 'none';
+    const applyPreview = (text: string): void => {
+      if (!breakMap || mode === 'none') {
+        this.preview = text;
+        return;
+      }
+      this.preview = applyPlainTextLineBreaks(breakMap.modelText, text, breakMap, mode);
+    };
     try {
       const options: TranslateOptions = {
         tgt: target,
@@ -1942,19 +2031,29 @@ export class ComposeController {
         priority: 0,
         signal,
         eager: true,
+        preempt: true,
         ...(this.prefs.glossary && this.prefs.glossary.length > 0
           ? { glossary: this.prefs.glossary }
           : {}),
       };
-      for await (const chunk of this.engine.translate([{ id: 'compose', text }], options)) {
+      for await (const chunk of this.engine.translate(
+        [{ id: 'compose', text: engineText }],
+        options,
+      )) {
         if (signal.aborted || token !== this.generation) return;
         if (chunk.textDelta !== undefined) {
           output = chunk.restart === true ? chunk.textDelta : output + chunk.textDelta;
-          this.preview = output;
+          applyPreview(output);
           this.render();
         } else if (chunk.final !== undefined) {
-          output = chunk.final;
-          this.preview = output;
+          if (chunk.error === true) {
+            output = '';
+            this.failed = true;
+            this.preview = '';
+          } else {
+            output = chunk.final;
+            applyPreview(output);
+          }
         }
       }
       if (signal.aborted || token !== this.generation) return;
@@ -1964,8 +2063,18 @@ export class ComposeController {
       this.render();
       if (this.failed) this.replaceWhenReady = false;
       else this.flushReplaceWhenReady();
-    } catch {
+    } catch (error) {
       if (signal.aborted || token !== this.generation) return;
+      // A host `model-changed` ends the generator with a partial (for example "こん").
+      // That is not a finished draft; drop it and retry once on the new runtime.
+      if (isModelChangedError(error) && attempt < 1) {
+        this.preview = '';
+        this.failed = false;
+        this.render();
+        await this.runTranslate(engineText, breakMap, target, signal, token, attempt + 1);
+        return;
+      }
+      this.preview = '';
       this.pending = false;
       this.failed = true;
       this.replaceWhenReady = false;
@@ -2014,7 +2123,7 @@ export class ComposeController {
       this.swapped,
       this.prefs.explicitTarget,
     );
-    const language = displayLanguage(plan.targetLanguage, this.prefs.uiLanguage);
+    const language = displayTargetLanguage(plan.targetLanguage, this.prefs.uiLanguage);
     let note = this.labels.into(language);
     let preview = this.preview;
     const needsSetup = this.needsSetup();

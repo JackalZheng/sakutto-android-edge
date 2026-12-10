@@ -1,4 +1,7 @@
+import { readRuntimeLastError } from './runtime-last-error';
 import { isRecord } from './object';
+
+export { gpuFailureExcerpt } from '@sakutto/runtime-wllama/gpu-log';
 
 /**
  * ggml-webgpu debug profiles (wllama patches 0007, 0008, 0013, 0017). The Adreno ones only
@@ -26,6 +29,8 @@ export type WebGpuDebugProfile =
   | 'as-adreno';
 
 export type CorrectnessProbeStatus = 'ok' | 'failed' | 'subgroups-disabled';
+export type WideShuffleStatus = 'ok' | 'bad' | 'skip';
+export type FlashAttnVecStatus = 'on' | 'off';
 
 export const WEBGPU_DEBUG_STORAGE_KEY = 'sakuttoWebGpuDebug';
 export const WEBGPU_DEBUG_QUERY_PARAM = 'webgpuDebug';
@@ -104,6 +109,8 @@ export interface GpuDiagnostic {
   correctnessProbe: CorrectnessProbeStatus | null;
   correctnessProbeMs: number | null;
   correctnessProbeSubgroupSize: number | null;
+  correctnessProbeWideShuffle: WideShuffleStatus | null;
+  correctnessProbeVec: FlashAttnVecStatus | null;
 }
 
 export const EMPTY_GPU_DIAGNOSTIC: GpuDiagnostic = {
@@ -132,6 +139,8 @@ export const EMPTY_GPU_DIAGNOSTIC: GpuDiagnostic = {
   correctnessProbe: null,
   correctnessProbeMs: null,
   correctnessProbeSubgroupSize: null,
+  correctnessProbeWideShuffle: null,
+  correctnessProbeVec: null,
 };
 
 /**
@@ -308,11 +317,13 @@ export async function resolveWebGpuDebugProfile(options?: {
   if (ask) {
     try {
       const value = await ask();
+      readRuntimeLastError();
       if (isWebGpuDebugProfile(value)) {
         setWebGpuDebugProfile(value);
         return value;
       }
     } catch {
+      readRuntimeLastError();
       // The service worker may not be listening yet.
     }
   }
@@ -358,6 +369,14 @@ function isNumberOrNull(value: unknown): boolean {
 
 function isCorrectnessProbeStatus(value: unknown): value is CorrectnessProbeStatus {
   return value === 'ok' || value === 'failed' || value === 'subgroups-disabled';
+}
+
+function isWideShuffleStatus(value: unknown): value is WideShuffleStatus {
+  return value === 'ok' || value === 'bad' || value === 'skip';
+}
+
+function isFlashAttnVecStatus(value: unknown): value is FlashAttnVecStatus {
+  return value === 'on' || value === 'off';
 }
 
 export function isGpuDiagnostic(value: unknown): value is GpuDiagnostic {
@@ -412,6 +431,20 @@ export function isGpuDiagnostic(value: unknown): value is GpuDiagnostic {
   }
   if (!isNumberOrNull(value.correctnessProbeMs)) return false;
   if (!isNumberOrNull(value.correctnessProbeSubgroupSize)) return false;
+  if (
+    value.correctnessProbeWideShuffle !== null &&
+    value.correctnessProbeWideShuffle !== undefined &&
+    !isWideShuffleStatus(value.correctnessProbeWideShuffle)
+  ) {
+    return false;
+  }
+  if (
+    value.correctnessProbeVec !== null &&
+    value.correctnessProbeVec !== undefined &&
+    !isFlashAttnVecStatus(value.correctnessProbeVec)
+  ) {
+    return false;
+  }
   return true;
 }
 
@@ -445,21 +478,13 @@ export function gpuDiagnosticFromUnknown(value: unknown): GpuDiagnostic {
       : null,
     correctnessProbeMs: optionalNumber(value.correctnessProbeMs),
     correctnessProbeSubgroupSize: optionalNumber(value.correctnessProbeSubgroupSize),
+    correctnessProbeWideShuffle: isWideShuffleStatus(value.correctnessProbeWideShuffle)
+      ? value.correctnessProbeWideShuffle
+      : null,
+    correctnessProbeVec: isFlashAttnVecStatus(value.correctnessProbeVec)
+      ? value.correctnessProbeVec
+      : null,
   };
-}
-
-const INTERESTING_LOG = /ggml_webgpu:|using device WebGPU|offloaded \d+\/\d+ layers to GPU/iu;
-const EXCERPT_HEAD = 8;
-const EXCERPT_TAIL = 8;
-
-/** Lines from llama.cpp that explain why WebGPU did or did not take the model. */
-export function gpuFailureExcerpt(lines: readonly string[]): string | null {
-  const interesting = lines.filter((line) => INTERESTING_LOG.test(line));
-  if (interesting.length === 0) return null;
-  if (interesting.length <= EXCERPT_HEAD + EXCERPT_TAIL) return interesting.join('\n');
-  const head = interesting.slice(0, EXCERPT_HEAD);
-  const tail = interesting.slice(-EXCERPT_TAIL);
-  return [...head, '...', ...tail].join('\n');
 }
 
 export function parseWebGpuLog(text: string | readonly string[] | null | undefined): {
@@ -470,6 +495,8 @@ export function parseWebGpuLog(text: string | readonly string[] | null | undefin
   correctnessProbe: CorrectnessProbeStatus | null;
   correctnessProbeMs: number | null;
   correctnessProbeSubgroupSize: number | null;
+  correctnessProbeWideShuffle: WideShuffleStatus | null;
+  correctnessProbeVec: FlashAttnVecStatus | null;
 } {
   const joined = typeof text === 'string' ? text : Array.isArray(text) ? text.join('\n') : '';
   const ready = /ggml_webgpu: device ready \(([^)]+)\)/iu.exec(joined);
@@ -483,6 +510,9 @@ export function parseWebGpuLog(text: string | readonly string[] | null | undefin
     /ggml_webgpu: correctness probe: ok subgroups=(true|false) subgroup_size=(\d+) add=\d+ ms=([0-9.]+)/iu.exec(
       joined,
     );
+  const probeExtra = /f16=\d+ matmul=\d+ sgadd=\d+ wide_shuffle=(ok|bad|skip) vec=(on|off)/iu.exec(
+    joined,
+  );
   const probeFailed = /ggml_webgpu: correctness probe failed/iu.test(joined);
   const probeDisabled = /ggml_webgpu: correctness probe: disabling subgroups/iu.test(joined);
   const deviceFeatures: string[] = [];
@@ -502,6 +532,8 @@ export function parseWebGpuLog(text: string | readonly string[] | null | undefin
     correctnessProbe,
     correctnessProbeMs: probeOk ? Number(probeOk[3]) : null,
     correctnessProbeSubgroupSize: probeOk ? Number(probeOk[2]) : null,
+    correctnessProbeWideShuffle: isWideShuffleStatus(probeExtra?.[1]) ? probeExtra[1] : null,
+    correctnessProbeVec: isFlashAttnVecStatus(probeExtra?.[2]) ? probeExtra[2] : null,
   };
 }
 
@@ -547,6 +579,10 @@ export function mergeGpuDiagnostic(
   if (parsed.correctnessProbeSubgroupSize !== null) {
     base.correctnessProbeSubgroupSize = parsed.correctnessProbeSubgroupSize;
   }
+  if (parsed.correctnessProbeWideShuffle) {
+    base.correctnessProbeWideShuffle = parsed.correctnessProbeWideShuffle;
+  }
+  if (parsed.correctnessProbeVec) base.correctnessProbeVec = parsed.correctnessProbeVec;
   if (error && error.length > 0) base.error = error;
   if (looksIntegratedGpu(base)) base.hint = INTEGRATED_GPU_HINT;
   return applyDebugOverlay(base);
@@ -639,6 +675,8 @@ export function formatGpuDiagnostic(diagnostic: GpuDiagnostic): string {
     line('correctnessProbe', diagnostic.correctnessProbe),
     line('correctnessProbeMs', diagnostic.correctnessProbeMs),
     line('correctnessProbeSubgroupSize', diagnostic.correctnessProbeSubgroupSize),
+    line('correctnessProbeWideShuffle', diagnostic.correctnessProbeWideShuffle),
+    line('correctnessProbeVec', diagnostic.correctnessProbeVec),
     diagnostic.hint ? `hint: ${diagnostic.hint}` : null,
     diagnostic.error ? `error:\n${diagnostic.error}` : null,
   ].filter((item): item is string => item !== null);

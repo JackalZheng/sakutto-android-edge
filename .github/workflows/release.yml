@@ -26,6 +26,8 @@ jobs:
       contents: read
       actions: write
     steps:
+      # `tests/bench-fixtures.test.ts` needs every commit named in
+      # `bench/history/pages.jsonl`. A shallow clone does not have those objects.
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
@@ -46,18 +48,20 @@ jobs:
       - run: pnpm lint
       - run: pnpm format:check
       - run: pnpm typecheck
+      - run: pnpm api:check
       - run: pnpm test
 
       - id: playwright
         shell: bash
-        run: echo "key=playwright-chromium-${RUNNER_OS}-$(sha256sum pnpm-lock.yaml | awk '{print $1}')" >> "$GITHUB_OUTPUT"
+        run: echo "key=playwright-chromium-${RUNNER_OS}-${ImageOS:-unknown}-$(sha256sum pnpm-lock.yaml | awk '{print $1}')" >> "$GITHUB_OUTPUT"
 
       - uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
           key: ${{ steps.playwright.outputs.key }}
 
-      - run: pnpm exec playwright install --with-deps chromium
+      # Invariant: same recipe as CI. Browser only, never `--with-deps`.
+      - run: pnpm exec playwright install chromium
       - run: pnpm test:e2e
         env:
           PLAYWRIGHT_SKIP_INSTALL: '1'
@@ -74,6 +78,8 @@ jobs:
       - uses: actions/checkout@v7
 
       - uses: ./.github/actions/package-extension
+        with:
+          from-source: true
 
       - name: Check the packaged manifest version
         run: node scripts/release/cli.ts check --manifest .output/chrome-mv3/manifest.json

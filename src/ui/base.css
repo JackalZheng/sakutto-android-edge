@@ -16,6 +16,7 @@ body {
   font-size: 13px;
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
+  word-break: auto-phrase;
 }
 
 h1,
@@ -143,4 +144,12 @@ a {
   font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 2px;
+}
+
+.lucide-icon {
+  flex: none;
+}
+
+.icon-text {
+  text-box: trim-both cap alphabetic;
 }

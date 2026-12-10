@@ -11,9 +11,9 @@ import {
   harnessModelPaths,
   isHarnessModelId,
 } from '@/engine/debug-models';
-import { DEFAULT_MODEL_ID, MODEL_CATALOG, MODEL_LIST } from '@/engine/model/catalog';
-import { downloadModel } from '@/engine/model/download';
-import { TRANSLATION_STOP_TOKENS } from '@/engine/prompt/pfml3';
+import { DEFAULT_MODEL_ID, MODEL_CATALOG, MODEL_LIST } from '@sakutto/models/catalog';
+import { downloadModel } from '@sakutto/models/download';
+import { TRANSLATION_STOP_TOKENS } from '@sakutto/core/engine/prompt/pfml3';
 import { bytesOf, MemoryFileStore } from './support/fakes';
 
 const INPUT = { text: 'The train left.', src: 'en', tgt: 'zh-hant' };

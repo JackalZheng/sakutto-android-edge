@@ -1,11 +1,18 @@
-import { abortError, EngineError, isAbortError } from '../errors';
-import type { BackendSelection } from '../in-browser/backend';
+import {
+  ModelManager as ModelStoreManager,
+  type ModelManagerOptions,
+} from '@sakutto/models/manager';
+import { abortError } from '@sakutto/core/engine/errors';
+import type { BackendSelection } from '@sakutto/core/engine/in-browser/backend';
 import type { LlamaRuntime } from '../in-browser/runtime';
-import type { ModelState, ModelStatus } from '../../shared/engine-status';
-import { DEFAULT_MODEL_ID, MODEL_CATALOG, type ModelEntry, type ModelId } from './catalog';
-import { downloadModel, type DownloadProgress } from './download';
-import type { ModelFileStore } from './file-store';
-import type { HashOptions } from './sha256';
+import { DEFAULT_MODEL_ID, type ModelId } from '@sakutto/models/catalog';
+
+export {
+  INTEGRITY_SIZE_ERROR,
+  INTEGRITY_DIGEST_ERROR,
+  INTEGRITY_REVISION_ERROR,
+  isModelIntegrityError,
+} from '@sakutto/models/manager';
 
 export interface LoadedModel {
   id: ModelId;
@@ -13,136 +20,34 @@ export interface LoadedModel {
   selection: BackendSelection;
 }
 
-export interface ModelManagerOptions {
-  store: ModelFileStore;
+interface RuntimeModelManagerOptions extends ModelManagerOptions {
   createRuntime: (blob: Blob, selection: BackendSelection) => Promise<LlamaRuntime>;
-  fetchImpl?: typeof fetch;
-  hashBlob?: (blob: Blob, options?: HashOptions) => Promise<string>;
-  entries?: Readonly<Record<ModelId, ModelEntry>>;
-  onStatus?: (status: ModelStatus) => void;
 }
 
-interface ModelManifest {
-  id: ModelId;
-  sha256: string;
-  size: number;
-  commit: string;
-  verifiedAt: number;
-}
-
-const FREE_SPACE_MARGIN = 64 * 1024 * 1024;
-const TEXT_ENCODER = new TextEncoder();
-
-export class ModelManager {
-  private readonly store: ModelFileStore;
-  private readonly createRuntime: ModelManagerOptions['createRuntime'];
-  private readonly fetchImpl: typeof fetch | undefined;
-  private readonly hashBlob: ((blob: Blob, options?: HashOptions) => Promise<string>) | undefined;
-  private readonly entries: Readonly<Record<ModelId, ModelEntry>>;
-  private readonly onStatus: ((status: ModelStatus) => void) | undefined;
-  private readonly downloads = new Map<
-    ModelId,
-    { operation: Promise<void>; abort: AbortController }
-  >();
-  private readonly errors = new Map<ModelId, string>();
+export class ModelManager extends ModelStoreManager {
   private loaded: LoadedModel | null = null;
   private loadChain: Promise<void> = Promise.resolve();
+  private readonly createRuntime: RuntimeModelManagerOptions['createRuntime'];
 
-  constructor(options: ModelManagerOptions) {
-    this.store = options.store;
+  constructor(options: RuntimeModelManagerOptions) {
+    super(options);
     this.createRuntime = options.createRuntime;
-    this.fetchImpl = options.fetchImpl;
-    this.hashBlob = options.hashBlob;
-    this.entries = options.entries ?? MODEL_CATALOG;
-    this.onStatus = options.onStatus;
-  }
-
-  private entry(modelId: ModelId): ModelEntry {
-    return this.entries[modelId];
   }
 
   get loadedModel(): LoadedModel | null {
     return this.loaded;
   }
 
-  async status(modelId: ModelId = DEFAULT_MODEL_ID): Promise<ModelStatus> {
-    const entry = this.entry(modelId);
-    const failure = this.errors.get(modelId);
-    const [fileSize, partSize] = await Promise.all([
-      this.store.size(this.finalPath(modelId)),
-      this.store.size(this.partPath(modelId)),
-    ]);
-    const received = Math.min(partSize, entry.size);
-
-    if (this.loaded?.id === modelId) {
-      return { id: modelId, state: 'loaded', received: entry.size, total: entry.size, progress: 1 };
-    }
-
-    if (failure) {
-      return {
-        id: modelId,
-        state: 'error',
-        received,
-        total: entry.size,
-        progress: received / entry.size,
-        error: failure,
-      };
-    }
-
-    const manifest = await this.readManifest(modelId);
-    if (
-      manifest &&
-      manifest.sha256 === entry.sha256 &&
-      manifest.size === entry.size &&
-      fileSize === entry.size
-    ) {
-      return { id: modelId, state: 'ready', received: entry.size, total: entry.size, progress: 1 };
-    }
-
-    const state: ModelState = partSize > 0 ? 'partial' : 'absent';
-    return {
-      id: modelId,
-      state,
-      received,
-      total: entry.size,
-      progress: received / entry.size,
-    };
+  protected override get loadedId(): ModelId | undefined {
+    return this.loaded?.id;
   }
 
-  async download(
-    modelId: ModelId,
-    options: { signal: AbortSignal; onProgress?: (progress: DownloadProgress) => void },
-  ): Promise<void> {
-    const existing = this.downloads.get(modelId);
-    if (existing) return existing.operation;
-
-    const abort = new AbortController();
-    const signal = AbortSignal.any([options.signal, abort.signal]);
-    const operation = this.runDownload(modelId, signal, options.onProgress).finally(() => {
-      this.downloads.delete(modelId);
-    });
-    this.downloads.set(modelId, { operation, abort });
-    return operation;
+  protected override unloadModel(): Promise<void> {
+    return this.unload();
   }
 
-  async deleteModel(modelId: ModelId): Promise<void> {
-    const active = this.downloads.get(modelId);
-    if (active) {
-      active.abort.abort();
-      await active.operation.catch(() => undefined);
-    }
-
-    if (this.loaded?.id === modelId) await this.unload();
-
-    this.errors.delete(modelId);
-    await this.store.removeDirectory(this.modelDirectory(modelId));
-    this.notify({
-      id: modelId,
-      state: 'absent',
-      received: 0,
-      total: this.entry(modelId).size,
-      progress: 0,
-    });
+  modelBlob(modelId: ModelId = DEFAULT_MODEL_ID): Promise<Blob> {
+    return this.open(modelId);
   }
 
   async unload(): Promise<void> {
@@ -176,18 +81,16 @@ export class ModelManager {
       if (options.signal?.aborted) throw abortError();
 
       await this.unload();
-
-      const status = await this.status(modelId);
-      if (status.state !== 'ready') {
-        throw new EngineError('model-missing', 'The translation model is not downloaded yet.');
-      }
-
-      this.notify({ ...status, state: 'loading' });
-      const blob = await this.store.read(this.finalPath(modelId));
+      const total = this.entry(modelId).size;
+      const blob = await this.open(modelId, {
+        ...options,
+        onOpen: ({ received }) =>
+          this.notify({ id: modelId, state: 'loading', received, total, progress: 1 }),
+      });
       const runtime = await this.createRuntime(blob, selection);
       const loaded: LoadedModel = { id: modelId, runtime, selection };
       this.loaded = loaded;
-      this.notify({ ...status, state: 'loaded' });
+      this.notify({ id: modelId, state: 'loaded', received: total, total, progress: 1 });
       return loaded;
     };
 
@@ -197,101 +100,6 @@ export class ModelManager {
       () => undefined,
     );
     return result;
-  }
-
-  private async runDownload(
-    modelId: ModelId,
-    signal: AbortSignal,
-    onProgress: ((progress: DownloadProgress) => void) | undefined,
-  ): Promise<void> {
-    const entry = this.entry(modelId);
-    this.errors.delete(modelId);
-
-    const current = await this.status(modelId);
-    if (current.state === 'ready' || current.state === 'loaded') {
-      this.notify(current);
-      return;
-    }
-
-    try {
-      await this.ensureSpace(modelId);
-
-      const resumedBytes = await this.store.size(this.partPath(modelId));
-      this.notify({
-        id: modelId,
-        state: 'downloading',
-        received: Math.min(resumedBytes, entry.size),
-        total: entry.size,
-        progress: Math.min(1, resumedBytes / entry.size),
-      });
-
-      await downloadModel({
-        source: { url: entry.url, size: entry.size, sha256: entry.sha256 },
-        store: this.store,
-        partPath: this.partPath(modelId),
-        finalPath: this.finalPath(modelId),
-        signal,
-        attempts: 3,
-        ...(this.fetchImpl ? { fetchImpl: this.fetchImpl } : {}),
-        ...(this.hashBlob ? { hashBlob: this.hashBlob } : {}),
-        onProgress: (progress) => {
-          const state: ModelState = progress.phase === 'verify' ? 'verifying' : 'downloading';
-          this.notify({
-            id: modelId,
-            state,
-            received: progress.received,
-            total: entry.size,
-            progress: progress.ratio,
-          });
-          onProgress?.(progress);
-        },
-      });
-
-      await this.writeManifest(modelId, {
-        id: modelId,
-        sha256: entry.sha256,
-        size: entry.size,
-        commit: entry.commit,
-        verifiedAt: Date.now(),
-      });
-
-      this.notify({
-        id: modelId,
-        state: 'ready',
-        received: entry.size,
-        total: entry.size,
-        progress: 1,
-      });
-    } catch (error) {
-      if (isAbortError(error)) throw error;
-      const message = error instanceof Error ? error.message : String(error);
-      this.errors.set(modelId, message);
-      const received = await this.store.size(this.partPath(modelId)).catch(() => 0);
-      this.notify({
-        id: modelId,
-        state: 'error',
-        received,
-        total: entry.size,
-        progress: Math.min(1, received / entry.size),
-        error: message,
-      });
-      throw error;
-    }
-  }
-
-  private async ensureSpace(modelId: ModelId): Promise<void> {
-    const entry = this.entry(modelId);
-    const estimate = await this.store.estimate();
-    if (estimate.quota <= 0) return;
-
-    const existing = await this.store.size(this.partPath(modelId));
-    const needed = Math.max(0, entry.size - existing) + FREE_SPACE_MARGIN;
-    if (estimate.quota - estimate.usage < needed) {
-      throw new EngineError(
-        'storage-insufficient',
-        'There is not enough free storage for the translation model.',
-      );
-    }
   }
 
   private matchesLoaded(
@@ -308,62 +116,5 @@ export class ModelManager {
       loaded.selection.nCtx === selection.nCtx &&
       (loaded.selection.webgpuTuning ?? []).join('+') === (selection.webgpuTuning ?? []).join('+')
     );
-  }
-
-  private async readManifest(modelId: ModelId): Promise<ModelManifest | null> {
-    try {
-      const blob = await this.store.read(this.manifestPath(modelId));
-      const parsed: unknown = JSON.parse(await blob.text());
-      if (typeof parsed !== 'object' || parsed === null) return null;
-      const record = parsed as Record<string, unknown>;
-      if (
-        record.id !== modelId ||
-        typeof record.sha256 !== 'string' ||
-        typeof record.size !== 'number' ||
-        typeof record.commit !== 'string' ||
-        typeof record.verifiedAt !== 'number'
-      ) {
-        return null;
-      }
-      return {
-        id: modelId,
-        sha256: record.sha256,
-        size: record.size,
-        commit: record.commit,
-        verifiedAt: record.verifiedAt,
-      };
-    } catch {
-      return null;
-    }
-  }
-
-  private async writeManifest(modelId: ModelId, manifest: ModelManifest): Promise<void> {
-    const path = this.manifestPath(modelId);
-    await this.store.remove(path);
-    await this.store.append(path, TEXT_ENCODER.encode(JSON.stringify(manifest)), 0);
-  }
-
-  private notify(status: ModelStatus): void {
-    try {
-      this.onStatus?.(status);
-    } catch {
-      // Status listeners are cosmetic and must not interrupt a download.
-    }
-  }
-
-  private modelDirectory(modelId: ModelId): string {
-    return `models/${modelId}`;
-  }
-
-  private finalPath(modelId: ModelId): string {
-    return `${this.modelDirectory(modelId)}/model.gguf`;
-  }
-
-  private partPath(modelId: ModelId): string {
-    return `${this.modelDirectory(modelId)}/model.gguf.part`;
-  }
-
-  private manifestPath(modelId: ModelId): string {
-    return `${this.modelDirectory(modelId)}/model.json`;
   }
 }

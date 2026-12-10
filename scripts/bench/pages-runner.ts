@@ -11,12 +11,16 @@ import {
   clearCache,
   ensureModel,
   log,
+  assertLocalServerBackend,
   prepareModel,
   readStatus,
   routeModel,
   settings,
+  startLocalServerTap,
+  type BenchLocalServer,
   type BenchTier,
   type ChromeApi,
+  type LocalServerTap,
 } from './host.ts';
 import {
   HEADLINE_PAGE,
@@ -26,6 +30,8 @@ import {
   headlineFor,
   type BenchHeadline,
   comparisonRows,
+  isUnmeasuredRecord,
+  measurableRecords,
   medianMetric,
   parseHistory,
   recordsOfRun,
@@ -98,8 +104,18 @@ export interface RunPageBenchOptions {
   modelPath?: string | undefined;
   /** Compute tier for live mode: `auto` keeps the probe, the others force GPU or a CPU size. */
   tier?: BenchTier | undefined;
+  /**
+   * When set, live mode talks to this OpenAI-compatible server instead of loading the GGUF.
+   * The server must already be running. Not a speed claim: record WebGPU and this run
+   * separately on the same Mac.
+   */
+  localServer?: BenchLocalServer | undefined;
   /** Called after every fixture so a caller can stream progress. */
   onRecord?: ((record: BenchRecord) => void) | undefined;
+  /** Which page-reveal mode the mock harness stores before translating. */
+  reveal?: 'smooth' | 'stream' | 'sentence' | undefined;
+  /** Keep the raw per-block request/write trace on the returned records. */
+  captureTrace?: boolean | undefined;
 }
 
 export interface RunPageBenchResult {
@@ -159,14 +175,19 @@ interface ExtensionHarness {
   options: Page;
   engine: BenchEngine;
   machine: Omit<BenchMachine, 'viewport'>;
+  localServerTap: LocalServerTap | null;
   close: () => Promise<void>;
 }
 
-function launchArgs(extension: string): string[] {
+function launchArgs(extension: string, mode: BenchMode): string[] {
+  // Linux/NVIDIA needs Dawn's Vulkan path, its NVIDIA f16 toggle, and a non-headless
+  // launch; otherwise Chromium falls back to SwiftShader / lacks shader-f16 and live
+  // benches silently measure CPU WASM (same flags as scripts/bench/pdf-run.ts).
+  const linuxLiveGpu = process.platform === 'linux' && mode === 'live';
   return [
     `--disable-extensions-except=${extension}`,
     `--load-extension=${extension}`,
-    '--headless=new',
+    ...(linuxLiveGpu ? [] : ['--headless=new']),
     '--disable-background-networking',
     '--disable-component-update',
     '--disable-sync',
@@ -177,6 +198,14 @@ function launchArgs(extension: string): string[] {
     // blur which engine a number describes.
     '--disable-features=Translate,TranslateUI,DisableLoadExtensionCommandLineSwitch',
     '--enable-precise-memory-info',
+    ...(linuxLiveGpu
+      ? [
+          '--enable-unsafe-webgpu',
+          '--enable-features=Vulkan,VulkanFromANGLE,DefaultANGLEVulkan',
+          '--enable-dawn-features=vulkan_enable_f16_on_nvidia',
+          '--ignore-gpu-blocklist',
+        ]
+      : []),
   ];
 }
 
@@ -201,94 +230,121 @@ async function openHarness(
   extension: string,
   modelPath: string,
   tier: BenchTier,
+  extras: {
+    localServer?: BenchLocalServer;
+    reveal?: 'smooth' | 'stream' | 'sentence';
+  } = {},
 ): Promise<ExtensionHarness> {
   await readFile(resolve(extension, 'manifest.json'));
 
+  let localServerTap: LocalServerTap | null = null;
+  let preparedExtras = extras;
+  let context: BrowserContext | null = null;
   let profile = resolve(ROOT, 'bench/.chrome-profile');
   let temporary: string | null = null;
-  if (mode === 'mock') {
-    // A fresh profile per run keeps a stale site rule or a warm translation cache from
-    // making one sample faster than the next.
-    temporary = await mkdtemp(join(tmpdir(), 'sakutto-bench-'));
-    profile = temporary;
-  }
-  await mkdir(profile, { recursive: true });
-
-  const context = await chromium.launchPersistentContext(profile, {
-    headless: false,
-    locale: 'en-US',
-    viewport: VIEWPORT,
-    args: launchArgs(extension),
-  });
-  context.setDefaultTimeout(180_000);
-  context.setDefaultNavigationTimeout(60_000);
 
   const dropProfile = async (): Promise<void> => {
     if (temporary !== null) await rm(temporary, { recursive: true, force: true });
   };
-
-  if (mode === 'live') await routeModel(context, modelPath);
-
-  const worker = await waitForServiceWorker(context).catch(async (error: unknown) => {
-    await context.close();
+  const abort = async (error: unknown): Promise<never> => {
+    await context?.close().catch(() => undefined);
     await dropProfile();
+    await localServerTap?.close().catch(() => undefined);
     throw error;
-  });
-  const extensionId = new URL(worker.url()).host;
-  const options = await context.newPage();
-  await options.goto(`chrome-extension://${extensionId}/options.html`);
-
-  let engine: BenchEngine;
-  if (mode === 'live') {
-    const prepared = await prepareModel(options, tier);
-    log(
-      'page-bench',
-      `download ${String(prepared.downloadMs)}ms warm ${String(prepared.warmMs)}ms ${
-        prepared.status.backend ?? 'unknown'
-      } threads ${String(prepared.status.threads)}`,
-    );
-    engine = {
-      label: prepared.status.backend ?? 'plamo',
-      backend: prepared.status.backend,
-      tier: prepared.status.tier,
-      threads: prepared.status.threads,
-      chromeTranslator: prepared.status.chromeSupported,
-      model: MODEL_ID,
-      ...acceleratorFor({ mode: 'live', backend: prepared.status.backend }),
-    };
-  } else {
-    await options.evaluate(async (stored) => {
-      const chrome = (globalThis as unknown as { chrome: ChromeApi }).chrome;
-      await chrome.storage.local.set({ settings: stored, siteRules: {} });
-    }, settings());
-    const status = await readStatus(options).catch(() => null);
-    engine = {
-      label: 'mock',
-      backend: null,
-      tier: status?.tier ?? null,
-      threads: null,
-      chromeTranslator: false,
-      model: null,
-      ...acceleratorFor({ mode: 'mock', backend: null }),
-    };
-  }
-
-  const isolated = await options.evaluate(() => crossOriginIsolated);
-  const cores = await options.evaluate(() => navigator.hardwareConcurrency);
-  const userAgent = await options.evaluate(() => navigator.userAgent);
-  const platform = await options.evaluate(() => navigator.platform);
-
-  return {
-    context,
-    worker,
-    options,
-    engine,
-    machine: { platform, cores, userAgent, crossOriginIsolated: isolated },
-    close: async () => {
-      await context.close();
-      await dropProfile();
-    },
   };
+
+  try {
+    if (mode === 'live' && extras.localServer) {
+      localServerTap = await startLocalServerTap(extras.localServer.url);
+      preparedExtras = {
+        localServer: { ...extras.localServer, url: localServerTap.url },
+      };
+    }
+
+    if (mode === 'mock') {
+      // A fresh profile per run keeps a stale site rule or a warm translation cache from
+      // making one sample faster than the next.
+      temporary = await mkdtemp(join(tmpdir(), 'sakutto-bench-'));
+      profile = temporary;
+    }
+    await mkdir(profile, { recursive: true });
+
+    context = await chromium.launchPersistentContext(profile, {
+      headless: false,
+      locale: 'en-US',
+      viewport: VIEWPORT,
+      args: launchArgs(extension, mode),
+    });
+    context.setDefaultTimeout(180_000);
+    context.setDefaultNavigationTimeout(60_000);
+
+    if (mode === 'live' && extras.localServer === undefined) await routeModel(context, modelPath);
+
+    const worker = await waitForServiceWorker(context);
+    const extensionId = new URL(worker.url()).host;
+    const options = await context.newPage();
+    await options.goto(`chrome-extension://${extensionId}/options.html`);
+
+    let engine: BenchEngine;
+    if (mode === 'live') {
+      const prepared = await prepareModel(options, tier, preparedExtras);
+      log(
+        'page-bench',
+        `download ${String(prepared.downloadMs)}ms warm ${String(prepared.warmMs)}ms ${
+          prepared.status.backend ?? 'unknown'
+        } threads ${String(prepared.status.threads)}`,
+      );
+      engine = {
+        label: prepared.status.backend ?? 'plamo',
+        backend: prepared.status.backend,
+        tier: prepared.status.tier,
+        threads: prepared.status.threads,
+        chromeTranslator: prepared.status.chromeSupported,
+        model: extras.localServer?.model ?? MODEL_ID,
+        ...acceleratorFor({ mode: 'live', backend: prepared.status.backend }),
+      };
+    } else {
+      await options.evaluate(
+        async (stored) => {
+          const chrome = (globalThis as unknown as { chrome: ChromeApi }).chrome;
+          await chrome.storage.local.set({ settings: stored, siteRules: {} });
+        },
+        settings('auto', extras.reveal === undefined ? {} : { reveal: extras.reveal }),
+      );
+      const status = await readStatus(options).catch(() => null);
+      engine = {
+        label: 'mock',
+        backend: null,
+        tier: status?.tier ?? null,
+        threads: null,
+        chromeTranslator: false,
+        model: null,
+        ...acceleratorFor({ mode: 'mock', backend: null }),
+      };
+    }
+
+    const isolated = await options.evaluate(() => crossOriginIsolated);
+    const cores = await options.evaluate(() => navigator.hardwareConcurrency);
+    const userAgent = await options.evaluate(() => navigator.userAgent);
+    const platform = await options.evaluate(() => navigator.platform);
+    const launched = context;
+
+    return {
+      context: launched,
+      worker,
+      options,
+      engine,
+      machine: { platform, cores, userAgent, crossOriginIsolated: isolated },
+      localServerTap,
+      close: async () => {
+        await launched.close();
+        await dropProfile();
+        await localServerTap?.close().catch(() => undefined);
+      },
+    };
+  } catch (error) {
+    return abort(error);
+  }
 }
 
 /** Sends the same `page:command` message the popup and the Alt+A shortcut send. */
@@ -319,6 +375,7 @@ async function measurePage(input: {
   sample: number;
   samples: number;
   tree: { commit: string; dirty: boolean };
+  captureTrace: boolean;
 }): Promise<BenchRecord> {
   const { harness, fixture } = input;
   if (input.mode === 'live') await clearCache(harness.options);
@@ -327,7 +384,8 @@ async function measurePage(input: {
   await page.setViewportSize(VIEWPORT);
   try {
     await page.goto(`${input.origin}/${fixture.file}`, { waitUntil: 'load' });
-    const timeoutMs = input.mode === 'mock' ? MOCK_TIMEOUT_MS : PAGE_TIMEOUT_MS;
+    const timeoutMs =
+      input.mode === 'mock' ? (fixture.mockTimeoutMs ?? MOCK_TIMEOUT_MS) : PAGE_TIMEOUT_MS;
     await installPageRecorder(page, timeoutMs);
     if (input.mode === 'mock') await installMockPace(page);
     await startPageRecorder(page);
@@ -387,9 +445,15 @@ async function measurePage(input: {
           batches: recorded.perf?.batches ?? null,
           pieces: recorded.perf?.pieces ?? null,
           engineMs: recorded.perf?.engineMs ?? null,
+          requestMs: recorded.perf?.requestMs ?? null,
+          ttfbMs: recorded.perf?.ttfbMs ?? null,
+          paintMs: recorded.perf?.paintMs ?? null,
+          domWriteMs: recorded.perf?.domWriteMs ?? null,
         },
         blocks: recorded.blocks,
         lateBlocks: recorded.lateBlocks,
+        cls: recorded.cls,
+        layoutShifts: recorded.layoutShifts,
         engines: recorded.engines,
         codeUntouched: recorded.codeUntouched,
         state: recorded.state,
@@ -397,6 +461,14 @@ async function measurePage(input: {
         timedOut: recorded.timedOut,
         ...(recorded.unfinished.length > 0 ? { unfinished: recorded.unfinished } : {}),
       },
+      ...(input.captureTrace
+        ? {
+            trace: {
+              perf: recorded.perf?.blocks ?? [],
+              dom: recorded.blockTimeline,
+            },
+          }
+        : {}),
       ...(input.mode === 'mock'
         ? {
             notes:
@@ -411,8 +483,8 @@ async function measurePage(input: {
 
 function table(records: readonly BenchRecord[]): string {
   const header = [
-    '| Page | First visible text (ms) | Viewport done (ms) | Full page (ms) | Blocks/s | Output chars |',
-    '| --- | ---: | ---: | ---: | ---: | ---: |',
+    '| Page | First visible text (ms) | Request → token → paint (ms) | Viewport done (ms) | Full page (ms) | Blocks/s | Output chars |',
+    '| --- | ---: | --- | ---: | ---: | ---: | ---: |',
   ];
   const pages = [...new Set(records.map((record) => record.page))];
   const rows = pages.map((name) => {
@@ -421,9 +493,25 @@ function table(records: readonly BenchRecord[]): string {
       const value = medianMetric(samples, metric);
       return value === null ? '—' : String(value);
     };
-    return `| ${name} | ${cell('firstVisibleTextMs')} | ${cell('viewportDoneMs')} | ${cell(
-      'fullPageMs',
-    )} | ${cell('commitsPerSecond')} | ${String(samples[0]?.metrics.outputChars ?? 0)} |`;
+    // One sample carries the breakdown of the page's own first painted word: how long
+    // before the engine request, before its first token, and before that token reached
+    // the DOM. Older history (or another build) has no latency fields.
+    const latency = samples.find(
+      (sample) =>
+        sample.metrics.engineWork.requestMs !== null &&
+        sample.metrics.engineWork.ttfbMs !== null &&
+        sample.metrics.engineWork.paintMs !== null,
+    );
+    const breakdown = latency
+      ? `${String(latency.metrics.engineWork.requestMs)} / ${String(
+          latency.metrics.engineWork.ttfbMs,
+        )} / ${String(latency.metrics.engineWork.paintMs)}`
+      : '—';
+    return `| ${name} | ${cell('firstVisibleTextMs')} | ${breakdown} | ${cell(
+      'viewportDoneMs',
+    )} | ${cell('fullPageMs')} | ${cell('commitsPerSecond')} | ${String(
+      samples[0]?.metrics.outputChars ?? 0,
+    )} |`;
   });
   return [...header, ...rows].join('\n');
 }
@@ -495,18 +583,23 @@ export async function runPageBench(options: RunPageBenchOptions): Promise<RunPag
     );
   }
 
-  if (mode === 'live') await ensureModel(modelPath);
+  const localServer = options.localServer;
+  if (mode === 'live' && localServer === undefined) await ensureModel(modelPath);
 
   const server = await startStaticServer({ directory: resolve(ROOT, 'bench/pages') });
   let harness: ExtensionHarness;
   try {
-    harness = await openHarness(mode, extension, modelPath, options.tier ?? 'auto');
+    harness = await openHarness(mode, extension, modelPath, options.tier ?? 'auto', {
+      ...(localServer === undefined ? {} : { localServer }),
+      ...(options.reveal === undefined ? {} : { reveal: options.reveal }),
+    });
   } catch (error) {
     // A rejected build must not leave the static server holding the process open.
     await server.close();
     throw error;
   }
   const records: BenchRecord[] = [];
+  let completionsSeen = 0;
 
   try {
     for (let index = 0; index < samples; index += 1) {
@@ -520,14 +613,39 @@ export async function runPageBench(options: RunPageBenchOptions): Promise<RunPag
           sample: index + 1,
           samples,
           tree,
+          captureTrace: options.captureTrace === true,
         });
         records.push(record);
+        if (mode === 'live' && localServer) {
+          assertLocalServerBackend(await readStatus(harness.options));
+          const seen = harness.localServerTap?.completions ?? 0;
+          if (seen <= completionsSeen) {
+            throw new Error(
+              `Local-server bench expected /v1/completions after ${fixture.name}, saw ${String(seen)} (was ${String(completionsSeen)})`,
+            );
+          }
+          completionsSeen = seen;
+        }
         options.onRecord?.(record);
       }
     }
   } finally {
     await harness.close();
     await server.close();
+  }
+
+  if (
+    mode === 'live' &&
+    localServer &&
+    (completionsSeen === 0 || records.some(isUnmeasuredRecord))
+  ) {
+    throw new Error(
+      'Local-server bench recorded no successful /v1/completions; history not written.',
+    );
+  }
+  const measured = measurableRecords(records);
+  if (measured.length === 0) {
+    throw new Error('Bench produced empty metrics; history not written.');
   }
 
   const history = await readHistory(historyPath);
@@ -540,7 +658,7 @@ export async function runPageBench(options: RunPageBenchOptions): Promise<RunPag
       history,
       run,
       mode,
-      records.map((record) => record.page),
+      measured.map((record) => record.page),
     );
 
   const summary = runSummary({
@@ -548,8 +666,8 @@ export async function runPageBench(options: RunPageBenchOptions): Promise<RunPag
     mode,
     commit: tree.commit,
     dirty: tree.dirty,
-    at: records[0]?.at ?? new Date().toISOString(),
-    records,
+    at: measured[0]?.at ?? new Date().toISOString(),
+    records: measured,
     ...(compareWith
       ? { before: { run: compareWith, records: recordsOfRun(history, compareWith) } }
       : {}),
@@ -565,13 +683,22 @@ export async function runPageBench(options: RunPageBenchOptions): Promise<RunPag
   }
   if (writeHistory) {
     await mkdir(resolve(historyPath, '..'), { recursive: true });
-    await appendHistory(historyPath, records);
+    // A trace is a tooling detail of one run, not a history row: drop it so the JSONL
+    // stays small and comparable across commits.
+    await appendHistory(
+      historyPath,
+      measured.map((record) => {
+        const stored = { ...record };
+        delete stored.trace;
+        return stored;
+      }),
+    );
   }
 
   const comparisons: { metric: BenchMetricKey; text: string }[] = [];
   if (compareWith) {
     for (const metric of TIMING_METRICS) {
-      const rows = comparisonRows(recordsOfRun(history, compareWith), records, metric).filter(
+      const rows = comparisonRows(recordsOfRun(history, compareWith), measured, metric).filter(
         (row) => row.before !== null && row.after !== null,
       );
       if (rows.length === 0) continue;
@@ -592,12 +719,12 @@ export async function runPageBench(options: RunPageBenchOptions): Promise<RunPag
     mode,
     commit: tree.commit,
     dirty: tree.dirty,
-    records,
-    headline: headlineFor(records),
+    records: measured,
+    headline: headlineFor(measured),
     summary,
     summaryPath,
     historyPath: writeHistory ? historyPath : null,
-    table: table(records),
+    table: table(measured),
     comparisons,
   };
 }

@@ -24,6 +24,30 @@ export interface BenchRecord {
   machine: BenchMachine;
   metrics: BenchMetrics;
   notes?: string;
+  /** Raw per-block trace for a tooling run; never written to the JSONL history. */
+  trace?: {
+    perf: {
+      id: string;
+      benchId: string | null;
+      tag: string;
+      index: number;
+      kind: 'prose' | 'chrome';
+      band: 'visible' | 'near' | 'far';
+      heading: boolean;
+      fast: boolean;
+      priority: number;
+      requestMs: number | null;
+      tokenMs: number | null;
+      writeMs: number | null;
+    }[];
+    dom: {
+      id: string;
+      kind: string;
+      visible: boolean;
+      firstChangeMs: number | null;
+      doneMs: number | null;
+    }[];
+  };
 }
 
 export interface BenchEngine {
@@ -50,7 +74,7 @@ export interface BenchMachine {
 }
 
 /** What actually ran the model. */
-export type BenchAccelerator = 'cpu' | 'webgpu' | 'mock' | 'unknown';
+export type BenchAccelerator = 'cpu' | 'webgpu' | 'local-server' | 'mock' | 'unknown';
 
 /**
  * The two summary numbers for a page. They are derived from the other metrics rather
@@ -92,6 +116,16 @@ export interface BenchMetrics {
     batches: number | null;
     pieces: number | null;
     engineMs: number | null;
+    /**
+     * Where the time to the first painted word went, from the page's own clock:
+     * `requestMs` (start to first engine request), `ttfbMs` (request to first token),
+     * `paintMs` (first token to first DOM write) and their sum `domWriteMs`.
+     * Present only in history written by builds that expose these `sakutto-perf` fields.
+     */
+    requestMs?: number | null;
+    ttfbMs?: number | null;
+    paintMs?: number | null;
+    domWriteMs?: number | null;
   };
   blocks: {
     total: number;
@@ -102,6 +136,10 @@ export interface BenchMetrics {
     visibleProse: number;
     finished: number;
   };
+  /** Cumulative layout shift during the run, when the browser supported observing it. */
+  cls?: number | null;
+  /** Number of layout-shift entries behind `cls`. */
+  layoutShifts?: number | null;
   /** Marked blocks the extension never finished. Present only when the run was partial. */
   unfinished?: string[];
   lateBlocks: number;
@@ -128,7 +166,13 @@ export const TIMING_METRICS: readonly BenchMetricKey[] = [
 ];
 
 const MODES: ReadonlySet<string> = new Set(['mock', 'live']);
-const ACCELERATORS: ReadonlySet<string> = new Set(['cpu', 'webgpu', 'mock', 'unknown']);
+const ACCELERATORS: ReadonlySet<string> = new Set([
+  'cpu',
+  'webgpu',
+  'local-server',
+  'mock',
+  'unknown',
+]);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -195,6 +239,10 @@ export function isBenchRecord(value: unknown): value is BenchRecord {
   for (const key of ['batches', 'pieces', 'engineMs'] as const) {
     if (!isNullableNumber(work[key])) return false;
   }
+  // Optional: history from older builds has no latency breakdown.
+  for (const key of ['requestMs', 'ttfbMs', 'paintMs', 'domWriteMs'] as const) {
+    if (key in work && !isNullableNumber(work[key])) return false;
+  }
   if (typeof metrics.lateBlocks !== 'number') return false;
   if (typeof metrics.timedOut !== 'boolean') return false;
   if (metrics.codeUntouched !== null && typeof metrics.codeUntouched !== 'boolean') return false;
@@ -252,9 +300,20 @@ export function serializeRecord(record: BenchRecord): string {
 }
 
 /** Appends in one write so a crashed run cannot leave a half line in the history. */
+/** True when a row has no timing the history should keep. */
+export function isUnmeasuredRecord(record: Pick<BenchRecord, 'metrics'>): boolean {
+  const { firstVisibleTextMs, viewportDoneMs, fullPageMs } = record.metrics;
+  return firstVisibleTextMs === null && viewportDoneMs === null && fullPageMs === null;
+}
+
+export function measurableRecords(records: readonly BenchRecord[]): BenchRecord[] {
+  return records.filter((record) => !isUnmeasuredRecord(record));
+}
+
 export async function appendHistory(path: string, records: readonly BenchRecord[]): Promise<void> {
-  if (records.length === 0) return;
-  await appendFile(path, records.map(serializeRecord).join(''), 'utf8');
+  const measured = measurableRecords(records);
+  if (measured.length === 0) return;
+  await appendFile(path, measured.map(serializeRecord).join(''), 'utf8');
 }
 
 export function runsInOrder(records: readonly BenchRecord[]): string[] {
@@ -578,6 +637,9 @@ export function acceleratorFor(input: { mode: 'mock' | 'live'; backend: string |
   if (input.mode === 'mock') return { accelerator: 'mock', accelerateLabel: 'mock translator' };
   if (input.backend === 'webgpu') return { accelerator: 'webgpu', accelerateLabel: 'WebGPU' };
   if (input.backend === 'cpu-wasm') return { accelerator: 'cpu', accelerateLabel: 'CPU only' };
+  if (input.backend === 'local-server') {
+    return { accelerator: 'local-server', accelerateLabel: 'local server' };
+  }
   // A live run that did not report a backend cannot be quoted as either.
   return { accelerator: 'unknown', accelerateLabel: 'backend not reported' };
 }

@@ -1,5 +1,5 @@
 import type { EngineClient } from '@/background/engine-client';
-import { DEFAULT_MODEL_ID } from '@/engine/model/catalog';
+import { DEFAULT_MODEL_ID } from '@sakutto/models/catalog';
 import { isAndroidEdgeRuntime } from '@/shared/mobile';
 import { loadQualitySample, saveQualitySample, type QualitySample } from '@/shared/quality';
 

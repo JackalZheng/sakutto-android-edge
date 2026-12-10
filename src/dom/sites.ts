@@ -1,6 +1,6 @@
 import { browser } from 'wxt/browser';
-import type { GlossaryEntry } from '@/engine/types';
-import { normalizeGlossary } from '@/shared/glossary';
+import type { GlossaryEntry } from '@sakutto/core/engine/types';
+import { normalizeGlossary } from '@sakutto/core/shared/glossary';
 import { isTargetLanguage, type TargetLanguage } from '@/shared/languages';
 import { isRecord } from '@/shared/object';
 import {
@@ -12,6 +12,13 @@ import {
 } from '@/shared/settings';
 
 const SITE_RULES_KEY = 'siteRules';
+/**
+ * Site `targetLanguage` used to be written by the page-language heuristic, so a stored
+ * value is not a reliable "this site was chosen on purpose" flag. Version 1 drops those
+ * inferred languages once; a language set afterwards from the site list is kept.
+ */
+const SITE_TARGET_MIGRATION_KEY = 'siteTargetMigration';
+const SITE_TARGET_MIGRATION = 1;
 
 export type SiteAuto = 'ask' | 'always' | 'never';
 
@@ -67,9 +74,52 @@ export function normalizeSiteRules(value: unknown): Record<string, SiteRule> {
   return rules;
 }
 
+/** Drops per-site languages so the global target is the default again. */
+export function stripSiteTargetLanguages(
+  rules: Record<string, SiteRule>,
+): Record<string, SiteRule> {
+  const next: Record<string, SiteRule> = {};
+  for (const [host, rule] of Object.entries(rules)) {
+    const copy: SiteRule = { ...rule };
+    delete copy.targetLanguage;
+    next[host] = copy;
+  }
+  return next;
+}
+
+interface StoredSiteRules {
+  rules: Record<string, SiteRule>;
+  migrated: boolean;
+}
+
+async function readSiteRulesFromStorage(): Promise<StoredSiteRules> {
+  const stored = await browser.storage.local.get([SITE_RULES_KEY, SITE_TARGET_MIGRATION_KEY]);
+  return {
+    rules: normalizeSiteRules(stored[SITE_RULES_KEY]),
+    migrated: stored[SITE_TARGET_MIGRATION_KEY] === SITE_TARGET_MIGRATION,
+  };
+}
+
+/** Migrates a fresh read. Queued writes use this so the migration write stays serialized. */
+async function loadSiteRulesUnlocked(): Promise<Record<string, SiteRule>> {
+  const stored = await readSiteRulesFromStorage();
+  if (stored.migrated) return stored.rules;
+
+  const stripped = stripSiteTargetLanguages(stored.rules);
+  await browser.storage.local.set({
+    [SITE_RULES_KEY]: stripped,
+    [SITE_TARGET_MIGRATION_KEY]: SITE_TARGET_MIGRATION,
+  });
+  return stripped;
+}
+
 export async function loadSiteRules(): Promise<Record<string, SiteRule>> {
-  const stored = await browser.storage.local.get(SITE_RULES_KEY);
-  return normalizeSiteRules(stored[SITE_RULES_KEY]);
+  const stored = await readSiteRulesFromStorage();
+  if (stored.migrated) return stored.rules;
+
+  // Re-read inside the queue so a delete that landed after the read above cannot be
+  // written back by the migration.
+  return enqueueSiteWrite(loadSiteRulesUnlocked);
 }
 
 export async function loadSiteRule(host: string): Promise<SiteRule> {
@@ -89,6 +139,21 @@ export function saveSiteRule(rule: SiteRule): Promise<SiteRule> {
 }
 
 /**
+ * Removes the stored rule for `host` so the site follows the global settings again. A
+ * host with no stored rule is a no-op, and the write stays inside the queue so a delete
+ * cannot clobber a patch that is still saving.
+ */
+export function deleteSiteRule(host: string): Promise<void> {
+  return enqueueSiteWrite(async () => {
+    const rules = await loadSiteRulesUnlocked();
+    const normalizedHost = host.trim().toLowerCase();
+    if (!Object.hasOwn(rules, normalizedHost)) return;
+    delete rules[normalizedHost];
+    await browser.storage.local.set({ [SITE_RULES_KEY]: rules });
+  });
+}
+
+/**
  * Merge a patch onto the stored rule for `host` inside the write queue, so two
  * bar-menu saves (placement, then drop point) cannot clobber each other.
  */
@@ -97,7 +162,8 @@ export function patchSiteRule(
   patch: (current: SiteRule) => SiteRule,
 ): Promise<SiteRule> {
   return enqueueSiteWrite(async () => {
-    const current = await loadSiteRule(host);
+    const rules = await loadSiteRulesUnlocked();
+    const current: SiteRule = rules[host] ?? { host, auto: 'ask' };
     return saveSiteRuleUnlocked(patch({ ...current, host }));
   });
 }
@@ -109,7 +175,7 @@ function enqueueSiteWrite<T>(work: () => Promise<T>): Promise<T> {
 }
 
 async function saveSiteRuleUnlocked(rule: SiteRule): Promise<SiteRule> {
-  const rules = await loadSiteRules();
+  const rules = await loadSiteRulesUnlocked();
   const next = normalizeSiteRule(rule.host, rule);
   if (!next) return rule;
   rules[next.host] = next;

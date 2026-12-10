@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({
   values: new Map<string, unknown>(),
-  settings: { modelId: 'hy-mt2-1.8b-q4_k_m' as string },
+  settings: { selectedModelId: 'hy-mt2-1.8b-q4_k_m' as string },
 }));
 
 vi.mock('wxt/browser', () => ({
@@ -29,8 +29,8 @@ vi.mock('wxt/browser', () => ({
 
 vi.mock('@/shared/storage', () => ({
   loadSettings: async () => ({ ...state.settings }),
-  saveSettings: async (patch: { modelId?: string }) => {
-    if (patch.modelId) state.settings.modelId = patch.modelId;
+  saveSettings: async (patch: { selectedModelId?: string }) => {
+    if (patch.selectedModelId) state.settings.selectedModelId = patch.selectedModelId;
   },
 }));
 
@@ -38,7 +38,7 @@ const guard = await import('@/shared/model-load-guard');
 
 beforeEach(() => {
   state.values.clear();
-  state.settings.modelId = 'hy-mt2-1.8b-q4_k_m';
+  state.settings.selectedModelId = 'hy-mt2-1.8b-q4_k_m';
 });
 
 describe('model load-crash guard', () => {
@@ -78,14 +78,14 @@ describe('model load-crash guard', () => {
   });
 
   it('a crash on WebGPU keeps the model and reports it for the CPU', async () => {
-    state.settings.modelId = 'plamo-3-translate-2b-q4_k_m';
+    state.settings.selectedModelId = 'plamo-3-translate-2b-q4_k_m';
     await guard.writeModelLoadMark('plamo-3-translate-2b-q4_k_m', 'webgpu');
 
     expect(await guard.recoverFromCrashedModelLoad()).toEqual({
       crashed: { modelId: 'plamo-3-translate-2b-q4_k_m', backend: 'webgpu' },
       gpuCrashed: ['plamo-3-translate-2b-q4_k_m'],
     });
-    expect(state.settings.modelId).toBe('plamo-3-translate-2b-q4_k_m');
+    expect(state.settings.selectedModelId).toBe('plamo-3-translate-2b-q4_k_m');
     // Later engine pages still get it, so it stays on the CPU.
     expect(await guard.requestCrashedModelLoad()).toEqual({
       crashed: null,
@@ -107,7 +107,7 @@ describe('model load-crash guard', () => {
       crashed: { modelId: 'hy-mt2-1.8b-q4_k_m', backend: 'cpu-wasm' },
       gpuCrashed: [],
     });
-    expect(state.settings.modelId).toBe('plamo-3-translate-0.8b-q4_k_m');
+    expect(state.settings.selectedModelId).toBe('plamo-3-translate-0.8b-q4_k_m');
     expect(state.values.has(guard.MODEL_LOAD_PENDING_KEY)).toBe(false);
     expect(Object.keys(await guard.loadCrashedModelLoads())).toEqual(['hy-mt2-1.8b-q4_k_m']);
 
@@ -120,7 +120,7 @@ describe('model load-crash guard', () => {
     await guard.markModelLoad(null);
 
     expect(await guard.requestCrashedModelLoad()).toEqual({ crashed: null, gpuCrashed: [] });
-    expect(state.settings.modelId).toBe('hy-mt2-1.8b-q4_k_m');
+    expect(state.settings.selectedModelId).toBe('hy-mt2-1.8b-q4_k_m');
   });
 
   it('choosing the model again clears its CPU crash record', async () => {

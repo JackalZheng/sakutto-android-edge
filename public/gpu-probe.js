@@ -1,6 +1,8 @@
 (() => {
   const reply = (payload) => {
-    parent.postMessage({ source: 'sakutto-gpu-probe', ...payload }, '*');
+    try {
+      parent.postMessage({ source: 'sakutto-gpu-probe', ...payload }, '*');
+    } catch (e) {}
   };
   const empty = {
     present: false,
@@ -20,14 +22,22 @@
     features: [],
     adapterAttempts: [],
     dotProduct: false,
+    error: null,
   };
   const gpu = navigator.gpu;
   if (!gpu) {
     reply(empty);
     return;
   }
+  // Chromium ignores powerPreference on Windows (crbug.com/369219127), so after an empty answer
+  // there the next preference would repeat it and log another native "No available adapters.".
+  let windows = false;
+  try {
+    windows = /Windows/.test(navigator.userAgent || '');
+  } catch (e) {}
   const preferences = ['high-performance', 'default', 'low-power'];
   const attempts = [];
+  let lastError = null;
   const featureNames = (adapter) => {
     const names = [];
     try {
@@ -80,16 +90,25 @@
       dotProduct,
     };
   };
-  const request = (preference) => {
+  const request = async (preference) => {
     attempts.push(preference);
-    if (preference === 'default') return gpu.requestAdapter();
-    return gpu.requestAdapter({ powerPreference: preference });
+    try {
+      if (preference === 'default') return await gpu.requestAdapter();
+      return await gpu.requestAdapter({ powerPreference: preference });
+    } catch (e) {
+      // One failing option set must not stop the next one, or the reply.
+      lastError = e && e.message ? String(e.message) : String(e);
+      return null;
+    }
   };
   const pick = async () => {
     let first = null;
     for (let i = 0; i < preferences.length; i += 1) {
       const adapter = await request(preferences[i]);
-      if (!adapter) continue;
+      if (!adapter) {
+        if (windows) break;
+        continue;
+      }
       if (!first) first = adapter;
       const features = featureNames(adapter);
       const fallback =
@@ -100,14 +119,15 @@
     }
     return first;
   };
-  pick().then(
-    (adapter) => {
+  const emptyReply = () => reply({ ...empty, adapterAttempts: attempts.slice(), error: lastError });
+  pick()
+    .then((adapter) => {
       if (!adapter) {
-        reply({ ...empty, adapterAttempts: attempts.slice() });
+        emptyReply();
         return;
       }
       reply(snapshot(adapter));
-    },
-    () => reply({ ...empty, adapterAttempts: attempts.slice() }),
-  );
+    })
+    // A throw while reading the adapter must still answer, or the caller waits out its timer.
+    .catch(emptyReply);
 })();

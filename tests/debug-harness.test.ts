@@ -19,8 +19,8 @@ import {
   type HarnessRunResult,
   type IsolatedRunState,
 } from '../src/engine/debug-harness';
-import { EngineError } from '../src/engine/errors';
-import type { BackendProbe } from '../src/engine/in-browser/backend';
+import { EngineError } from '@sakutto/core/engine/errors';
+import type { BackendProbe } from '@sakutto/core/engine/in-browser/backend';
 import { EMPTY_GPU_DIAGNOSTIC, type GpuDiagnostic } from '../src/shared/gpu-diagnostic';
 
 const GPU_PROBE: BackendProbe = {

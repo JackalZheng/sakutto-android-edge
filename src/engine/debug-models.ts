@@ -1,4 +1,4 @@
-import { downloadModel, type DownloadProgress } from './model/download';
+import { downloadModel, type DownloadProgress } from '@sakutto/models/download';
 import type { ModelFileStore } from './model/file-store';
 import {
   DEFAULT_MODEL_ID,
@@ -8,8 +8,8 @@ import {
   type ModelEntry,
   type ModelId,
   type PromptFormat,
-} from './model/catalog';
-import { buildModelPrompt, type ModelPrompt } from './prompt/model-prompt';
+} from '@sakutto/models/catalog';
+import { buildModelPrompt, type ModelPrompt } from '@sakutto/core/engine/prompt/model-prompt';
 
 /**
  * Model switcher for the GPU debug harness only. Since 1.3.0 the models themselves are the

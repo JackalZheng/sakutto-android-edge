@@ -17,6 +17,7 @@ export interface PackagedManifest {
   optional_permissions?: readonly string[];
   host_permissions?: readonly string[];
   optional_host_permissions?: readonly string[];
+  content_scripts?: ReadonlyArray<{ matches?: readonly string[] }>;
   minimum_chrome_version?: string;
   offscreen?: unknown;
   cross_origin_embedder_policy?: unknown;
@@ -35,6 +36,10 @@ export const FIREFOX_REQUIRED_PERMISSIONS = [...FIREFOX_PERMISSIONS];
 export const EDGE_REQUIRED_PERMISSIONS = [...EDGE_PERMISSIONS];
 
 export const REQUIRED_HOST_PATTERNS = ['http://*/*', 'https://*/*'] as const;
+/** Release builds ask for no install-time host access; mail hosts stay runtime optional. */
+export const REQUIRED_INSTALL_HOSTS = [] as const;
+export const INSTALL_HOST_PERMISSIONS_FORBIDDEN =
+  'install-time host permissions are forbidden for this project and must be requested at runtime via optional_host_permissions instead';
 
 export const REQUIRED_ENTRIES = [
   'manifest.json',
@@ -44,10 +49,14 @@ export const REQUIRED_ENTRIES = [
   'onboarding.html',
   'sample.html',
   'typed.html',
+  'reader.html',
   'gpu-probe.js',
   'grant.html',
+  'folder-enable.html',
   'offscreen.html',
   'content-scripts/content.js',
+  'content-scripts/mail.js',
+  'content-scripts/mail-early.js',
   'icon/16.png',
   'icon/32.png',
   'icon/48.png',
@@ -61,6 +70,17 @@ export const REQUIRED_ENTRIES = [
   'licenses/emscripten-LICENSE.txt',
   'licenses/dawn-LICENSE.txt',
   'licenses/svelte-LICENSE.txt',
+  'licenses/onnxruntime-LICENSE.txt',
+  'licenses/onnxruntime-ThirdPartyNotices.txt',
+  'licenses/PaddleOCR-Apache-2.0.txt',
+  'licenses/pdf-lib-ThirdPartyNotices.txt',
+  'licenses/MPLUS1p-OFL.txt',
+  'licenses/lucide-LICENSE.txt',
+  'ocr/pp-ocrv6-chars.txt',
+  'ocr/ort/ThirdPartyNotices.txt',
+  'ocr/ort/ort.wasm.min.mjs',
+  'ocr/ort/ort-wasm-simd-threaded.mjs',
+  'ocr/ort/ort-wasm-simd-threaded.wasm',
   'vendor/wllama/wllama.js',
   'vendor/wllama/wllama.wasm',
   'vendor/wllama/wllama-worker.js',
@@ -70,6 +90,17 @@ export const REQUIRED_ENTRIES = [
   'vendor/wllama/wllama-compat-module.js',
   'vendor/wllama/wllama-compat-pthread.js',
   'vendor/wllama/wllama-build.json',
+  // The PDF reader's build. A document that declares a CJK font needs the CMaps, and one
+  // that leaves a standard font undeclared needs the substitute beside it.
+  'vendor/pdfjs/build/pdf.min.mjs',
+  'vendor/pdfjs/build/pdf.worker.min.mjs',
+  'vendor/pdfjs/pdfjs-build.json',
+  'vendor/pdfjs/LICENSE-pdfjs.txt',
+  'vendor/pdfjs/cmaps/UniJIS-UCS2-H.bcmap',
+  'vendor/pdfjs/standard_fonts/FoxitSerif.pfb',
+  // The Japanese face embedded by the translated-PDF export.
+  'vendor/fonts/MPLUS1p-Regular.ttf',
+  'vendor/fonts/font-build.json',
 ] as const;
 
 /**
@@ -148,10 +179,21 @@ export function auditPackage(
         ? EDGE_REQUIRED_PERMISSIONS
         : REQUIRED_PERMISSIONS;
   if (!sameMembers(permissions, expectedPermissions)) {
-    problems.push(`permissions ${permissions.join(',')}`);
+    problems.push(
+      `permissions ${permissions.join(',')}: expected only ${expectedPermissions.join(',')}; ${INSTALL_HOST_PERMISSIONS_FORBIDDEN}`,
+    );
   }
-  if ((manifest.host_permissions ?? []).length > 0) {
-    problems.push('host_permissions must stay empty');
+  const installHosts = manifest.host_permissions ?? [];
+  if (!sameMembers(installHosts, REQUIRED_INSTALL_HOSTS)) {
+    problems.push(
+      `host_permissions ${installHosts.join(',')}: ${INSTALL_HOST_PERMISSIONS_FORBIDDEN}`,
+    );
+  }
+  const staticMatches = (manifest.content_scripts ?? []).flatMap((script) => script.matches ?? []);
+  if (staticMatches.length > 0) {
+    problems.push(
+      `content_scripts matches ${staticMatches.join(',')}: ${INSTALL_HOST_PERMISSIONS_FORBIDDEN}`,
+    );
   }
   const optionalHosts = manifest.optional_host_permissions ?? [];
   if (!sameMembers(optionalHosts, REQUIRED_HOST_PATTERNS)) {

@@ -1,13 +1,33 @@
-import type { GlossaryEntry } from '@/engine/types';
+import { DEFAULT_MODEL_ID, type ModelId } from '@sakutto/models/catalog';
+import { hasLicenseConsent } from './agreement';
+import { normalizeSelectedModelId } from '@/engine/model/selection';
 import {
   DEFAULT_ADRENO_GPU_PROFILE,
-  isAdrenoGpuProfile,
+  normalizeAdrenoGpuProfile,
   type AdrenoGpuProfile,
 } from './adreno-profiles';
-import { DEFAULT_MODEL_ID, isModelId, type ModelId } from '@/engine/model/catalog';
-import { normalizeGlossary } from './glossary';
+
+export { isAdrenoGpuProfile } from './adreno-profiles';
+export type { AdrenoGpuProfile } from './adreno-profiles';
+import { DEFAULT_OCR_TIER, isOcrTier, type OcrTier } from '@sakutto/models/ocr-catalog';
+import type { GlossaryEntry } from '@sakutto/core/engine/types';
+import {
+  DEFAULT_LOCAL_SERVER_PARALLEL,
+  DEFAULT_LOCAL_SERVER_TIMEOUT_MS,
+  DEFAULT_LOCAL_SERVER_URL,
+  normalizeApiKey,
+  normalizeModelName,
+  normalizeParallel,
+  normalizeServerUrl,
+  normalizeTimeoutMs,
+} from '@sakutto/core/engine/local-server/url';
+import type { EngineSource } from './engine-status';
+import { normalizeCaptionCustomHosts } from '@/captions/custom-hosts';
+import { normalizeGlossary } from '@sakutto/core/shared/glossary';
 import {
   DEFAULT_TARGET_LANGUAGE,
+  canonicalChromeLanguage,
+  canonicalLanguage,
   defaultTargetLanguage,
   isChromeOnlyLanguage,
   isTargetLanguage,
@@ -21,6 +41,96 @@ import {
 } from './shortcuts';
 
 export const SETTINGS_SCHEMA_VERSION = 1;
+
+/**
+ * How line breaks in pasted/selected plain text are reflected in the translation. `wider`
+ * formats the translation like `keep` and adds break marks on the typed page's source box.
+ */
+export const PLAIN_TEXT_LINE_BREAK_MODES = ['none', 'keep', 'blank', 'wider'] as const;
+export type PlainTextLineBreakMode = (typeof PLAIN_TEXT_LINE_BREAK_MODES)[number];
+
+/** Normalizes a stored value; anything unrecognised keeps the historical default. */
+export function normalizePlainTextLineBreaks(value: unknown): PlainTextLineBreakMode {
+  return value === 'keep' || value === 'blank' || value === 'wider' ? value : 'none';
+}
+
+/**
+ * How a finished page translation appears. `sentence` (the default) writes each finished
+ * sentence as it is decoded and settles the block once at the end; `smooth` keeps a block's
+ * source until its translation is finished and swaps it once; `stream` writes the text as it
+ * is decoded.
+ */
+export const TRANSLATION_REVEALS = ['sentence', 'smooth', 'stream'] as const;
+export type TranslationReveal = (typeof TRANSLATION_REVEALS)[number];
+
+/** Normalizes a stored value; anything unrecognised gets the default. */
+export function normalizeTranslationReveal(value: unknown): TranslationReveal {
+  return value === 'smooth' || value === 'stream' || value === 'sentence' ? value : 'sentence';
+}
+
+export const VIDEO_CAPTION_SIZE_MIN = 50;
+export const VIDEO_CAPTION_SIZE_MAX = 150;
+export const VIDEO_CAPTION_SIZE_DEFAULT = 80;
+
+export function normalizeVideoCaptionSize(value: unknown): number {
+  const n = typeof value === 'number' ? value : Number(value);
+  if (!Number.isFinite(n)) return VIDEO_CAPTION_SIZE_DEFAULT;
+  return Math.round(Math.min(VIDEO_CAPTION_SIZE_MAX, Math.max(VIDEO_CAPTION_SIZE_MIN, n)));
+}
+
+/** Percent of the current text size for in-page translation popups. */
+export const TRANSLATION_POPUP_SIZE_MIN = 80;
+export const TRANSLATION_POPUP_SIZE_MAX = 200;
+export const TRANSLATION_POPUP_SIZE_DEFAULT = 100;
+
+export function normalizeTranslationPopupSize(value: unknown): number {
+  const n = typeof value === 'number' ? value : Number(value);
+  if (!Number.isFinite(n)) return TRANSLATION_POPUP_SIZE_DEFAULT;
+  return Math.round(Math.min(TRANSLATION_POPUP_SIZE_MAX, Math.max(TRANSLATION_POPUP_SIZE_MIN, n)));
+}
+
+/**
+ * Chosen selection-popup width in em at 100% text scale. `0` keeps the default
+ * `width: max-content` behaviour. Storing em rather than px makes a saved width grow and
+ * shrink with `translationPopupSize`, and the CSS max-width keeps it inside the viewport.
+ */
+export const TRANSLATION_POPUP_WIDTH_AUTO = 0;
+export const TRANSLATION_POPUP_WIDTH_MIN_EM = 14;
+
+export function normalizeTranslationPopupWidth(value: unknown): number {
+  const n = typeof value === 'number' ? value : Number(value);
+  if (!Number.isFinite(n) || n <= TRANSLATION_POPUP_WIDTH_AUTO) {
+    return TRANSLATION_POPUP_WIDTH_AUTO;
+  }
+  return Math.round(Math.max(TRANSLATION_POPUP_WIDTH_MIN_EM, n) * 100) / 100;
+}
+
+/** Player families that remember their own caption overlay spot. */
+export const VIDEO_CAPTION_POSITION_SITES = ['youtube', 'x', 'other'] as const;
+export type VideoCaptionPositionSite = (typeof VIDEO_CAPTION_POSITION_SITES)[number];
+/** Centre of the overlay as a percent of the player box. */
+export type VideoCaptionPosition = { x: number; y: number };
+export type VideoCaptionPositions = Partial<Record<VideoCaptionPositionSite, VideoCaptionPosition>>;
+
+export function normalizeVideoCaptionPosition(value: unknown): VideoCaptionPosition | undefined {
+  if (!isRecord(value)) return undefined;
+  if (typeof value.x !== 'number' || typeof value.y !== 'number') return undefined;
+  if (!Number.isFinite(value.x) || !Number.isFinite(value.y)) return undefined;
+  return {
+    x: Math.round(Math.min(100, Math.max(0, value.x)) * 10) / 10,
+    y: Math.round(Math.min(100, Math.max(0, value.y)) * 10) / 10,
+  };
+}
+
+export function normalizeVideoCaptionPositions(value: unknown): VideoCaptionPositions {
+  if (!isRecord(value)) return {};
+  const next: VideoCaptionPositions = {};
+  for (const site of VIDEO_CAPTION_POSITION_SITES) {
+    const point = normalizeVideoCaptionPosition(value[site]);
+    if (point) next[site] = point;
+  }
+  return next;
+}
 
 /** Date the bundled PLaMo Community License text was copied into this repository. */
 export const PLAMO_LICENSE_VERSION = '2026-11-05';
@@ -41,15 +151,123 @@ export const PLAMO_NOTICE_VERSION = '2026-11-06';
 export type Formality = 'polite' | 'plain';
 export type DisplayMode = 'replace' | 'bilingual';
 export type TierPreference = 'auto' | 'g' | 'c8' | 'c4' | 'c1';
-
-/** See `shared/adreno-profiles.ts` and `applyAdrenoProfile` (engine/in-browser/backend.ts). */
-export type { AdrenoGpuProfile };
-export { isAdrenoGpuProfile };
 export type TranslationPace = 'fast' | 'quality';
 export type IdleMinutes = 0 | 1 | 5 | 15;
 export const COMPOSE_PLACEMENTS = ['above', 'below', 'corner', 'free'] as const;
 export type ComposePlacement = (typeof COMPOSE_PLACEMENTS)[number];
 export type ComposeFreePoint = { x: number; y: number };
+
+/** Source-language rules the Gmail and Outlook banners share across messages. */
+export interface GmailTranslateLanguages {
+  auto: string[];
+  never: string[];
+}
+
+function canonicalGmailLanguage(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  return canonicalLanguage(value) ?? canonicalChromeLanguage(value);
+}
+
+/**
+ * Reads a stored list of source languages. Duplicates and unsupported tags are dropped so
+ * a menu toggle only has to compare canonical codes.
+ */
+export function normalizeGmailLanguageList(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const languages: string[] = [];
+  for (const entry of value) {
+    const language = canonicalGmailLanguage(entry);
+    if (language !== null && !languages.includes(language)) languages.push(language);
+  }
+  return languages;
+}
+
+/** Never wins when a broken or hand-edited record has the same language in both lists. */
+export function normalizeGmailTranslateLanguages(value: unknown): GmailTranslateLanguages {
+  if (!isRecord(value)) return { auto: [], never: [] };
+  const never = normalizeGmailLanguageList(value.gmailNeverTranslateLangs);
+  const auto = normalizeGmailLanguageList(value.gmailAutoTranslateLangs).filter(
+    (language) => !never.includes(language),
+  );
+  return { auto, never };
+}
+
+export function isGmailAutoTranslateLanguage(
+  language: string | null | undefined,
+  autoLanguages: readonly string[],
+): boolean {
+  const canonical = canonicalGmailLanguage(language);
+  return canonical !== null && autoLanguages.includes(canonical);
+}
+
+export function isGmailNeverTranslateLanguage(
+  language: string | null | undefined,
+  neverLanguages: readonly string[],
+): boolean {
+  const canonical = canonicalGmailLanguage(language);
+  return canonical !== null && neverLanguages.includes(canonical);
+}
+
+export function gmailTranslateLanguagePreference(
+  language: string | null | undefined,
+  languages: { auto: readonly string[]; never: readonly string[] },
+): 'auto' | 'never' | null {
+  if (isGmailNeverTranslateLanguage(language, languages.never)) return 'never';
+  if (isGmailAutoTranslateLanguage(language, languages.auto)) return 'auto';
+  return null;
+}
+
+/**
+ * Turns "Always translate this language" on or off. A language can be in the auto list or
+ * the never list, never both, so enabling one side removes the other.
+ */
+export function toggleGmailAutoTranslateLanguage(
+  language: string | null | undefined,
+  languages: { auto: readonly string[]; never: readonly string[] },
+): GmailTranslateLanguages {
+  const canonical = canonicalGmailLanguage(language);
+  const auto = [...languages.auto];
+  const never = [...languages.never];
+  if (canonical === null) return { auto, never };
+  const index = auto.indexOf(canonical);
+  if (index >= 0) auto.splice(index, 1);
+  else auto.push(canonical);
+  return {
+    auto,
+    never: never.filter((entry) => entry !== canonical),
+  };
+}
+
+/** Turns "Never translate this language" on or off, clearing the auto rule for it. */
+export function toggleGmailNeverTranslateLanguage(
+  language: string | null | undefined,
+  languages: { auto: readonly string[]; never: readonly string[] },
+): GmailTranslateLanguages {
+  const canonical = canonicalGmailLanguage(language);
+  const auto = [...languages.auto];
+  const never = [...languages.never];
+  if (canonical === null) return { auto, never };
+  const index = never.indexOf(canonical);
+  if (index >= 0) never.splice(index, 1);
+  else never.push(canonical);
+  return {
+    auto: auto.filter((entry) => entry !== canonical),
+    never,
+  };
+}
+
+/** Removes a language from whichever list it is in. */
+export function removeGmailTranslateLanguage(
+  language: string | null | undefined,
+  languages: { auto: readonly string[]; never: readonly string[] },
+): GmailTranslateLanguages {
+  const canonical = canonicalGmailLanguage(language);
+  if (canonical === null) return { auto: [...languages.auto], never: [...languages.never] };
+  return {
+    auto: languages.auto.filter((entry) => entry !== canonical),
+    never: languages.never.filter((entry) => entry !== canonical),
+  };
+}
 
 export interface LicenseConsent {
   license: 'plamo-community';
@@ -72,22 +290,41 @@ export interface Settings {
   targetLanguage: TargetLanguage;
   form: Formality;
   display: DisplayMode;
+  githubCodeCommentsOnly: boolean;
+  /** Percent text size for hover, selection, status, and compose translation popups. */
+  translationPopupSize: number;
+  /** Chosen selection-popup width in em at 100% scale; `0` means automatic width. */
+  translationPopupWidth: number;
+  /** Width of the anchored image-translation popup, in em at 100% scale. */
+  imagePopupWidth: number;
+  /**
+   * When false, the fixed page-translation bar stays hidden for normal progress and
+   * completion. Action and error states still use the bar so they are not swallowed.
+   */
+  showPageBar: boolean;
+  /**
+   * How line breaks in typed, selected, or pasted plain text appear in the translation.
+   * `none` keeps the historical joined-paragraph output; `wider` formats the translation
+   * like `keep` and additionally marks each break in the typed page's source box.
+   */
+  plainTextLineBreaks: PlainTextLineBreakMode;
+  translationReveal: TranslationReveal;
   consent: LicenseConsent | null;
   highQualityDismissed: boolean;
+  /**
+   * Kept so stored profiles still load. The popup no longer offers a move to a
+   * shared folder; Settings is the only place to opt in.
+   */
+  sharedFolderOfferDismissed: boolean;
   glossary: GlossaryEntry[];
   idleMinutes: IdleMinutes;
   tier: TierPreference;
-  /** WebGPU setup on an Adreno GPU; only used when WebGPU is chosen there. */
-  gpuProfile: AdrenoGpuProfile;
-  /** The translation model in use (1.3.0); the engine host switches to it when it starts. */
-  modelId: ModelId;
   pace: TranslationPace;
   /** False hides the あA button on message boxes. The shortcut and context menu stay. */
   composeIcon: boolean;
   /**
-   * Per-command on/off in Sakutto. Unchecking disables the in-page key. Clearing the
-   * binding in the browser's shortcut editor also stops in-page handling, unless the
-   * browser never assigned the suggested key (a conflict at install).
+   * Per-command on/off in Sakutto. Unchecking disables the browser command. Clearing a key
+   * in the browser's editor also stops it until another key is assigned.
    */
   shortcutsEnabled: ShortcutEnabled;
   /**
@@ -99,12 +336,75 @@ export interface Settings {
   composeInstantReplace: boolean;
   /** Where the compose preview bar sits. Sites may override this from the bar menu. */
   composePlacement: ComposePlacement;
+  /** Which PLaMo GGUF the engine should load. Survives service-worker and offscreen restarts. */
+  selectedModelId: ModelId;
+  /** PP-OCRv6 detector/recognizer pair used by scanned PDF and image translation. */
+  selectedOcrTier: OcrTier;
+  /**
+   * Where PLaMo requests run. `in-browser` is the packaged wllama engine. `local-server` is
+   * an OpenAI-compatible process the user started (mlx_lm.server, LM Studio, …).
+   */
+  engineSource: EngineSource;
+  localServerUrl: string;
+  localServerModel: string;
+  localServerApiKey: string;
+  localServerTimeoutMs: number;
+  /** False keeps non-loopback URLs from receiving page text. */
+  localServerAllowRemote: boolean;
+  /** How many completions the local server may run at once. */
+  localServerParallel: number;
+  /** Set after the reader accepts the experimental-engine warning once. */
+  localServerExperimentalAck: boolean;
+  /**
+   * When true, captions on the current page are translated on the device after the
+   * content script is present. Off by default: this is the first slice (YouTube
+   * on-demand tracks and HTML5 `textTracks`).
+   */
+  translateVideoCaptions: boolean;
+  /** How translated captions are shown over the player. */
+  videoCaptionDisplay: DisplayMode;
+  /**
+   * Percent of the auto caption size (native or ~5% of player height). 80 is a bit
+   * smaller than the previous fixed size; 100 matches native.
+   */
+  videoCaptionSize: number;
+  /**
+   * When true, a small hide-original control appears on the player after mouse
+   * movement (then auto-hides). Off: use this page or the popup instead.
+   */
+  videoCaptionOriginalToggle: boolean;
+  /**
+   * Per-site overlay centre, in percent of the player. Missing keys keep the
+   * default bottom-centre placement. YouTube and X are stored separately.
+   */
+  videoCaptionPositions: VideoCaptionPositions;
+  /** Extra hosts that run the generic HTML5 caption adapter. YouTube and X stay built-in. */
+  captionCustomHosts: string[];
+  /**
+   * When true, an opened Gmail or Outlook message whose body is not in the target language
+   * gets a small translate banner. The message body is translated only after the reader
+   * clicks.
+   */
+  gmailTranslateBanner: boolean;
+  /** Source languages the mail banner translates without offering first. */
+  gmailAutoTranslateLangs: string[];
+  /** Source languages the mail banner leaves alone. */
+  gmailNeverTranslateLangs: string[];
+  /** WebGPU setup on an Adreno GPU; only used when WebGPU is chosen there. */
+  gpuProfile: AdrenoGpuProfile;
   /**
    * Touch runtimes (Edge for Android): put the floating translate button on every page
    * the extension may access, without opening the popup there first. Sites set to "never"
    * are skipped.
    */
   fabEverywhere: boolean;
+  /**
+   * Desktop: the same floating button on every page. Defaults off. Desktop installs from
+   * 1.3.0 already stored `fabEverywhere: true` without a switch the reader could see, and
+   * the all-sites permission is shared with upstream's switch, so desktop must not grow a
+   * button until this one is turned on.
+   */
+  fabEverywhereDesktop: boolean;
 }
 
 export type SettingsPatch = Partial<
@@ -113,19 +413,46 @@ export type SettingsPatch = Partial<
     | 'targetLanguage'
     | 'form'
     | 'display'
+    | 'githubCodeCommentsOnly'
+    | 'translationPopupSize'
+    | 'translationPopupWidth'
+    | 'imagePopupWidth'
+    | 'showPageBar'
+    | 'plainTextLineBreaks'
+    | 'translationReveal'
     | 'consent'
     | 'highQualityDismissed'
+    | 'sharedFolderOfferDismissed'
     | 'glossary'
     | 'idleMinutes'
     | 'tier'
-    | 'gpuProfile'
-    | 'modelId'
     | 'pace'
     | 'composeIcon'
     | 'composeTargetLanguage'
     | 'composeInstantReplace'
     | 'composePlacement'
+    | 'selectedModelId'
+    | 'selectedOcrTier'
+    | 'engineSource'
+    | 'localServerUrl'
+    | 'localServerModel'
+    | 'localServerApiKey'
+    | 'localServerTimeoutMs'
+    | 'localServerAllowRemote'
+    | 'localServerParallel'
+    | 'localServerExperimentalAck'
+    | 'translateVideoCaptions'
+    | 'videoCaptionDisplay'
+    | 'videoCaptionSize'
+    | 'videoCaptionOriginalToggle'
+    | 'videoCaptionPositions'
+    | 'captionCustomHosts'
+    | 'gmailTranslateBanner'
+    | 'gmailAutoTranslateLangs'
+    | 'gmailNeverTranslateLangs'
+    | 'gpuProfile'
     | 'fabEverywhere'
+    | 'fabEverywhereDesktop'
   >
 > & {
   shortcutsEnabled?: Partial<ShortcutEnabled>;
@@ -136,20 +463,47 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
   targetLanguage: DEFAULT_TARGET_LANGUAGE,
   form: 'polite',
   display: 'replace',
+  githubCodeCommentsOnly: true,
+  translationPopupSize: TRANSLATION_POPUP_SIZE_DEFAULT,
+  translationPopupWidth: TRANSLATION_POPUP_WIDTH_AUTO,
+  imagePopupWidth: TRANSLATION_POPUP_WIDTH_AUTO,
+  showPageBar: true,
+  plainTextLineBreaks: 'none',
+  translationReveal: 'sentence',
   consent: null,
   highQualityDismissed: false,
+  sharedFolderOfferDismissed: false,
   glossary: [],
   idleMinutes: 5,
   tier: 'auto',
-  gpuProfile: DEFAULT_ADRENO_GPU_PROFILE,
-  modelId: DEFAULT_MODEL_ID,
   pace: 'quality',
   composeIcon: true,
   shortcutsEnabled: defaultShortcutEnabled(),
   composeTargetLanguage: null,
   composeInstantReplace: false,
   composePlacement: 'above',
+  selectedModelId: DEFAULT_MODEL_ID,
+  selectedOcrTier: DEFAULT_OCR_TIER,
+  engineSource: 'in-browser',
+  localServerUrl: DEFAULT_LOCAL_SERVER_URL,
+  localServerModel: '',
+  localServerApiKey: '',
+  localServerTimeoutMs: DEFAULT_LOCAL_SERVER_TIMEOUT_MS,
+  localServerAllowRemote: false,
+  localServerParallel: DEFAULT_LOCAL_SERVER_PARALLEL,
+  localServerExperimentalAck: false,
+  translateVideoCaptions: false,
+  videoCaptionDisplay: 'bilingual',
+  videoCaptionSize: VIDEO_CAPTION_SIZE_DEFAULT,
+  videoCaptionOriginalToggle: true,
+  videoCaptionPositions: {},
+  captionCustomHosts: [],
+  gmailTranslateBanner: true,
+  gmailAutoTranslateLangs: [],
+  gmailNeverTranslateLangs: [],
+  gpuProfile: DEFAULT_ADRENO_GPU_PROFILE,
   fabEverywhere: true,
+  fabEverywhereDesktop: false,
 });
 
 export function createDefaultSettings(uiLanguage: string): Settings {
@@ -177,6 +531,7 @@ export function normalizeSettings(value: unknown, uiLanguage: string): Settings 
   const defaults = createDefaultSettings(uiLanguage);
   if (!isRecord(value) || value.schemaVersion !== SETTINGS_SCHEMA_VERSION) return defaults;
 
+  const gmailLanguages = normalizeGmailTranslateLanguages(value);
   return {
     schemaVersion: SETTINGS_SCHEMA_VERSION,
     targetLanguage: isTargetLanguage(value.targetLanguage)
@@ -184,21 +539,96 @@ export function normalizeSettings(value: unknown, uiLanguage: string): Settings 
       : defaults.targetLanguage,
     form: value.form === 'plain' ? 'plain' : 'polite',
     display: value.display === 'bilingual' ? 'bilingual' : 'replace',
+    githubCodeCommentsOnly: value.githubCodeCommentsOnly !== false,
+    translationPopupSize: normalizeTranslationPopupSize(value.translationPopupSize),
+    translationPopupWidth: normalizeTranslationPopupWidth(value.translationPopupWidth),
+    imagePopupWidth: normalizeTranslationPopupWidth(value.imagePopupWidth),
+    showPageBar: value.showPageBar !== false,
+    plainTextLineBreaks: normalizePlainTextLineBreaks(value.plainTextLineBreaks),
+    translationReveal: normalizeTranslationReveal(value.translationReveal),
     consent: normalizeConsent(value.consent),
     highQualityDismissed: value.highQualityDismissed === true,
+    sharedFolderOfferDismissed: value.sharedFolderOfferDismissed === true,
     glossary: normalizeGlossary(value.glossary),
     idleMinutes: isIdleMinutes(value.idleMinutes) ? value.idleMinutes : defaults.idleMinutes,
     tier: isTierPreference(value.tier) ? value.tier : defaults.tier,
-    gpuProfile: isAdrenoGpuProfile(value.gpuProfile) ? value.gpuProfile : defaults.gpuProfile,
-    modelId: isModelId(value.modelId) ? value.modelId : defaults.modelId,
+    gpuProfile: normalizeAdrenoGpuProfile(value.gpuProfile),
     pace: isTranslationPace(value.pace) ? value.pace : defaults.pace,
     composeIcon: value.composeIcon !== false,
     shortcutsEnabled: normalizeShortcutEnabled(value.shortcutsEnabled),
     composeTargetLanguage: normalizeComposeTarget(value.composeTargetLanguage),
     composeInstantReplace: value.composeInstantReplace === true,
     composePlacement: isComposePlacement(value.composePlacement) ? value.composePlacement : 'above',
+    selectedModelId: normalizeSelectedModelId(
+      value.selectedModelId !== undefined ? value.selectedModelId : value.modelId,
+    ),
     fabEverywhere: value.fabEverywhere !== false,
+    fabEverywhereDesktop: value.fabEverywhereDesktop === true,
+    selectedOcrTier: isOcrTier(value.selectedOcrTier) ? value.selectedOcrTier : DEFAULT_OCR_TIER,
+    engineSource: isEngineSource(value.engineSource) ? value.engineSource : 'in-browser',
+    localServerUrl: normalizeServerUrl(
+      typeof value.localServerUrl === 'string' ? value.localServerUrl : DEFAULT_LOCAL_SERVER_URL,
+    ),
+    localServerModel: normalizeModelName(value.localServerModel),
+    localServerApiKey: normalizeApiKey(value.localServerApiKey),
+    localServerTimeoutMs: normalizeTimeoutMs(value.localServerTimeoutMs),
+    localServerAllowRemote: value.localServerAllowRemote === true,
+    localServerParallel: normalizeParallel(value.localServerParallel),
+    localServerExperimentalAck: value.localServerExperimentalAck === true,
+    translateVideoCaptions: value.translateVideoCaptions === true,
+    videoCaptionDisplay: value.videoCaptionDisplay === 'replace' ? 'replace' : 'bilingual',
+    videoCaptionSize: normalizeVideoCaptionSize(value.videoCaptionSize),
+    videoCaptionOriginalToggle: value.videoCaptionOriginalToggle !== false,
+    videoCaptionPositions: normalizeVideoCaptionPositions(value.videoCaptionPositions),
+    captionCustomHosts: normalizeCaptionCustomHosts(value.captionCustomHosts),
+    gmailTranslateBanner: value.gmailTranslateBanner !== false,
+    gmailAutoTranslateLangs: gmailLanguages.auto,
+    gmailNeverTranslateLangs: gmailLanguages.never,
   };
+}
+
+/**
+ * The floating button on every page. Android reads `fabEverywhere` (default on). Desktop
+ * reads `fabEverywhereDesktop` (default off), so a 1.3.0 record that stored
+ * `fabEverywhere: true` does not grow a button on desktop.
+ */
+export function fabEverywhereEnabled(
+  settings: Pick<Settings, 'fabEverywhere'> & { fabEverywhereDesktop?: boolean },
+  touch: boolean,
+): boolean {
+  return touch ? settings.fabEverywhere : settings.fabEverywhereDesktop === true;
+}
+
+/**
+ * Whether the content script should mount the floating button.
+ *
+ * Touch (`isTouchRuntime()`, the same predicate 1.3.0 used) always mounts once the
+ * script is running. `fabEverywhere` only decides whether the background injects that
+ * script on load; it does not hide a button a phone user just opened the popup to get.
+ *
+ * Desktop mounts only when `fabEverywhereDesktop` is on, the license is accepted, and
+ * this host is not `auto: 'never'`. A `never` host stays invisible for the passive
+ * all-sites injection, and appears after an explicit popup or command on that page.
+ */
+export function shouldMountFloatingButton(
+  settings: Pick<Settings, 'fabEverywhere' | 'fabEverywhereDesktop' | 'consent'> | null,
+  touch: boolean,
+  site?: {
+    auto?: 'ask' | 'always' | 'never';
+    /** Popup, context menu, or command already reached this document. */
+    explicitActivation?: boolean;
+  },
+): boolean {
+  if (touch) return true;
+  if (!settings || !hasLicenseConsent(settings) || settings.fabEverywhereDesktop !== true) {
+    return false;
+  }
+  if (site?.auto === 'never' && site.explicitActivation !== true) return false;
+  return true;
+}
+
+export function isEngineSource(value: unknown): value is EngineSource {
+  return value === 'in-browser' || value === 'local-server';
 }
 
 export function isComposePlacement(value: unknown): value is ComposePlacement {

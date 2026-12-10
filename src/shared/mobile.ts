@@ -10,14 +10,16 @@
  * 1.3.0 offers every catalog model (the settings warn about the > 1 GB ones on a phone).
  */
 
-import { getModel, isModelId, type ModelId } from '@/engine/model/catalog';
+import { getModel, isModelId, type ModelId } from '@sakutto/models/catalog';
 
 /** The default model on Edge for Android: 573 MB, the one the onboarding downloads. */
 export const MOBILE_MODEL_ID: ModelId = 'plamo-3-translate-0.8b-q4_k_m';
 
-/** Conservative engine limits for a phone: fewer threads, smaller batch. */
-export const MOBILE_MAX_THREADS = 4;
-export const MOBILE_MAX_BATCH = 256;
+/** Conservative engine limits for a phone: fewer threads, smaller batch (defined in @sakutto/core). */
+export {
+  MOBILE_MAX_BATCH,
+  MOBILE_MAX_THREADS,
+} from '@sakutto/core/engine/in-browser/mobile-limits';
 
 export function isAndroidUserAgent(userAgent: string): boolean {
   return /Android/i.test(userAgent);

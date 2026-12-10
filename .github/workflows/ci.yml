@@ -4,11 +4,15 @@ on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # Cancel superseded PR pushes. Do not cancel main: a nearly finished wllama
+  # compile that is cancelled never writes the cache, and the next push compiles
+  # from scratch.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -22,10 +26,11 @@ jobs:
       code: ${{ steps.scope.outputs.code }}
       wllama: ${{ steps.scope.outputs.wllama }}
       bundle: ${{ steps.scope.outputs.bundle }}
+      changeset: ${{ steps.scope.outputs.changeset }}
     steps:
+      # Only the two trees are diffed. A one-commit checkout plus a depth-1 fetch of
+      # the base is enough and avoids downloading the full history on every run.
       - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
 
       - uses: actions/setup-node@v7
         with:
@@ -41,21 +46,94 @@ jobs:
             echo "wllama=false" >> "$GITHUB_OUTPUT"
             echo "code=true" >> "$GITHUB_OUTPUT"
             echo "bundle=false" >> "$GITHUB_OUTPUT"
+            echo "changeset=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           if [ -z "$BASE_SHA" ] || [ "$BASE_SHA" = "0000000000000000000000000000000000000000" ]; then
             echo "wllama=true" >> "$GITHUB_OUTPUT"
             echo "code=true" >> "$GITHUB_OUTPUT"
             echo "bundle=true" >> "$GITHUB_OUTPUT"
+            echo "changeset=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           if ! git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null; then
-            git fetch --no-tags origin "$BASE_SHA"
+            git fetch --no-tags --depth=1 origin "$BASE_SHA"
           fi
-          git diff --name-only "$BASE_SHA" HEAD | node scripts/ci-changed.ts --stdin | tee -a "$GITHUB_OUTPUT"
+          git diff --name-status "$BASE_SHA" HEAD > "$RUNNER_TEMP/changed-files.txt"
+          node scripts/ci-changed.ts --name-status --stdin < "$RUNNER_TEMP/changed-files.txt" | tee -a "$GITHUB_OUTPUT"
 
-  checks:
-    needs: changes
+      - name: Require a changeset for package changes
+        if: ${{ github.event_name == 'pull_request' && steps.scope.outputs.changeset == 'true' }}
+        run: |
+          echo "::error::Changes under packages/* need a new .changeset/*.md with the correct semver bump."
+          exit 1
+
+      - name: Job summary
+        if: always()
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          CODE: ${{ steps.scope.outputs.code }}
+          WLLAMA: ${{ steps.scope.outputs.wllama }}
+          BUNDLE: ${{ steps.scope.outputs.bundle }}
+          CHANGESET: ${{ steps.scope.outputs.changeset }}
+          DRAFT: ${{ github.event.pull_request.draft }}
+        run: |
+          set -euo pipefail
+          package="no"
+          if [ "$EVENT_NAME" = "workflow_dispatch" ] || [ "$BUNDLE" = "true" ]; then
+            package="yes (bundle or manual)"
+          elif [ "$EVENT_NAME" = "push" ] && [ "$CODE" = "true" ]; then
+            package="yes (main, code change)"
+          else
+            package="skipped"
+          fi
+          {
+            echo "## Change scope"
+            echo ""
+            echo "- event: \`$EVENT_NAME\`"
+            echo "- draft: \`${DRAFT:-n/a}\`"
+            echo "- code: \`$CODE\`"
+            echo "- wllama inputs: \`$WLLAMA\`"
+            echo "- bundle: \`$BUNDLE\`"
+            echo "- changeset required: \`${CHANGESET:-false}\`"
+            echo "- package jobs: $package"
+            echo "- pinned-wllama: always"
+            echo "- checks: split static/unit/e2e; e2e skipped only for docs-only pull_request"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # Static, unit, and pinned checks do not read the change scope, so they start
+  # alongside `changes` instead of waiting for it. `checks` still waits for all.
+  checks-static:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 12.15.0
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm format:check
+      - run: pnpm typecheck
+      - run: pnpm api:check
+
+      - name: Job summary
+        if: always()
+        run: |
+          {
+            echo "## checks-static"
+            echo ""
+            echo "- lint / format / typecheck / public API reports"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  checks-unit:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -77,27 +155,153 @@ jobs:
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
-      - run: pnpm lint
-      - run: pnpm format:check
-      - run: pnpm typecheck
       - run: pnpm test
+      - run: pnpm bench:pdf:layout
+      - run: pnpm bench:equality --check
+
+      - name: Job summary
+        if: always()
+        run: |
+          {
+            echo "## checks-unit"
+            echo ""
+            echo "- unit / bench:pdf:layout / bench:equality"
+            echo "- fetch-depth: 0 so bench-fixtures can see named commits"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  e2e:
+    name: e2e (${{ matrix.shard }}/4)
+    needs: changes
+    if: ${{ github.event_name != 'pull_request' || needs.changes.outputs.code == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      # Four shards keep the slowest test mix closer to the median. Three shards
+      # regularly left shard 1 at ~2 min while shard 3 finished in ~1 min.
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 12.15.0
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
 
       - id: playwright
         shell: bash
-        run: echo "key=playwright-chromium-${RUNNER_OS}-$(sha256sum pnpm-lock.yaml | awk '{print $1}')" >> "$GITHUB_OUTPUT"
+        run: echo "key=playwright-chromium-${RUNNER_OS}-${ImageOS:-unknown}-$(sha256sum pnpm-lock.yaml | awk '{print $1}')" >> "$GITHUB_OUTPUT"
 
       - uses: actions/cache@v6
+        id: playwright-cache
         with:
           path: ~/.cache/ms-playwright
           key: ${{ steps.playwright.outputs.key }}
 
-      - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm test:e2e
+      # Invariant: browser only, never `--with-deps`. CI does not apt-get fonts;
+      # GitHub-hosted Ubuntu already ships Chromium's shared libraries. Tests
+      # must not depend on CJK font metrics. Binaries still come from the cache.
+      - name: Install Playwright Chromium
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: pnpm exec playwright install chromium
+
+      - name: Run e2e shard ${{ matrix.shard }}/4
+        run: pnpm test:e2e --shard=${{ matrix.shard }}/4
         env:
           PLAYWRIGHT_SKIP_INSTALL: '1'
 
+      - name: Job summary
+        if: always()
+        run: |
+          {
+            echo "## e2e shard ${{ matrix.shard }}/4"
+            echo ""
+            echo "- Playwright chromium, no apt fonts"
+            echo "- e2e is skipped only for docs-only pull_request changes"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  caption-quality:
+    name: caption-quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 12.15.0
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - id: playwright
+        shell: bash
+        run: echo "key=playwright-chromium-${RUNNER_OS}-${ImageOS:-unknown}-$(sha256sum pnpm-lock.yaml | awk '{print $1}')" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@v6
+        id: playwright-cache
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ steps.playwright.outputs.key }}
+
+      - name: Install Playwright Chromium
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: pnpm exec playwright install chromium
+
+      - name: Measure YouTube caption quality
+        run: pnpm caption:quality
+        env:
+          PLAYWRIGHT_SKIP_INSTALL: '1'
+
+      - name: Job summary
+        if: always()
+        run: |
+          {
+            echo "## caption-quality"
+            echo ""
+            echo "- deterministic json3 ASR fixtures, fake engine, 50ms overlay sampling"
+            echo "- sentence units, latency, staleness, isolation, layout, native hiding"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # Branch protection requires the stable `checks` name. This aggregate is green
+  # when every split job passed or e2e was intentionally skipped for docs-only PRs.
+  checks:
+    name: checks
+    needs: [changes, checks-static, checks-unit, e2e, caption-quality]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify split checks
+        if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+        run: |
+          echo "One or more required jobs did not succeed." >&2
+          exit 1
+
+      - name: Job summary
+        run: |
+          {
+            echo "## checks"
+            echo ""
+            echo "- checks-static: ${{ needs.checks-static.result }}"
+            echo "- checks-unit: ${{ needs.checks-unit.result }}"
+            echo "- e2e: ${{ needs.e2e.result }}"
+            echo "- caption-quality: ${{ needs.caption-quality.result }}"
+            echo "- e2e is skipped only for docs-only pull_request changes"
+          } >> "$GITHUB_STEP_SUMMARY"
+
   pinned-wllama:
-    needs: changes
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -110,18 +314,56 @@ jobs:
       - name: Check the pinned source and the MV3 patches
         run: node scripts/wllama/build.ts --check
 
-  package:
+  wllama:
     needs: changes
     if: ${{ github.event_name == 'workflow_dispatch' || needs.changes.outputs.bundle == 'true' || (github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.changes.outputs.code == 'true') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/build-wllama
+
+      - name: Stage wllama artifacts
+        run: |
+          set -euo pipefail
+          mkdir -p staged-wllama/vendor/wllama staged-wllama/public/vendor
+          cp -a vendor/wllama/dist staged-wllama/vendor/wllama/dist
+          cp -a public/vendor/wllama staged-wllama/public/vendor/wllama
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: wllama-dist
+          if-no-files-found: error
+          compression-level: 0
+          path: staged-wllama
+
+  package:
+    needs: [changes, wllama]
     strategy:
       fail-fast: false
       matrix:
         target: [chrome, firefox, edge]
     name: Package ${{ matrix.target }}
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: wllama-dist
+          path: staged-wllama
+
+      - name: Restore wllama artifacts
+        run: |
+          set -euo pipefail
+          mkdir -p vendor/wllama public/vendor
+          rm -rf vendor/wllama/dist public/vendor/wllama
+          cp -a staged-wllama/vendor/wllama/dist vendor/wllama/dist
+          cp -a staged-wllama/public/vendor/wllama public/vendor/wllama
+
       - uses: ./.github/actions/package-extension
         with:
           target: ${{ matrix.target }}
+          skip-wllama: true

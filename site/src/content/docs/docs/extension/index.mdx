@@ -1,0 +1,30 @@
+---
+title: 拡張機能ガイド
+description: Sakutto ブラウザ拡張機能の導入方法と機能別ガイドの入口。
+sidebar:
+  order: 1
+---
+
+import { CardGrid, LinkCard } from '@astrojs/starlight/components';
+
+Sakutto は、Web ページ、PDF、画像、動画の字幕、選択範囲、入力中の文章をブラウザ内で翻訳する拡張機能です。アカウントは不要で、既定では翻訳する本文を外部サーバーへ送りません。
+
+<CardGrid>
+  <LinkCard
+    title="インストールと初回設定"
+    href="/docs/extension/setup/"
+    description="Chrome / Firefox への追加、ピン留め、ライセンス確認、初回モデル取得を順番に案内します。"
+  />
+  <LinkCard
+    title="機能別の使い方"
+    href="/docs/extension/usage/"
+    description="Web ページ、PDF、画像の中の文字、動画字幕、選択範囲、入力中文章の翻訳手順を確認できます。"
+  />
+</CardGrid>
+
+## 始める前に知っておくこと
+
+- Chrome 116 以降または Firefox 153 以降で使えます。
+- 初回だけ翻訳モデルなどをダウンロードします。合計約 600 MB あるため、Wi-Fi など安定した通信環境がおすすめです。
+- 2 回目以降はダウンロード済みのモデルを端末内から読み込みます。
+- 翻訳結果やページ本文が開発者へ自動送信されることはありません。詳しくは [プライバシーポリシー](/privacy/) を確認してください。

@@ -1,3 +1,12 @@
+import {
+  GITHUB_CODE_COMMENT,
+  githubCommentRow,
+  isGitHubCodeComment,
+  isGitHubCodeFileView,
+  isGitHubCodeRegion,
+  isGitHubPageProse,
+} from './github-code';
+
 /** A control the reader types into. The text in one is the reader's own, never page copy. */
 const FIELD_SELECTORS = [
   'textarea',
@@ -7,8 +16,11 @@ const FIELD_SELECTORS = [
   '[role="textbox"]',
 ];
 
+/**
+ * Everything except `<pre>`. A pre is excluded by default too, but a narrow prose gate below
+ * lets a board comment body through, so it is kept as a separate selector that can be skipped.
+ */
 const EXCLUDED_SELECTOR = [
-  'pre',
   'code',
   'kbd',
   'samp',
@@ -22,6 +34,40 @@ const EXCLUDED_SELECTOR = [
   '[translate="no"]',
   '.notranslate',
 ].join(', ');
+
+const ANY_EXCLUDED_SELECTOR = `pre, ${EXCLUDED_SELECTOR}`;
+
+/**
+ * Community boards put a comment body straight into a bare `<pre>` — arca.live uses
+ * `div.message > div.text > pre`. That is prose, not a code fence. The gate is positive and
+ * narrow: a text-only pre (at most `<br>`s) directly under `div.text`, inside a message or
+ * comment container nearby. Standalone code, highlighted fences and `pre.algorithm` keep the
+ * blanket exclusion they had before this gate existed.
+ */
+const COMMENT_CLASS = /(?:^|[-_])comment(?:[-_]|$)/iu;
+const COMMENT_ANCESTOR_DEPTH = 6;
+
+export function isProsePre(element: Element): boolean {
+  if (element.localName !== 'pre') return false;
+  for (const child of element.children) {
+    // Highlighted code is still code, even when a board wraps it in a comment.
+    if (child.localName !== 'br') return false;
+  }
+  const parent = element.parentElement;
+  if (!parent || parent.localName !== 'div' || !parent.classList.contains('text')) return false;
+
+  let ancestor = parent.parentElement;
+  for (let depth = 0; ancestor && depth < COMMENT_ANCESTOR_DEPTH; depth += 1) {
+    if (
+      ancestor.classList.contains('message') ||
+      Array.from(ancestor.classList).some((name) => COMMENT_CLASS.test(name))
+    ) {
+      return true;
+    }
+    ancestor = ancestor.parentElement;
+  }
+  return false;
+}
 
 /**
  * Inline code inside a sentence. It must never be rewritten, and it must not move either.
@@ -114,11 +160,71 @@ const OWN_UI_TAGS: ReadonlySet<string> = new Set([
   'SAKUTTO-PERF',
   'SAKUTTO-STATUS',
   'SAKUTTO-BAR',
+  'SAKUTTO-CAPTIONS',
 ]);
 
+const SCRIPT_SELECTOR = 'sub, sup';
+
+/**
+ * A class token that names a script. The token boundary keeps `subscription`, `subject`
+ * and `support` out, while `NLM_sub`, `chem-subscript`, `align-super` and `sub2` still
+ * match. Such a name is only trusted for a short glyph, so a paragraph wrapped in a
+ * `subtitle` class is not mistaken for page copy that has to stay in place.
+ */
+const SCRIPT_CLASS = /(?:^|[-_])(?:nlm[-_]?)?(sub|sup)(?:script)?(?=$|[-_]|\d)/iu;
+
+const SCRIPT_GLYPH = /^[\p{L}\p{N}\p{M}\p{P}\p{S}]+$/u;
+const SCRIPT_GLYPH_MAX = 8;
+const SCRIPT_NUMBER_OR_SYMBOL = /[\p{N}\p{P}\p{S}]/u;
+
+/**
+ * A short run that looks like a script rather than prose. Digits and symbols qualify at
+ * any script length; a run of only letters has to be a short variable or abbreviation, so
+ * an ordinary word that happens to sit in a `sub`-named class is left alone.
+ */
+export function isScriptGlyph(value: string): boolean {
+  const trimmed = value.trim();
+  if (trimmed.length === 0 || trimmed.length > SCRIPT_GLYPH_MAX) return false;
+  if (/\s/u.test(trimmed) || !SCRIPT_GLYPH.test(trimmed)) return false;
+  return SCRIPT_NUMBER_OR_SYMBOL.test(trimmed) || trimmed.length <= 3;
+}
+
+export type ScriptPosition = 'sub' | 'super';
+
+function classScriptPosition(element: Element): ScriptPosition | null {
+  for (const name of element.classList) {
+    // Split camel-case names as well, so a Word-style `MsoSuperscript` or a framework's
+    // `fooSub` is read like `mso-superscript` or `foo-sub`.
+    const normalized = name.replace(/([a-z0-9])([A-Z])/gu, '$1-$2');
+    const match = SCRIPT_CLASS.exec(normalized);
+    if (!match) continue;
+    return match[1]?.toLowerCase() === 'sub' ? 'sub' : 'super';
+  }
+  return null;
+}
+
+function styleScriptPosition(element: Element): ScriptPosition | null {
+  const view = element.ownerDocument.defaultView;
+  if (!view) return null;
+  const align = view.getComputedStyle(element).verticalAlign;
+  if (align === 'sub') return 'sub';
+  if (align === 'super') return 'super';
+  return null;
+}
+
+/**
+ * Which script an element paints as, if any. Native tags are certain. Publisher markup uses
+ * either a `vertical-align` or a class such as `NLM_sub`; both are only believed when the
+ * element holds a short glyph, because a whole caption can share the same class.
+ */
+export function scriptPositionOf(element: Element): ScriptPosition | null {
+  if (element.localName === 'sub') return 'sub';
+  if (element.localName === 'sup') return 'super';
+  if (!isScriptGlyph(element.textContent ?? '')) return null;
+  return classScriptPosition(element) ?? styleScriptPosition(element);
+}
+
 const FROZEN_SELECTOR = [
-  'sup',
-  'sub',
   'ruby',
   'rt',
   'rp',
@@ -213,8 +319,32 @@ export function isBlockElement(element: Element): boolean {
   return BLOCK_TAGS.has(element.tagName.toLowerCase());
 }
 
-export function isTranslationExcluded(element: Element): boolean {
-  return isOwnUi(element) || element.closest(EXCLUDED_SELECTOR) !== null;
+/** Whether a block, translated as a segment of its own, sits anywhere inside the element. */
+export function containsBlock(element: Element): boolean {
+  return element.querySelector(BLOCK_SELECTOR) !== null;
+}
+
+/**
+ * The nearest excluded element, with the prose-pre gate removed. `closest()` is still used
+ * for the common case; only a matched bare pre that passes the gate is skipped, and the
+ * search then resumes above it so a real marker higher up is never lost.
+ */
+function nearestExcluded(element: Element): Element | null {
+  let excluded = element.closest(ANY_EXCLUDED_SELECTOR);
+  while (excluded && isProsePre(excluded) && !excluded.matches(EXCLUDED_SELECTOR)) {
+    excluded = excluded.parentElement?.closest(ANY_EXCLUDED_SELECTOR) ?? null;
+  }
+  return excluded;
+}
+
+export function isTranslationExcluded(element: Element, boundary?: Element): boolean {
+  if (isOwnUi(element)) return true;
+  const excluded = nearestExcluded(element);
+  if (!excluded) return false;
+  // An explicit scan of a subtree (a mail body, a selected region) is not cancelled by a
+  // `translate="no"` or field marker on the app shell above it. The marker still applies
+  // when it sits on the element itself or on anything inside the scanned subtree.
+  return boundary === undefined || boundary.contains(excluded);
 }
 
 /**
@@ -257,6 +387,13 @@ export function isScreenReaderOnly(element: Element): boolean {
 class VisibilityProbe {
   private readonly memo = new WeakMap<Element, boolean>();
 
+  constructor(private readonly boundary: Element | null = null) {}
+
+  /** True when this element carries an excluded marker at or below the scanned root. */
+  excluded(element: Element): boolean {
+    return isTranslationExcluded(element, this.boundary ?? undefined);
+  }
+
   /** False for the element or any container above it that is hidden or excluded. */
   skipped(element: Element): boolean {
     const cached = this.memo.get(element);
@@ -268,7 +405,7 @@ class VisibilityProbe {
     const parent = element.parentElement;
     const value =
       (parent !== null && this.skipped(parent)) ||
-      isTranslationExcluded(element) ||
+      this.excluded(element) ||
       isAriaHiddenLeaf(element) ||
       isScreenReaderOnly(element) ||
       isCollapsedDetail(element) ||
@@ -447,7 +584,7 @@ export function isDataRowCell(element: Element): boolean {
     const row: Element | null = node.parentElement;
     if (!row) return false;
     if (isRepeatedRow(row)) return true;
-    node = row.parentElement;
+    node = row;
   }
   return false;
 }
@@ -622,6 +759,18 @@ export function isKeptInlineText(value: string): boolean {
 }
 
 /**
+ * Subscript and superscript. Their position in the line is content, not decoration, so they
+ * keep their place through a placeholder instead of being dropped from the segment.
+ *
+ * Publishers do not always use `<sub>`/`<sup>`: NLM-style JATS markup uses
+ * `<span class="NLM_sub">`, and a stylesheet can lower or raise any inline span. Those
+ * elements are recognized too, so the digit is kept atomic exactly like a native tag.
+ */
+export function isSubSuperscript(element: Element): boolean {
+  return element.matches(SCRIPT_SELECTOR) || scriptPositionOf(element) !== null;
+}
+
+/**
  * Citations, pronunciation and short foreign-language names stay in the DOM.
  * They are not sent to the model, so a bad generation cannot scramble them.
  */
@@ -700,19 +849,60 @@ type WalkContext = 'flow' | 'item' | 'row';
  * They are ranked later, not dropped: on a model card, an issue or a dashboard the
  * sidebar is often the only prose a reader wants.
  */
-export function* eachTranslatableBlock(root: ParentNode): Generator<Element> {
-  const start = root instanceof Document ? root.documentElement : root;
+export function* eachTranslatableBlock(
+  root: ParentNode,
+  githubCodeCommentsOnly = true,
+): Generator<Element> {
+  const doc = root.nodeType === Node.DOCUMENT_NODE ? (root as Document) : root.ownerDocument;
+  const start = root === doc ? doc.documentElement : root;
   if (!start) return;
-  const probe = new VisibilityProbe();
+  const protectCode = githubCodeCommentsOnly && isGitHubCodeFileView(doc);
+  const probe = new VisibilityProbe(start instanceof Element ? start : null);
   const layout = new LayoutProbe();
   const repeatedCells = repeatedCellTexts(start);
   if (start instanceof Element) {
-    yield* visitBlock(start, probe, layout, 'flow', repeatedCells);
+    yield* visitBlock(start, probe, layout, 'flow', repeatedCells, protectCode);
     return;
   }
   for (const child of start.children) {
-    yield* visitBlock(child, probe, layout, 'flow', repeatedCells);
+    yield* visitBlock(child, probe, layout, 'flow', repeatedCells, protectCode);
   }
+}
+
+/**
+ * The inline wrapper that actually holds a plain-text mail body. Gmail sometimes puts the
+ * whole message in `.a3s > span` (or `<font>`, or a nested pair), so yielding the outer
+ * `.a3s` would leave the `<br>`s inside a placeholder child. Following a single transparent
+ * inline wrapper is read-only: the DOM is never wrapped or unwrapped, and the `<br>`s stay
+ * exactly where the message put them for the renderer to map lines onto.
+ *
+ * Only whitespace may sit beside the wrapper, and only one wrapper may be followed. If the
+ * container has text of its own, or more than one child, it stays the segment so nothing
+ * appended after the body is dropped.
+ */
+function breakWrapperHost(
+  element: Element,
+  probe: VisibilityProbe,
+  layout: LayoutProbe,
+): Element | null {
+  for (const child of element.childNodes) {
+    if (child.nodeType !== Node.TEXT_NODE) continue;
+    if ((child.nodeValue ?? '').trim().length > 0) return null;
+  }
+
+  let only: Element | null = null;
+  for (const child of element.children) {
+    if (only !== null) return null;
+    only = child;
+  }
+  if (!only) return null;
+  if (probe.excluded(only) || isSkipped(only, probe) || isAriaHiddenLeaf(only)) return null;
+  if (!layout.inline(only)) return null;
+
+  for (const child of only.children) {
+    if (child.localName === 'br') return only;
+  }
+  return breakWrapperHost(only, probe, layout);
 }
 
 /**
@@ -736,8 +926,31 @@ function* visitBlock(
   layout: LayoutProbe,
   context: WalkContext,
   repeatedCells: ReadonlySet<string>,
+  githubCodeCommentsOnly: boolean,
 ): Generator<Element> {
-  if (isTranslationExcluded(element) || isAriaHiddenLeaf(element)) return;
+  if (probe.excluded(element) || isAriaHiddenLeaf(element)) return;
+
+  // GitHub renders its read-only file view as divs, with syntax-highlighted comment spans.
+  if (githubCodeCommentsOnly && isGitHubCodeRegion(element)) {
+    for (const comment of element.querySelectorAll(GITHUB_CODE_COMMENT)) {
+      if (
+        !probe.excluded(comment) &&
+        isGitHubCodeComment(comment) &&
+        hasTranslatableTextIn(comment, probe)
+      ) {
+        yield githubCommentRow(comment) ?? comment;
+      }
+    }
+    return;
+  }
+  if (githubCodeCommentsOnly && !isGitHubPageProse(element)) {
+    // Walk through unknown wrappers to find the viewer or page UI, but never
+    // collect their text or fold their child nodes into a translation.
+    for (const child of element.children) {
+      yield* visitBlock(child, probe, layout, 'flow', repeatedCells, githubCodeCommentsOnly);
+    }
+    return;
+  }
 
   // A repeated row's cell holds a value: a handle, a language tag, a count, a stat line.
   // Sending it to the model spends a completion to hand it back, and a translated value in
@@ -754,7 +967,7 @@ function* visitBlock(
     // is checked below, and a hidden wrapper hides the blocks inside it, so probing the
     // wrappers too would repeat the same ancestor walk for every level of a component tree.
     for (const child of element.children) {
-      yield* visitBlock(child, probe, layout, 'flow', repeatedCells);
+      yield* visitBlock(child, probe, layout, 'flow', repeatedCells, githubCodeCommentsOnly);
     }
     return;
   }
@@ -769,6 +982,11 @@ function* visitBlock(
   const items = elementItems || repeated;
   const rows = context === 'row' || repeated;
   if (!items && !hasSlotDescendant(element, probe, layout)) {
+    const host = breakWrapperHost(element, probe, layout);
+    if (host) {
+      if (hasTranslatableTextIn(host, probe)) yield host;
+      return;
+    }
     if (hasTranslatableTextIn(element, probe)) yield element;
     return;
   }
@@ -789,7 +1007,15 @@ function* visitBlock(
   // its own, so the container is yielded for its loose text and the walk continues.
   if (items && !rows && ownsText(element)) {
     yield element;
-    if (!hasBlockChild(element, probe)) return;
+    yield* visitUnfoldedDescendants(
+      element,
+      probe,
+      layout,
+      'item',
+      repeatedCells,
+      githubCodeCommentsOnly,
+    );
+    return;
   }
 
   // A slot container with no child elements at all. Descending would find nothing to yield.
@@ -800,25 +1026,54 @@ function* visitBlock(
 
   const childContext: WalkContext = rows ? 'row' : items ? 'item' : 'flow';
   for (const child of element.children) {
-    yield* visitBlock(child, probe, layout, childContext, repeatedCells);
+    yield* visitBlock(child, probe, layout, childContext, repeatedCells, githubCodeCommentsOnly);
   }
 }
 
 /**
- * A nested block directly under this element. `buildFrame` leaves a nested block out of the
- * segment (it is a segment of its own), so a container that also owns text must keep walking
- * into them or their copy is never visited.
- *
- * Only real block elements count: a `<span>` inside a flex row is blockified by the engine,
- * but it is still folded into the parent's segment as a placeholder, so descending into it
- * would translate the same words twice.
+ * Visits nested block elements and empty shadow hosts under a flex/grid container whose
+ * non-block children are already folded into the parent's segment by `buildFrame`.
+ * Inline wrappers (such as `<a><div>Nested copy</div></a>`) are descended through without
+ * yielding the wrapper itself, so folded inline text is never claimed twice while
+ * independent block descendants remain translatable.
  */
-function hasBlockChild(element: Element, probe: VisibilityProbe): boolean {
-  for (const child of element.children) {
+function* visitUnfoldedDescendants(
+  parent: Element,
+  probe: VisibilityProbe,
+  layout: LayoutProbe,
+  context: WalkContext,
+  repeatedCells: ReadonlySet<string>,
+  githubCodeCommentsOnly: boolean,
+): Generator<Element> {
+  // Mirror `buildFrame`: non-block children fold into `parent` when `parent` owns direct
+  // text or the child lays out inline. Anything else (including `display: block` spans inside
+  // a text-free inline wrapper such as `<a><span style="display:block">...</span></a>`) is
+  // left out of the parent segment and must be visited as its own block.
+  const foldChildren = ownsText(parent);
+  for (const child of parent.children) {
+    if (githubCodeCommentsOnly && isGitHubCodeRegion(child)) {
+      yield* visitBlock(child, probe, layout, context, repeatedCells, githubCodeCommentsOnly);
+      continue;
+    }
     if (isSkipped(child, probe)) continue;
-    if (isBlockElement(child)) return true;
+    const folded =
+      !isBlockElement(child) &&
+      !(child.shadowRoot && child.childNodes.length === 0) &&
+      (foldChildren || layout.inline(child));
+    if (!folded) {
+      yield* visitBlock(child, probe, layout, context, repeatedCells, githubCodeCommentsOnly);
+    } else {
+      if (probe.skipped(child)) continue;
+      yield* visitUnfoldedDescendants(
+        child,
+        probe,
+        layout,
+        'flow',
+        repeatedCells,
+        githubCodeCommentsOnly,
+      );
+    }
   }
-  return false;
 }
 
 /**
@@ -858,7 +1113,11 @@ function collectFrames(root: ParentNode, visit: (frame: HTMLIFrameElement) => vo
   }
 
   for (const element of root.querySelectorAll('*')) {
-    if (isOwnUi(element) || !element.shadowRoot) continue;
+    // The shadow root first: it is a property read and nearly every element has none, while
+    // `isOwnUi` climbs the ancestors of the element looking for our own tags. The page is
+    // walked like this on every scan. With `isOwnUi` first, translating a long Wikipedia article
+    // had seventeen tasks longer than 50 ms on the page's main thread, and with this order none.
+    if (!element.shadowRoot || isOwnUi(element)) continue;
     collectFrames(element.shadowRoot, visit);
   }
 }
@@ -890,25 +1149,11 @@ export function collectShadowRoots(root: ParentNode): ShadowRoot[] {
   const roots: ShadowRoot[] = [];
 
   for (const element of root.querySelectorAll('*')) {
-    if (isOwnUi(element)) continue;
     const shadow = element.shadowRoot;
-    if (!shadow) continue;
+    if (!shadow || isOwnUi(element)) continue;
     roots.push(shadow);
     roots.push(...collectShadowRoots(shadow));
   }
 
   return roots;
-}
-
-export function listPageBlocks(doc: Document): Element[] {
-  const blocks: Element[] = [];
-
-  for (const document of collectDocuments(doc)) {
-    blocks.push(...listTranslatableBlocks(document));
-    for (const shadow of collectShadowRoots(document)) {
-      blocks.push(...listTranslatableBlocks(shadow));
-    }
-  }
-
-  return blocks;
 }

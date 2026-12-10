@@ -6,6 +6,7 @@ import {
   renderPthreadScript,
   renderWorkerScript,
 } from '../scripts/wllama/artifacts';
+import { assertWave64ProbePlacement } from '../scripts/wllama/webgpu-patch';
 
 const GLUE =
   'var Module=typeof Module!="undefined"?Module:{};var ENVIRONMENT_IS_PTHREAD=false;var mainScriptUrlOrBlob="/wllama-pthread.js";';
@@ -105,5 +106,360 @@ describe('wllama artifact rendering', () => {
     expect(patch).not.toContain('subgroup-64');
     expect(patch).not.toContain('min_sg = 32');
     expect(patch).not.toContain('max_sg = 64');
+  });
+
+  it('turns vec flash-attn off for a subgroup wider than 32 and checks an f16 matmul', () => {
+    const patch = readFileSync(
+      new URL(
+        '../scripts/wllama/patches/0027-upstream-webgpu-wave64-flash-attn.patch',
+        import.meta.url,
+      ),
+      'utf8',
+    );
+    expect(patch).toContain('caps.flash_attn_vec');
+    expect(patch).toContain('subgroup_size > 32u');
+    expect(patch).toContain('ggml_webgpu_probe_f16_matmul_wgsl');
+    expect(patch).toContain('GGML_WEBGPU_PROBE_F16_MATMUL = 10');
+    expect(patch).toContain('subgroupShuffleDown');
+    expect(patch).toContain('tile attention needs');
+    // The port drops "not a claim that a Radeon was retested". The width gate is
+    // scoped to Vega/GCN across a comment break, and Adreno/Qualcomm stays on vec.
+    expect(patch).toContain('devices (AMD Vega/GCN)');
+    expect(patch).toContain('!ggml_webgpu_sakutto_keep_adreno_flash_attn(ctx->webgpu_global_ctx)');
+    expect(patch).toContain('+    caps.subgroup_size            = 0;\n+}');
+  });
+
+  it('accepts the applied 0027 brace shape and rejects a stray extra closer', () => {
+    const valid = `
+void ggml_webgpu_disable_subgroups(webgpu_context ctx) {
+    caps.max_subgroup_size        = 0;
+    caps.flash_attn_vec           = false;
+    caps.subgroup_size            = 0;
+}
+
+static const char * ggml_webgpu_probe_f16_sum_wgsl() {
+    return "";
+}
+
+static const char * ggml_webgpu_probe_shuffle_down_wgsl() {
+    return "";
+}
+
+bool ggml_webgpu_correctness_probe(webgpu_context ctx) {
+    return true;
+}
+`;
+    expect(() => assertWave64ProbePlacement(valid)).not.toThrow();
+
+    const extraCloser = valid.replace(
+      'caps.subgroup_size            = 0;\n}',
+      'caps.subgroup_size            = 0;\n}\n}',
+    );
+    expect(() => assertWave64ProbePlacement(extraCloser)).toThrow(/extra closing brace/);
+  });
+
+  it('shrinks the mat-vec workgroup only for NVIDIA Q4_K and Q6_K with subgroups', () => {
+    const patch = readFileSync(
+      new URL(
+        '../scripts/wllama/patches/0028-upstream-webgpu-mat-vec-workgroup.patch',
+        import.meta.url,
+      ),
+      'utf8',
+    );
+    expect(patch).toContain(
+      'if (key.use_mmvq && context.supports_subgroups && context.vendor == "nvidia" &&',
+    );
+    expect(patch).toContain('key.src0_type == GGML_TYPE_Q4_K || key.src0_type == GGML_TYPE_Q6_K');
+    expect(patch).toContain('std::min<uint32_t>(key.wg_size, (threads + sg - 1) / sg * sg)');
+    expect(patch).toContain('wg_size == other.wg_size');
+    expect(patch).toContain('ggml_webgpu_hash_combine(seed, key.wg_size);');
+    expect(patch).toContain('variant += "_wg" + std::to_string(wg_size);');
+    expect(patch).not.toContain('mul_mat_vec.wgsl');
+  });
+
+  it('scans for the largest logit only when the sampler chain can return nothing else', () => {
+    const patch = readFileSync(
+      new URL('../scripts/wllama/patches/0029-upstream-greedy-sample-scan.patch', import.meta.url),
+      'utf8',
+    );
+    expect(patch).toContain('if (common_sampler_takes_max(gsmpl, ctx)) {');
+    expect(patch).toContain(
+      'gsmpl->grmr || gsmpl->rbudget || params.backend_sampling || params.mirostat != 0 || params.n_probs != 0',
+    );
+    expect(patch).toContain('!params.logit_bias.empty()');
+    expect(patch).toContain('if (n_suppress > 0) {');
+    expect(patch).toContain(
+      'last == COMMON_SAMPLER_TYPE_TEMPERATURE && params.temp == 0.0f && params.dynatemp_range == 0.0f',
+    );
+    expect(patch).toContain('if (params.temp > 0.0f || params.dynatemp_range != 0.0f) {');
+    expect(patch).toContain(
+      '(params.penalty_repeat != 1.0f || params.penalty_freq != 0.0f || params.penalty_present != 0.0f)) {',
+    );
+    expect(patch).toContain('if (params.dry_multiplier != 0.0f) {');
+    expect(patch).toContain('if (params.typ_p < 1.0f) {');
+    expect(patch).toContain('if (params.xtc_probability > 0.0f) {');
+    expect(patch).toContain('+            default:\n+                return false;');
+    expect(patch).toContain('if (logits[token_id] > max_logit) {');
+  });
+
+  it('reads back the chosen tokens only when every sampling slot takes the largest logit', () => {
+    const patch = readFileSync(
+      new URL('../scripts/wllama/patches/0030-upstream-backend-argmax.patch', import.meta.url),
+      'utf8',
+    );
+    // the server asks for it per decode, and not at all with a draft model
+    expect(patch).toContain('llama_set_argmax_only(ctx_tgt, slots_take_max());');
+    expect(patch).toContain('+        if (spec) {\n+            return false;');
+    expect(patch).toContain(
+      '!slot.task || !slot.task->need_sampling() || !slot.smpl ||\n+                !common_sampler_takes_max(slot.smpl.get(), ctx_tgt)',
+    );
+    // the graph gets the node only for an output layer that is not on the CPU
+    expect(patch).toContain(
+      'ggml_backend_dev_type(model.dev_output()) != GGML_BACKEND_DEVICE_TYPE_CPU',
+    );
+    expect(patch).toContain('res->t_argmax = ggml_argmax(res->get_ctx(), res->get_logits());');
+    // a graph built for the other setting is not reused
+    expect(patch).toContain(
+      '+    argmax_only = value;\n+    // the graph gains or loses the argmax node, so the previous one cannot be reused\n+    gf_res_prev_active = nullptr;',
+    );
+    // the read replaces the logits only while the setting is on
+    expect(patch).toContain(
+      '+        if (argmax_only && res->t_argmax != nullptr && n_outputs > 0) {',
+    );
+    expect(patch).toContain(
+      '+        } else if (logits.data && t_logits && n_outputs > 0 && needs_raw_logits(ubatch, sampling.samplers)) {',
+    );
+    // a decode or an encode must not leave the answer of the one before it readable
+    expect(patch).toContain(
+      '+void llama_context::argmax_forget() {\n+    if (argmax_valid) {\n+        // a read into argmax_out that is still in flight lands before the buffer is used again\n+        synchronize();\n+        argmax_valid = false;',
+    );
+    expect(patch).toContain(
+      ' int llama_context::encode(const llama_batch_ext & batch_inp) {\n+    argmax_forget();',
+    );
+    expect(patch).toContain('         return encode(batch_inp);\n     }\n \n+    argmax_forget();');
+    expect(patch).toContain('+    if (!argmax_valid) {\n+        return LLAMA_TOKEN_NULL;');
+    // a row without logits is refused, not served from an earlier decode
+    expect(patch).toContain(
+      'if (argmax_valid && (size_t) j < argmax_out.size() && argmax_out[j] != LLAMA_TOKEN_NULL) {',
+    );
+    expect(patch).toContain('std::swap(argmax_out[i0], argmax_out[i1]);');
+    expect(patch).toContain(
+      '+        const llama_token found = llama_get_argmax_ith(ctx, idx);\n+        if (found != LLAMA_TOKEN_NULL) {',
+    );
+    // the shader keeps the lowest index of equal values and never reports -1
+    expect(patch).toContain('+            if (val > local_pair.value) {');
+    expect(patch).toContain('+        if (src[row_idx + col] > local_pair.value) {');
+    expect(patch).toContain(
+      'b.value == a.value && b.index >= 0 && (a.index < 0 || b.index < a.index)',
+    );
+    expect(patch).toContain('dst[params.offset_dst + wid.x] = max(shared_max[0].index, 0);');
+  });
+
+  it('returns a waiting result without running the server loop', () => {
+    const patch = readFileSync(
+      new URL(
+        '../scripts/wllama/patches/0031-upstream-get-result-pending-first.patch',
+        import.meta.url,
+      ),
+      'utf8',
+    );
+    expect(patch).toContain(
+      '+    auto next = get_next_result(rd);\n+    if (!next.first && rd.has_next())\n+    {\n+      run_loop();\n+      next = get_next_result(rd);\n+    }',
+    );
+    expect(patch).toContain(
+      '-    run_loop();\n-    auto [result, is_error] = get_next_result(rd);',
+    );
+  });
+
+  it('skips a KV tile only when every row of the workgroup has masked it with -inf', () => {
+    const patch = readFileSync(
+      new URL(
+        '../scripts/wllama/patches/0032-upstream-webgpu-flash-attn-skip-masked-tiles.patch',
+        import.meta.url,
+      ),
+      'utf8',
+    );
+    // only -inf counts as masked, a finite mask value can still reach the sums
+    expect(patch).toContain('if (bitcast<u32>(f32(mask[mask_idx])) != 0xff800000u) {');
+    // one flag per query row, written by one lane and read by all after a barrier
+    expect(patch).toContain('+var<workgroup> row_live: array<u32, Q_TILE>;');
+    expect(patch).toContain(
+      '+        if (sg_inv_id == 0u && subgroup_id < Q_TILE) {\n+            row_live[subgroup_id] = select(0u, 1u, live_row);\n+        }\n+\n+        workgroupBarrier();',
+    );
+    // staging is skipped for the whole tile, the sums for a row
+    expect(patch).toContain(
+      '+        if (live_tile) {\n+            load_k_tile_block(local_id.x, kv_count, kv_tile, k_head_offset);',
+    );
+    expect(patch).toContain(
+      '+        if (live_tile) {\n+            load_v_tile_block(local_id.x, kv_count, kv_tile, v_head_offset);',
+    );
+    expect(patch).toContain(
+      '-            if (row_active && kv_local < kv_count) {\n+            if (live_row && kv_local < kv_count) {',
+    );
+    // without a mask nothing is skipped
+    expect(patch).toContain('+        let live_row = row_active;\n+        let live_tile = true;');
+    // the barriers and the subgroup reductions stay outside the new conditions
+    expect(patch).not.toMatch(/^[+-].*(subgroupAdd|tile_max|tile_sum)/m);
+    expect(patch.match(/^\+\s+workgroupBarrier\(\);$/gm)).toHaveLength(1);
+  });
+
+  it('keeps the v1.3.0-safe kernels on AMD/ATI adapters only', () => {
+    const patch = readFileSync(
+      new URL(
+        '../scripts/wllama/patches/0033-upstream-webgpu-wave64-vendor-gate.patch',
+        import.meta.url,
+      ),
+      'utf8',
+    );
+    // the gate reads the adapter vendor and architecture through ggml_webgpu_adapter_is_amd()
+    expect(patch).toContain('ggml_webgpu_adapter_is_amd(ctx->webgpu_global_ctx->vendor');
+    expect(patch).toContain('caps.flash_attn_vec        = false;');
+    expect(patch).toContain('caps.wide_subgroup_shuffle = false;');
+    // it runs in the device probe, before any vec dispatch decision, and the log keeps vec=
+    expect(patch).toContain('vec flash-attn off (wave64), tile shader only');
+    expect(patch).toContain('ok vendor=%s subgroups=%s subgroup_size=%u');
+    expect(patch).toContain('wide_shuffle=%s vec=%s');
+    // the 0027 width gate stays, so every non-AMD vendor keeps vec when its probe allows it
+    expect(patch).not.toContain('-        if (subgroup_size > 32u');
+    // the gate is AMD-only: no other vendor is named in a condition
+    expect(patch).not.toContain('!= "nvidia"');
+    expect(patch).not.toContain('== "nvidia"');
+    // no probe kernel and no shader edit: everyone outside AMD pays one string compare
+    const addedLines = patch.split('\n').filter((line) => line.startsWith('+'));
+    expect(addedLines.some((line) => line.includes('static const char * ggml_webgpu_probe'))).toBe(
+      false,
+    );
+    expect(patch).not.toContain('.wgsl');
+    // the 0030 argmax node is off AMD only; AMD keeps the logits readback
+    expect(patch).toContain(
+      'GGML_BACKEND_API bool ggml_backend_webgpu_dev_is_amd(ggml_backend_dev_t dev);',
+    );
+    expect(patch).toContain('bool ggml_backend_webgpu_dev_is_amd(ggml_backend_dev_t dev) {');
+    expect(patch).toContain('!ggml_backend_webgpu_dev_is_amd(model.dev_output())');
+  });
+
+  it('keeps the masked-tile skip off AMD only', () => {
+    const patch = readFileSync(
+      new URL(
+        '../scripts/wllama/patches/0034-upstream-webgpu-masked-tile-skip-vendor-gate.patch',
+        import.meta.url,
+      ),
+      'utf8',
+    );
+    // the skip needs its own define, and the pipeline adds it for every adapter except AMD
+    expect(patch).toContain('#if defined(MASK) && defined(SKIP_MASKED_TILES)');
+    expect(patch).toContain('!ggml_webgpu_adapter_is_amd(context.vendor, context.architecture)');
+    expect(patch).toContain('defines.push_back("SKIP_MASKED_TILES");');
+    expect(patch).toContain('variant += "_skipmt";');
+    // without the define the shader compiles the pre-skip flow: every tile staged and scored.
+    // The port's comment says AMD keeps that shader; the old "shipped 1.3.0 build" sentence is gone.
+    expect(patch).toContain('shader that stages and scores every tile');
+    // the 0032 mask scoring stays: the gate removes the skip only, never the mask read
+    expect(patch).not.toMatch(/^[+-].*(local_scores[slot] = FLOAT_MIN)/m);
+    // the gate sits in the tile branch, so the vec and subgroup-matrix paths are untouched
+    expect(patch).toContain('defines.push_back("MAX_SUBGROUP_SIZE="');
+    expect(patch).not.toContain('wgsl_flash_attn_vec');
+    expect(patch).not.toContain('use_sg_matrix');
+  });
+
+  it('builds the PLaMo tokenizer tables from one map and leaves encode alone', () => {
+    const patch = readFileSync(
+      new URL(
+        '../scripts/wllama/patches/0035-upstream-plamo-tokenizer-table-build.patch',
+        import.meta.url,
+      ),
+      'utf8',
+    );
+    // one map replaces the three, and a string that is only a byte token still gets no rows
+    expect(patch).toContain('+        std::unordered_map<std::string, piece_info> pieces;');
+    expect(patch).toContain(
+      'return (it != pieces.end() && it->second.is_suffix) ? &it->second : nullptr;',
+    );
+    // a later token with the same text still wins, and a suffix does not take a token's score
+    expect(patch).toContain('+            token.score     = entry.score;');
+    expect(patch).toContain('+                pieces[piece].is_suffix = true;');
+    // the order of the reversed strings: read from the end, bytes as unsigned
+    expect(patch).toContain(
+      'a->first.rbegin(), a->first.rend(), b->first.rbegin(), b->first.rend(),',
+    );
+    expect(patch).toContain('static_cast<unsigned char>(x) < static_cast<unsigned char>(y)');
+    // the empty suffix joins the list after the suffixes of the tokens, so a token without
+    // text lists it twice, as the old code did
+    expect(patch).toContain(
+      '+        suffix_entry & empty = *pieces.try_emplace(std::string()).first;\n+        empty.second.is_suffix = true;\n+        suffixes.push_back(&empty);',
+    );
+    // a row points at the first row of its piece, which is known only after the last suffix
+    expect(patch).toContain('+        table_.resize(rows.size());');
+    expect(patch).toContain('+                row[TABLE_PIECE_ID] = found->suffix_id;');
+    // the score is rounded by the line that was there
+    expect(patch).toContain(
+      '\n                     static_cast<int32_t>(std::round(score * 1e4)) : INVALID_SCORE;',
+    );
+    // the rows have a fixed size, and nothing that reads them is touched
+    expect(patch).toContain(
+      '-    std::vector<std::vector<int32_t>> table_;\n+    std::vector<std::array<int32_t, 4>> table_;',
+    );
+    expect(patch).not.toMatch(/^[+-].*encode/m);
+    expect(patch.match(/^diff --git /gm)).toHaveLength(1);
+  });
+
+  it('writes a result with a broken UTF-8 token instead of failing the action', () => {
+    const patch = readFileSync(
+      new URL(
+        '../scripts/wllama/patches/0036-upstream-result-json-invalid-utf8.patch',
+        import.meta.url,
+      ),
+      'utf8',
+    );
+    // Patch 0018 already writes dump_safe(). This port wraps that call and replaces
+    // the two comment lines our utf8 patch had inserted above the assignment.
+    expect(patch).toContain('-    res.data_json.value = result ? data_json.dump_safe() : "";');
+    expect(patch).toContain(
+      '+    res.data_json.value = result ? safe_json_to_str(data_json) : "";',
+    );
+    expect(patch.match(/^-[^-].*/gm)).toEqual([
+      '-    // Garbled GPU output can decode to invalid UTF-8; dump() would throw (and abort the',
+      '-    // module), so invalid bytes become U+FFFD and the garbage reaches the output guard.',
+      '-    res.data_json.value = result ? data_json.dump_safe() : "";',
+    ]);
+    expect(patch.match(/^diff --git /gm)).toHaveLength(1);
+  });
+
+  it('shares evaluated prompt prefixes across slots without copying KV data', () => {
+    const patch = readFileSync(
+      new URL(
+        '../scripts/wllama/patches/0037-upstream-webgpu-shared-prefix-kv.patch',
+        import.meta.url,
+      ),
+      'utf8',
+    );
+    // unified KV is required for seq_cp to share cells by metadata instead of copying their data
+    expect(patch).toContain('n_past == 0 && params_base.kv_unified && slots.size() > 1');
+    expect(patch).toContain('slot.task->n_tokens_shared == 0');
+    expect(patch).toContain('!input_tokens.has_mtmd && n_decision_first < 0');
+    expect(patch).toContain('slot.alora_invocation_start <= 0');
+    expect(patch).toContain('llama_memory_can_shift(llama_get_memory(ctx_tgt))');
+    // only active completion slots with evaluated, contiguous positions from zero are donors
+    expect(patch).toContain('other.prompt.tokens.pos_next() != other.prompt.n_tokens()');
+    expect(patch).toContain(
+      'other.task == nullptr || other.task->type != SERVER_TASK_TYPE_COMPLETION',
+    );
+    expect(patch).toContain(
+      'other.state != SLOT_STATE_GENERATING && other.state != SLOT_STATE_PROCESSING_PROMPT',
+    );
+    expect(patch).toContain('other.state != SLOT_STATE_DONE_PROMPT');
+    expect(patch).toContain('p_min != 0 || p_max < 0');
+    // leave one token unevaluated so the slot still gets its prompt logits
+    expect(patch).toContain('(int32_t) slot.task->n_tokens() - 1');
+    expect(patch).toContain('common >= 4 && common > best_common');
+    expect(patch).toContain('slot.mem.seq_rm(slot.id, -1, -1);');
+    expect(patch).toContain('slot.mem.seq_cp(best_other->id, slot.id, 0, best_common);');
+    expect(patch).toContain('slot.prompt.tokens = best_other->prompt.tokens.clone();');
+    expect(patch).toContain('slot.prompt.tokens.keep_first(best_common);');
+    expect(patch).toContain('slot.prompt.checkpoints.clear();');
+    expect(patch.match(/^diff --git /gm)).toHaveLength(1);
+
+    const build = readFileSync(new URL('../scripts/wllama/build.ts', import.meta.url), 'utf8');
+    expect(build).toContain('slot.mem.seq_cp(best_other->id, slot.id, 0, best_common);');
   });
 });
