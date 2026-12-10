@@ -74,13 +74,16 @@ test.describe('shared model folder', () => {
       }, official);
 
       await storage.selectOption({ label: SETTINGS_FOLDER_OPTION });
-      expect(
-        await page.evaluate(() => (globalThis as { __sakuttoPicker?: unknown }).__sakuttoPicker),
-      ).toEqual({
-        id: 'sakutto-models',
-        mode: 'readwrite',
-        startIn: 'documents',
-      });
+      // The change handler opens the picker asynchronously; selectOption can return first.
+      await expect
+        .poll(() =>
+          page.evaluate(() => (globalThis as { __sakuttoPicker?: unknown }).__sakuttoPicker),
+        )
+        .toEqual({
+          id: 'sakutto-models',
+          mode: 'readwrite',
+          startIn: 'documents',
+        });
       const alert = page.getByRole('alert').filter({ hasText: 'is not the official PLaMo model' });
       await expect(alert).toHaveCount(1, { timeout: 30_000 });
       await expect(alert).toHaveText(
