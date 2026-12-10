@@ -3,6 +3,7 @@ import {
   EngineError,
   isEngineError,
   isGarbledOutputError,
+  isWebGpuValidationError,
 } from '@sakutto/core/engine/errors';
 import { DEGENERATE_SESSION_BLOCKS } from '@sakutto/core/engine/text/degenerate';
 import type {
@@ -37,7 +38,8 @@ export interface LazyInBrowserEngineOptions {
    * Runs once before the next load. `lost` reloads the same selection the first
    * time. `degenerate` leaves WebGPU after several distinct collapsed pieces.
    */
-  onGpuLost?: (reason: 'lost' | 'degenerate') => Promise<void>;
+  /** 'invalid': WebGPU rejected a command (validation error); the same load would fail again. */
+  onGpuLost?: (reason: 'lost' | 'degenerate' | 'invalid') => Promise<void>;
   /**
    * Checks finished WebGPU translations. When `isBroken` says one cannot be right, the engine
    * is dropped, `onBroken` moves the runtime to the CPU, and the block is translated again
@@ -132,7 +134,7 @@ export class LazyInBrowserEngine implements IdentifiedEngine {
         if (!lost || options.signal.aborted || recoveries >= MAX_GPU_RECOVERIES) {
           throw error;
         }
-        await this.recover(engine, 'lost');
+        await this.recover(engine, isWebGpuValidationError(error) ? 'invalid' : 'lost');
         if (pending.length === 0) return;
       }
     }
@@ -156,7 +158,10 @@ export class LazyInBrowserEngine implements IdentifiedEngine {
   }
 
   /** Every request running on the lost GPU lands here; only the first one does the work. */
-  private recover(lost: SakuttoTranslationEngine, reason: 'lost' | 'degenerate'): Promise<void> {
+  private recover(
+    lost: SakuttoTranslationEngine,
+    reason: 'lost' | 'degenerate' | 'invalid',
+  ): Promise<void> {
     if (this.engine === lost && this.options.onGpuLost) {
       this.reset();
       this.recovery = this.options.onGpuLost(reason).finally(() => {

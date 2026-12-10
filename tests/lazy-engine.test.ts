@@ -4,6 +4,7 @@ import {
   EngineError,
   GARBLED_OUTPUT_DETAIL,
   isGarbledOutputError,
+  WEBGPU_VALIDATION_DETAIL,
 } from '@sakutto/core/engine/errors';
 import type { BackendSelection } from '@sakutto/core/engine/in-browser/backend';
 import { LazyInBrowserEngine } from '@/engine/in-browser/lazy-engine';
@@ -147,6 +148,29 @@ describe('LazyInBrowserEngine after the GPU is lost', () => {
     ]);
     expect(onGpuLost).toHaveBeenCalledOnce();
     expect(loadRuntime).toHaveBeenCalledTimes(2);
+  });
+
+  it('asks for the CPU at once when WebGPU rejected a command', async () => {
+    const rejected = new FakeRuntime(() => '');
+    rejected.complete = async () => {
+      throw new EngineError('gpu-lost', 'WebGPU rejected a command.', {
+        detail: WEBGPU_VALIDATION_DETAIL,
+      });
+    };
+    const { engine, onGpuLost } = engineOver([rejected, new FakeRuntime(() => 'は')]);
+
+    await expect(collectChunks(engine.translate([a], options()))).resolves.toEqual([
+      { id: 'a', textDelta: 'は', engine: 'plamo' },
+      { id: 'a', final: 'は', engine: 'plamo' },
+    ]);
+    expect(onGpuLost).toHaveBeenCalledExactlyOnceWith('invalid');
+  });
+
+  it('reloads the same way after a plain device loss', async () => {
+    const { engine, onGpuLost } = engineOver([dying(), new FakeRuntime(() => 'は')]);
+
+    await collectChunks(engine.translate([a], options()));
+    expect(onGpuLost).toHaveBeenCalledExactlyOnceWith('lost');
   });
 
   it('starts over the text already streamed from the lost runtime', async () => {

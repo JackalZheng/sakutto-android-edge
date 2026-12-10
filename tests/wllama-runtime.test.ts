@@ -10,7 +10,7 @@ import {
   isRuntimeDead,
   setRuntimeLogListener,
 } from '@/engine/in-browser/runtime';
-import { loadWllamaRuntime } from '@sakutto/runtime-wllama/runtime';
+import { isWebGpuValidationAbort, loadWllamaRuntime } from '@sakutto/runtime-wllama/runtime';
 import { createWllama } from '@/engine/wllama';
 import type { WllamaLogger } from '@sakutto/runtime-wllama/module';
 
@@ -267,6 +267,24 @@ describe('a dead WASM runtime', () => {
     expect(isRuntimeDead('RuntimeError: Aborted()')).toBe(true);
     expect(isRuntimeDead(new Error('request exceeds the available context size'))).toBe(false);
     expect(isRuntimeDead(undefined)).toBe(false);
+  });
+
+  it('tells a WebGPU validation abort from a lost device', () => {
+    expect(
+      isWebGpuValidationAbort([
+        'ggml_webgpu: Device error! Reason: 2, Message: Writable storage buffer binding aliasing found between [BindGroup "quantize_q8_q4_K_sg_reduce"]',
+      ]),
+    ).toBe(true);
+    expect(
+      isWebGpuValidationAbort([
+        '[Invalid CommandBuffer] is invalid due to a previous error. - While calling [Queue].Submit',
+      ]),
+    ).toBe(true);
+    expect(
+      isWebGpuValidationAbort(['ggml_webgpu: Device error! Reason: 3, Message: out of memory']),
+    ).toBe(false);
+    expect(isWebGpuValidationAbort(['ggml_webgpu: device lost'])).toBe(false);
+    expect(isWebGpuValidationAbort([])).toBe(false);
   });
 });
 

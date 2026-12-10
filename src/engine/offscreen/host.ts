@@ -492,7 +492,7 @@ export function skipRemainingWebGpuAttempts(error: unknown): boolean {
   if (!isEngineError(error)) return false;
   if (error.code === 'gpu-unavailable') return true;
   const text = `${error.detail ?? ''}\n${error.message}`;
-  return /Failed to get an adapter|adapter lacks shader-f16|no adapter with shader-f16|Failed to get a device after retries|giving up on WebGPU|Error while parsing WGSL|extension 'subgroups' is not allowed|correctness probe failed|WebGPU backend disabled/iu.test(
+  return /Failed to get an adapter|adapter lacks shader-f16|no adapter with shader-f16|Failed to get a device after retries|giving up on WebGPU|Error while parsing WGSL|extension 'subgroups' is not allowed|correctness probe failed|WebGPU backend disabled|ggml_webgpu: Device error! Reason: 2\b|binding aliasing|webgpu-validation/iu.test(
     text,
   );
 }
@@ -857,20 +857,22 @@ export class EngineHost {
     };
     const loadRetryRuntime = (signal: AbortSignal): Promise<LlamaRuntime | null> =>
       cpuRetry.load(signal);
-    const onGpuLost = async (reason: 'lost' | 'degenerate' = 'lost'): Promise<void> => {
+    const onGpuLost = async (reason: 'lost' | 'degenerate' | 'invalid' = 'lost'): Promise<void> => {
       clearCachedWebGpuProbe();
       clearWarmupVerified();
-      if (reason === 'degenerate') {
+      // Degenerate output and a WebGPU validation error both repeat on the same GPU setup,
+      // so they go straight to the CPU instead of reloading WebGPU first.
+      if (reason === 'degenerate' || reason === 'invalid') {
         const next = cpuFallback(selectionState.current);
         if (next && next !== selectionState.current) {
           if (isGpuLoadFallback(selectionState.current, next)) {
-            this.markGpuFallback('output');
+            this.markGpuFallback(reason === 'invalid' ? 'device' : 'output');
           }
           selectionState.current = next;
         }
         this.gpuDiagnostic = mergeGpuDiagnostic(
           lastGpuDiagnostic(),
-          'degenerate output',
+          reason === 'invalid' ? 'WebGPU validation error' : 'degenerate output',
           lastWebGpuLoadLog(),
         );
         await disposeCpuRetry();

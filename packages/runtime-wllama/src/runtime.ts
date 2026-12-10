@@ -1,6 +1,6 @@
 import type { CompletionRequest, CompletionResult, LlamaRuntime } from '@sakutto/core';
 import { abortError, EngineError, isAbortError, isEngineError } from '@sakutto/core/errors';
-import { GARBLED_OUTPUT_DETAIL } from '@sakutto/core/engine/errors';
+import { GARBLED_OUTPUT_DETAIL, WEBGPU_VALIDATION_DETAIL } from '@sakutto/core/engine/errors';
 import {
   forwardCompletionToken,
   TRANSLATION_STOP_TOKENS,
@@ -76,6 +76,19 @@ export function isGarbledOutputFailure(error: unknown): boolean {
     current = current instanceof Error ? current.cause : undefined;
   }
   return false;
+}
+
+/**
+ * True when the log lines show that ggml aborted on a WebGPU validation error (wgpu ErrorType
+ * 2, or Dawn's validation wording) rather than on a lost device or a timeout. Retrying the
+ * same WebGPU setup would only hit it again.
+ */
+export function isWebGpuValidationAbort(lines: readonly string[]): boolean {
+  return lines.some((line) =>
+    /ggml_webgpu: Device error! Reason: 2\b|binding aliasing|is invalid due to a previous error|Validation error/iu.test(
+      line,
+    ),
+  );
 }
 
 export function isRuntimeDead(error: unknown): boolean {
@@ -508,6 +521,12 @@ export async function loadWllamaRuntime(
           if (selection.backend === 'webgpu' && isRuntimeDead(error)) {
             clearCachedWebGpuProbe();
             reportLoss(error);
+            if (isWebGpuValidationAbort(runtimeTailLines)) {
+              throw new EngineError('gpu-lost', 'WebGPU rejected a command.', {
+                cause: error,
+                detail: WEBGPU_VALIDATION_DETAIL,
+              });
+            }
             throw new EngineError('gpu-lost', 'The GPU stopped working.', { cause: error });
           }
           throw new EngineError('model-load-failed', 'The translation request failed.', {

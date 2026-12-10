@@ -1,0 +1,31 @@
+Sakutto for Android Edge 1.4.0: reserve the q8 copy of every column for the wide MMVQ path.
+
+Patch 0004 sends a 2-D MUL_MAT wider than four columns through MMVQ in batches of four, and
+its one quantize_q8 dispatch writes the q8 copy of all columns into the dst buffer right after
+dst. Our llama.cpp pin (d7d1b632) caps that reserve at four rows (upstream Sakutto pins a
+llama.cpp that reserves every row), so a prompt batch of more than four tokens wrote past the
+reserve into the next tensor. On desktop GPUs that take MMVQ (AMD, Intel, NVIDIA with dot
+product) Dawn reported "Writable storage buffer binding aliasing" and ggml aborted. Adreno does
+not take MMVQ.
+
+diff --git a/llama.cpp/ggml/src/ggml-webgpu/ggml-webgpu.cpp b/llama.cpp/ggml/src/ggml-webgpu/ggml-webgpu.cpp
+--- a/llama.cpp/ggml/src/ggml-webgpu/ggml-webgpu.cpp
++++ b/llama.cpp/ggml/src/ggml-webgpu/ggml-webgpu.cpp
+@@ -5184,7 +5184,16 @@
+ 
+                 // the q8 copy of src1 grows with its rows, so a longer batch reserves the copy of the longest
+                 // mmvq batch and the size stays monotonic in the batch length
+-                const int64_t n_rows   = std::min<int64_t>(src1->ne[1], GGML_WEBGPU_MUL_MAT_VEC_MAX_ROWS);
++                // Sakutto patch 0041: patch 0004 runs a wider 2-D product through MMVQ in batches of four
++                // columns, and its single quantize step writes the q8 copy of every column right after dst.
++                // Reserve all of them, or the copy runs into the next tensor (WebGPU rejects the overlapping
++                // writable bindings and ggml aborts with "Device error").
++                const bool    sakutto_wide_mmvq = src1->ne[1] > GGML_WEBGPU_MUL_MAT_VEC_MAX_ROWS &&
++                                               src0->ne[2] == 1 && src0->ne[3] == 1 && src1->ne[2] == 1 &&
++                                               src1->ne[3] == 1;
++                const int64_t n_rows            = sakutto_wide_mmvq ?
++                                                      src1->ne[1] :
++                                                      std::min<int64_t>(src1->ne[1], GGML_WEBGPU_MUL_MAT_VEC_MAX_ROWS);
+                 const bool    use_mmvq = ggml_webgpu_can_use_mmvq(
+                     src0, src1, n_rows, ctx->webgpu_global_ctx->capabilities.supports_dot_product,
+                     ctx->webgpu_global_ctx->vendor);

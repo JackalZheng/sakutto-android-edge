@@ -57,6 +57,17 @@ export function isGarbledOutputError(value: unknown): value is EngineError {
   return isEngineError(value) && value.detail === GARBLED_OUTPUT_DETAIL;
 }
 
+/**
+ * `EngineError.detail` of a 'gpu-lost' error whose real cause is a WebGPU validation error:
+ * the browser rejected a command the backend built, and ggml aborted. The same load would
+ * build the same command again, so recovery goes straight to the CPU instead of reloading.
+ */
+export const WEBGPU_VALIDATION_DETAIL = 'webgpu-validation';
+
+export function isWebGpuValidationError(value: unknown): value is EngineError {
+  return isEngineError(value) && value.detail === WEBGPU_VALIDATION_DETAIL;
+}
+
 const ENGINE_ERROR_CODES: ReadonlySet<string> = new Set<EngineErrorCode>([
   'invalid-input',
   'unsupported-language',
