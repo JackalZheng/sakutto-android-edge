@@ -1138,7 +1138,7 @@
     "message": "輸入翻譯"
   },
   "onboardingReadyCompose": {
-    "message": "在訊息欄輸入時按 $KEY$，即可使用輸入翻譯，預覽譯文並選擇是否取代。",
+    "message": "在輸入框輸入時按 $KEY$，即可使用輸入翻譯，預覽譯文並選擇是否取代。",
     "placeholders": {
       "key": {
         "content": "$1"
@@ -1245,7 +1245,7 @@
     "message": "正在載入 PLaMo 模型。就緒後會顯示預覽。"
   },
   "composeIneligible": {
-    "message": "無法翻譯此輸入欄。"
+    "message": "無法翻譯此輸入框。"
   },
   "composeOpenSetup": {
     "message": "開啟設定"
@@ -1670,7 +1670,7 @@
     "message": "在所有網站上啟用 Sakutto（建議）"
   },
   "allSitesSettingHelp": {
-    "message": "開啟後，任何頁面開啟即可使用選取文字翻譯"
+    "message": "開啟後，任何頁面開啟即可使用選取文字翻譯。Edge 會請你允許「讀取和變更所有網站上的資料」。你可以隨時關閉，也能在 Edge 的擴充功能設定移除這項權限。"
   },
   "allSitesPermissionDenied": {
     "message": "沒有取得網站存取權，所以這項維持關閉。想開啟時，再點一次開關就可以。"
@@ -1995,7 +1995,7 @@
     "message": "自動選擇適合此電腦的模式。"
   },
   "shortcutCompose": {
-    "message": "按 $KEY$ 使用輸入翻譯，翻譯目前輸入欄中的文字。",
+    "message": "按 $KEY$ 使用輸入翻譯，翻譯目前輸入框中的文字。",
     "placeholders": {
       "key": {
         "content": "$1"
@@ -2003,7 +2003,7 @@
     }
   },
   "composeHelp": {
-    "message": "當輸入欄取得焦點時，輸入翻譯按鈕（或快捷鍵）會預覽正在輸入的譯文。日文草稿會譯成英文（或上方所選的目標語言）；其他草稿則使用該目標語言。在選擇「取代」之前不會改動正文。"
+    "message": "當輸入框取得焦點時，輸入翻譯按鈕（或快捷鍵）會預覽正在輸入的譯文。日文草稿會譯成英文（或上方所選的目標語言）；其他草稿則使用該目標語言。在選擇「取代」之前不會改動正文。"
   },
   "composeIconSettingHelp": {
     "message": "隱藏按鈕後，快捷鍵和右鍵選單仍然可用。"
@@ -2024,13 +2024,13 @@
     "message": "在所有網頁顯示懸浮翻譯按鈕"
   },
   "fabEverywhereSettingHelp": {
-    "message": "開啟時，Edge 會請你允許「讀取和變更所有網站上的資料」，這樣按鈕才能出現在每個網頁上。你可以隨時關閉，也能在 Edge 的擴充功能設定移除這項權限。"
+    "message": "在每個網頁顯示可拖曳的圓形翻譯按鈕。"
   },
   "fabEverywhereGrant": {
     "message": "允許在所有網站顯示翻譯按鈕"
   },
   "fabEverywhereGrantFailed": {
-    "message": "沒有取得網站存取權，所以這項維持關閉。想開啟時，再點一次開關就可以。"
+    "message": "沒有取得網站存取權。想開啟時，再按一次上面的按鈕就可以。"
   },
   "openGpuHarness": {
     "message": "開啟 GPU 測試工具"

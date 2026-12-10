@@ -39,6 +39,8 @@ Firefox build; it is not marked Android-compatible).
 | Permissions         | offscreen, storage, unlimitedStorage, activeTab, scripting, contextMenus | Same set — Microsoft lists `offscreen` as supported on Android                                                                  |
 | Package check       | `verify-package.ts` chrome/firefox                                       | Now accepts `--browser edge` (same permission set as Chrome)                                                                    |
 
+- zh_TW calls the compose feature 「輸入翻譯」 where upstream uses 「輸入框翻譯」; selection translate icon, floating button and input-translation button rest at 60% opacity (100% under Windows contrast themes); desktop has a floating-button-on-every-page sub-switch under the all-sites switch.
+
 New code: `src/shared/mobile.ts` (`isAndroidEdgeRuntime()` via the
 `EdgA/` user-agent token, `MOBILE_MODEL_ID`, mobile limits),
 `src/shared/manifest.ts` (`EDGE_PERMISSIONS`, `edgeCommands()`),

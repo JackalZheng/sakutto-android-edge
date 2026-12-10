@@ -10,6 +10,7 @@ Release sections are added by `pnpm release`. Each section lists commit subjects
 - Keeps every Android Edge feature from 1.2.1 and 1.3.0 (touch UI, floating button, six on-device models, Adreno WebGPU profiles, Edge packaging).
 - Desktop Edge: the floating widget on every page switch (see below).
 - The floating button, the selection translate icon, and the input translation button are semi-transparent (60 %) until hovered, touched or focused, so they cover less of the page.
+- Windows contrast themes show those buttons fully opaque.
 
 ## [1.3.0] - 2026-11-24
 

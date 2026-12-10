@@ -410,7 +410,8 @@ input[type='range']:focus-visible::-moz-range-thumb {
   padding-left: 40px;
 }
 
-.setting-sub.is-disabled {
+.setting-sub.is-disabled .setting-label,
+.setting-sub.is-disabled .switch {
   opacity: 0.72;
 }
 

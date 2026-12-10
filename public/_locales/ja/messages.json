@@ -1679,7 +1679,7 @@
     "description": "Options toggle that asks for optional http/https host access once."
   },
   "allSitesSettingHelp": {
-    "message": "オンにすると、どのページでも開いてすぐ選択翻訳を使えます",
+    "message": "オンにすると、どのページでも開いてすぐ選択翻訳を使えます。Edge が「すべてのサイトのデータの読み取りと変更」を許可するよう求めます。いつでもオフにでき、Edge の拡張機能の設定からこの権限を外すこともできます。",
     "description": "One-line explanation of the all-sites toggle."
   },
   "allSitesPermissionDenied": {
@@ -2033,13 +2033,13 @@
     "message": "すべてのページに翻訳ボタンを表示する"
   },
   "fabEverywhereSettingHelp": {
-    "message": "オンにすると、Edge が「すべてのサイトのデータの読み取りと変更」を許可するよう求めます。許可すると、ボタンを各ページに表示できます。いつでもオフにでき、Edge の拡張機能の設定からこの権限を外すこともできます。"
+    "message": "各ページにドラッグできる丸い翻訳ボタンを表示します。"
   },
   "fabEverywhereGrant": {
     "message": "すべてのサイトで翻訳ボタンを許可"
   },
   "fabEverywhereGrantFailed": {
-    "message": "サイトへのアクセスが許可されなかったため、この設定はオフのままです。オンにするには、スイッチをもう一度押してください。"
+    "message": "サイトへのアクセスが許可されなかったため、この設定はオフのままです。もう一度上のボタンを押してください。"
   },
   "openGpuHarness": {
     "message": "GPU ハーネスを開く"

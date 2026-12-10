@@ -1680,7 +1680,7 @@
     "description": "Options toggle that asks for optional http/https host access once."
   },
   "allSitesSettingHelp": {
-    "message": "When on, selection translation works on every page as soon as it opens",
+    "message": "When on, selection translation works on every page as soon as it opens. Edge will ask to allow it to read and change your data on all websites. You can turn this off at any time, or remove the permission in Edge’s extension settings.",
     "description": "One-line explanation of the all-sites toggle."
   },
   "allSitesPermissionDenied": {
@@ -2034,13 +2034,13 @@
     "message": "Show the floating translate button on every page"
   },
   "fabEverywhereSettingHelp": {
-    "message": "When this is on, Edge asks you to allow it to read and change your data on all websites, so the button can appear on every page. You can turn this off at any time, and you can remove the permission in Edge’s extension settings."
+    "message": "Show a draggable round translate button on every page."
   },
   "fabEverywhereGrant": {
     "message": "Allow the translate button on all sites"
   },
   "fabEverywhereGrantFailed": {
-    "message": "Site access was not granted, so this stays off. To turn it on, click the switch again."
+    "message": "Site access was not granted. To turn it on, press the button above again."
   },
   "openGpuHarness": {
     "message": "Open GPU harness"

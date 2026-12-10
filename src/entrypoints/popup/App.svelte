@@ -126,6 +126,7 @@
   let commandBusy = $state(false);
   let permissionError = $state(false);
   const androidEdge = isAndroidEdgeRuntime();
+  document.documentElement.classList.toggle('sakutto-android', androidEdge);
   /** Android: whether the floating button can reach every site; null until checked. */
   let allSites = $state<boolean | null>(null);
   let allSitesFailed = $state(false);
@@ -1311,18 +1312,22 @@
 </main>
 
 <style>
-  :global(html) {
-    width: min(100vw, 480px);
-  }
-
-  /* Fills the popup up to 480px so a phone does not letterbox a fixed 336px card. */
   .popup {
     display: grid;
     gap: 10px;
     box-sizing: border-box;
+    width: 336px;
+    padding: var(--space-4);
+  }
+
+  /* Android Edge fills the popup up to 480px so a phone does not letterbox the 336px card. */
+  :global(html.sakutto-android) {
+    width: min(100vw, 480px);
+  }
+
+  :global(html.sakutto-android) .popup {
     width: 100%;
     max-width: 480px;
-    padding: var(--space-4);
   }
 
   .popup > :global(*),

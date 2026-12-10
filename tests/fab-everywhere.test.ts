@@ -235,5 +235,18 @@ describe('floating button on every site', () => {
     expect(popup).toContain('role="status"');
     expect(popup).toContain("t('fabEverywhereGrantFailed')");
     expect(popup).not.toContain('role="alert">{t(\'fabEverywhereGrantFailed\')}');
+
+    const removed = app.slice(
+      app.indexOf('let grantSeen'),
+      app.indexOf('async function changeGpuProfile'),
+    );
+    expect(removed).toContain('permissionRemoved = true');
+    expect(removed).not.toContain('updateSettings');
+    expect(removed).not.toContain('fabEverywhere: false');
+    expect(removed).not.toContain('fabEverywhereDesktop: false');
+    expect(app).toContain("t('allSitesPermissionRemoved')");
+    expect(app).toContain('aria-labelledby="fab-everywhere-label"');
+    expect(app).toContain('id="fab-everywhere-help"');
+    expect(app).toContain('id="fab-everywhere-needs"');
   });
 });

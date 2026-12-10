@@ -332,9 +332,9 @@
   }
 
   /**
-   * Permission removed in Edge's extension settings (not by the main switch): both switches
-   * show off, and the hint is shown once. `visibilitychange` rechecks because Android may
-   * not fire `permissions.onRemoved`.
+   * Permission removed in Edge's extension settings: the hint is shown once, and the
+   * sub-row keeps its stored value (it is disabled while the main switch is off).
+   * `visibilitychange` rechecks because Android may not fire `permissions.onRemoved`.
    */
   let grantSeen: boolean | null = null;
   $effect(() => {
@@ -346,11 +346,6 @@
       return;
     }
     if (previous === true && granted === false && !consumeUserRevoke()) permissionRemoved = true;
-    if (!permissionRemoved || !settings || granted !== false) return;
-    if (androidEdge && settings.fabEverywhere) void updateSettings({ fabEverywhere: false });
-    if (!androidEdge && settings.fabEverywhereDesktop) {
-      void updateSettings({ fabEverywhereDesktop: false });
-    }
   });
 
   async function changeGpuProfile(event: Event) {
@@ -573,17 +568,26 @@
               {@const mainOn = allSitesAccess.granted === true}
               <label class="setting setting-sub" id="fab-everywhere" class:is-disabled={!mainOn}>
                 <span class="setting-text">
-                  <span class="setting-label">{t('fabEverywhereSetting')}</span>
-                  <span class="setting-desc">
-                    {allSitesAccess.granted === false
-                      ? t('fabEverywhereNeedsAbove')
-                      : t('fabEverywhereSettingHelp')}
+                  <span class="setting-label" id="fab-everywhere-label">
+                    {t('fabEverywhereSetting')}
                   </span>
+                  <span class="setting-desc" id="fab-everywhere-help">
+                    {t('fabEverywhereSettingHelp')}
+                  </span>
+                  {#if allSitesAccess.granted === false}
+                    <span class="setting-desc" id="fab-everywhere-needs">
+                      {t('fabEverywhereNeedsAbove')}
+                    </span>
+                  {/if}
                 </span>
                 <input
                   class="switch"
                   type="checkbox"
                   role="switch"
+                  aria-labelledby="fab-everywhere-label"
+                  aria-describedby={allSitesAccess.granted === false
+                    ? 'fab-everywhere-help fab-everywhere-needs'
+                    : 'fab-everywhere-help'}
                   data-sakutto="fab-everywhere"
                   disabled={!mainOn}
                   checked={androidEdge ? settings.fabEverywhere : settings.fabEverywhereDesktop}
@@ -1590,10 +1594,14 @@
   }
 
   @media (max-width: 600px) {
-    .sidebar {
+    .sidebar-col {
       position: sticky;
       top: 0;
       z-index: 3;
+      background: var(--opt-bg);
+    }
+
+    .sidebar {
       height: auto;
       background: var(--opt-bg);
     }
@@ -1605,7 +1613,7 @@
     .nav-scroll {
       display: flex;
       overflow-x: auto;
-      scroll-snap-type: x mandatory;
+      scroll-snap-type: x proximity;
       background: var(--opt-bg);
     }
 

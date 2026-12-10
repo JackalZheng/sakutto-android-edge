@@ -1670,7 +1670,7 @@
     "message": "모든 사이트에서 Sakutto 사용(권장)"
   },
   "allSitesSettingHelp": {
-    "message": "켜면 모든 페이지에서 열자마자 선택 번역을 사용할 수 있습니다"
+    "message": "켜면 모든 페이지에서 열자마자 선택 번역을 사용할 수 있습니다. Edge가 ‘모든 웹사이트의 데이터 읽기 및 변경’을 허용해 달라고 요청합니다. 언제든지 끌 수 있으며, Edge 확장 프로그램 설정에서 이 권한을 제거할 수 있습니다."
   },
   "allSitesPermissionDenied": {
     "message": "사이트 접근 권한을 얻지 못해 이 설정은 꺼진 채로 유지됩니다. 켜려면 스위치를 다시 누르세요."
@@ -2024,13 +2024,13 @@
     "message": "모든 웹페이지에 떠 있는 번역 단추 표시"
   },
   "fabEverywhereSettingHelp": {
-    "message": "켜면 Edge가 ‘모든 웹사이트의 데이터 읽기 및 변경’을 허용해 달라고 요청합니다. 그래야 단추가 각 페이지에 나타납니다. 언제든지 끌 수 있으며, Edge 확장 프로그램 설정에서 이 권한을 제거할 수 있습니다."
+    "message": "모든 웹페이지에 드래그할 수 있는 둥근 번역 버튼을 표시합니다."
   },
   "fabEverywhereGrant": {
     "message": "모든 사이트에서 번역 버튼 허용"
   },
   "fabEverywhereGrantFailed": {
-    "message": "사이트 접근 권한을 얻지 못해 이 설정은 꺼진 채로 유지됩니다. 켜려면 스위치를 다시 누르세요."
+    "message": "사이트 접근 권한을 받지 못했습니다. 켜려면 위의 버튼을 다시 누르세요."
   },
   "openGpuHarness": {
     "message": "GPU 하네스 열기"

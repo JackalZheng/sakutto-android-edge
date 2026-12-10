@@ -2024,13 +2024,13 @@
     "message": "Show the floating translate button on every page"
   },
   "fabEverywhereSettingHelp": {
-    "message": "When this is on, Edge asks you to allow it to read and change your data on all websites, so the button can appear on every page. You can turn this off at any time, and you can remove the permission in Edge’s extension settings."
+    "message": "Show a draggable round translate button on every page."
   },
   "fabEverywhereGrant": {
     "message": "Permitir el botón de traducir en todos los sitios"
   },
   "fabEverywhereGrantFailed": {
-    "message": "Site access was not granted, so this stays off. To turn it on, click the switch again."
+    "message": "Site access was not granted. To turn it on, press the button above again."
   },
   "openGpuHarness": {
     "message": "Abrir el harness de GPU"

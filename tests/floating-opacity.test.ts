@@ -131,6 +131,18 @@ describe('floating control opacity', () => {
     expect(FLOATING_CONTROL_OPACITY_CSS).toContain('button.is-pressed');
     expect(FLOATING_CONTROL_OPACITY_CSS).toContain('button.is-dragging');
     expect(FLOATING_CONTROL_OPACITY_CSS).toContain('button.is-open');
+    expect(FLOATING_CONTROL_OPACITY_CSS).toContain('@media (hover: hover)');
+    expect(FLOATING_CONTROL_OPACITY_CSS).toMatch(
+      /@media \(forced-colors: active\) \{\s*button \{ opacity: 1; \}\s*\}/,
+    );
+    const hoverOnly = FLOATING_CONTROL_OPACITY_CSS.match(
+      /@media \(hover: hover\) \{([\s\S]*?)\n\}/,
+    );
+    expect(hoverOnly?.[1]).toContain('button:hover');
+    expect(hoverOnly?.[1]).toContain(':host(:hover) button');
+    expect(hoverOnly?.[1]).not.toContain(':focus');
+    expect(hoverOnly?.[1]).not.toContain(':active');
+    expect(hoverOnly?.[1]).not.toContain('is-pressed');
   });
 
   it('marks the floating button pressed, dragged, and open', () => {

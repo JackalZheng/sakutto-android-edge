@@ -1670,7 +1670,7 @@
     "message": "在所有网站上启用 Sakutto（推荐）"
   },
   "allSitesSettingHelp": {
-    "message": "开启后，任何页面打开即可使用选中文本翻译"
+    "message": "开启后，任何页面打开即可使用选中文本翻译。Edge 会请你允许“读取和更改你在所有网站上的数据”。你可以随时关闭，也能在 Edge 的扩展程序设置中移除这项权限。"
   },
   "allSitesPermissionDenied": {
     "message": "没有取得网站访问权限，所以这项保持关闭。想开启时，再点一次开关就可以。"
@@ -2024,13 +2024,13 @@
     "message": "在所有网页显示悬浮翻译按钮"
   },
   "fabEverywhereSettingHelp": {
-    "message": "开启时，Edge 会请你允许“读取和更改你在所有网站上的数据”，这样按钮才能出现在每个网页上。你可以随时关闭，也能在 Edge 的扩展程序设置中移除这项权限。"
+    "message": "在每个网页显示可拖动的圆形翻译按钮。"
   },
   "fabEverywhereGrant": {
     "message": "允许在所有网站显示翻译按钮"
   },
   "fabEverywhereGrantFailed": {
-    "message": "没有取得网站访问权限，所以这项保持关闭。想开启时，再点一次开关就可以。"
+    "message": "没有获得网站访问权限。想开启时，再按一次上面的按钮即可。"
   },
   "openGpuHarness": {
     "message": "打开 GPU 测试工具"
