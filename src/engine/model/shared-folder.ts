@@ -1,5 +1,6 @@
 import { SELECTABLE_MODEL_IDS, getModel, isModelId, type ModelId } from '@sakutto/models/catalog';
 import { isFirefoxBuild } from '@/shared/browser';
+import { isAndroidRuntime } from '@/shared/mobile';
 import { isRecord } from '@/shared/object';
 import { isPermissionDenied } from './file-store';
 import { folderGrantCanOfferPersistentPrompt, folderGrantSurface } from './folder-permission';
@@ -83,9 +84,15 @@ function asPermissioned(handle: FileSystemDirectoryHandle): PermissionedHandle {
   return handle as FileSystemDirectoryHandle & PermissionedHandle;
 }
 
-/** True when this build may use a stored directory handle. Firefox stays on OPFS. */
+/**
+ * True when this build may use a stored directory handle. Firefox stays on OPFS, and so does
+ * Android (Sakutto for Android Edge): Chromium on Android shows the folder picker, but it has no
+ * lasting folder grant, and the hidden engine page that downloads the model cannot use the
+ * grant the settings tab got. The model then could not be downloaded at all. Android keeps
+ * the models in the browser's own storage, as in 1.3.0.
+ */
 export function sharedFolderSupported(): boolean {
-  return !isFirefoxBuild();
+  return !isFirefoxBuild() && !isAndroidRuntime();
 }
 
 /** True when this page can show `showDirectoryPicker`. Offscreen documents often cannot. */

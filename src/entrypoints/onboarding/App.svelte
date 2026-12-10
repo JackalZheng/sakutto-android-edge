@@ -34,7 +34,7 @@
   } from '@/ui/onboarding-store';
   import type { ModelStatus } from '@/shared/engine-status';
   import { agreementFromStorage } from '@/shared/agreement';
-  import { hasBuiltInTranslatorUi, isBraveBrowser } from '@/shared/browser';
+  import { hasBuiltInTranslatorUi, isBraveBrowser, isFirefoxBuild } from '@/shared/browser';
   import {
     currentUiLanguage,
     integrityMessageKey,
@@ -886,7 +886,7 @@
             <p class="muted">{t('modelStorageBraveEnableFsaHint')}</p>
           {/if}
         </div>
-      {:else if pickerAvailable || !sharedFolderSupported()}
+      {:else if pickerAvailable || isFirefoxBuild()}
         <ModelStorageChoice
           choice={storeChoice}
           mode={pickerAvailable ? 'folder' : 'copy'}

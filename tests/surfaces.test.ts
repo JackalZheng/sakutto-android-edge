@@ -631,7 +631,7 @@ describe('shared folder activation and recovery', () => {
   it('shows the Brave FSA hint only in browser-only branches, not in feature detection', () => {
     for (const [surface, branchEndMarker] of [
       [folderSettings, '{:else if pickerAvailable ||'],
-      [onboarding, '{:else if pickerAvailable || !sharedFolderSupported()}'],
+      [onboarding, '{:else if pickerAvailable || isFirefoxBuild()}'],
     ] as const) {
       const branchStart = surface.indexOf('{#if showBrowserOnly}');
       const branchEnd = surface.indexOf(branchEndMarker, branchStart);

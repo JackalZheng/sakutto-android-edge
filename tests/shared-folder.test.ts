@@ -126,6 +126,19 @@ describe('shared folder capability', () => {
     expect(sharedFolderPickerAvailable(undefined)).toBe(false);
     expect(sharedFolderPickerAvailable(async () => fakeHandle({}))).toBe(true);
   });
+
+  it('stays on browser storage on Android even when the folder picker exists', () => {
+    vi.stubGlobal('navigator', {
+      userAgent:
+        'Mozilla/5.0 (Linux; Android 15; 23013RK75C) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36 EdgA/140.0.0.0',
+    });
+    try {
+      expect(sharedFolderSupported()).toBe(false);
+      expect(sharedFolderPickerAvailable(async () => fakeHandle({}))).toBe(false);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });
 
 describe('folder permission', () => {

@@ -12,6 +12,11 @@ Release sections are added by `pnpm release`. Each section lists commit subjects
 - The floating button, the selection translate icon, and the input translation button are semi-transparent (60 %) until hovered, touched or focused, so they cover less of the page.
 - Windows contrast themes show those buttons fully opaque.
 
+### Fixed
+
+- Desktop Edge with an Intel, AMD or NVIDIA GPU: translating with WebGPU no longer crashes with "Writable storage buffer binding aliasing" and "RuntimeError: unreachable". A prompt longer than four tokens overran a scratch buffer (wllama patch 0041). If WebGPU still rejects a command, Sakutto moves to the CPU at once.
+- Edge for Android: the shared model folder option is hidden again, and a phone that had chosen it goes back to browser storage, so the model downloads. Android has no lasting folder permission for the engine page that downloads the model.
+
 ## [1.3.0] - 2026-11-24
 
 ### Notes
