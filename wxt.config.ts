@@ -15,11 +15,16 @@ import {
 const RELEASE_ENTRYPOINTS = [
   'background',
   'content',
+  'folder-enable',
   'grant',
+  'image-translate',
+  'mail',
+  'mail-early',
   'offscreen',
   'onboarding',
   'options',
   'popup',
+  'reader',
   'sample',
   'typed',
 ];
