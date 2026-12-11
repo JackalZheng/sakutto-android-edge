@@ -6,7 +6,7 @@ import {
 } from '@sakutto/core';
 
 describe('core compatibility golden values', () => {
-  it('keeps the v2 translation cache key byte format', () => {
+  it('keeps the v3 translation cache key byte format', () => {
     expect(
       buildTranslationCacheKey({
         model: 'plamo-3-translate-0.8b-q4_k_m',
@@ -16,7 +16,7 @@ describe('core compatibility golden values', () => {
         text: 'hello',
       }),
     ).toBe(
-      'v2|plamo-3-translate-0.8b-q4_k_m|webgpu|auto|en|polite|none|2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824',
+      'v3|pv1.ge1|plamo-3-translate-0.8b-q4_k_m|webgpu|auto|en|polite|none|2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824',
     );
   });
 

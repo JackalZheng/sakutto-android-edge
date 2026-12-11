@@ -42,6 +42,8 @@ import {
 import { CachingEngine, type CacheAccept } from '@sakutto/core/engine/cache/caching-engine';
 import { TranslationCache } from '@sakutto/core/engine/cache/cache';
 import { prewarmRequest } from '../cache/prewarm';
+import { placeholdersIntact } from '../cache/placeholder-check';
+import { GlossaryEnforcingEngine } from '../text/glossary-enforce';
 import { ChromeTranslatorEngine } from '../chrome/translator';
 import {
   EngineError,
@@ -62,7 +64,7 @@ import {
   selectionAfterGpuLoss,
   type BackendSelection,
 } from '@sakutto/core/engine/in-browser/backend';
-import { SakuttoTranslationEngine } from '@sakutto/core/engine/in-browser/engine';
+import { keepsInlineTags, SakuttoTranslationEngine } from '@sakutto/core/engine/in-browser/engine';
 import { LazyInBrowserEngine } from '../in-browser/lazy-engine';
 import {
   WEBGPU_LOAD_MAX_MS,
@@ -952,22 +954,35 @@ export class EngineHost {
     const plamo = new PlamoSourceEngine(lazy, localFacing, () => this.engineSource);
 
     // A translation that still reads as the source must not become the cached answer for
-    // every later retry. The PDF session also marks retries with `bypassCache`.
-    const acceptCachedTranslation: CacheAccept = (text, source, options) =>
-      !translationStaysInSourceLanguage(source, text, options.tgt);
+    // every later retry. The PDF session also marks retries with `bypassCache`. An answer
+    // whose inline tags were lost, repeated or misnested is not stored either: the page
+    // retries it without tags, and the cache would hand the broken one back next time.
+    const acceptCachedTranslation =
+      (allowPlain: () => boolean): CacheAccept =>
+      (text, source, options) =>
+        !translationStaysInSourceLanguage(source, text, options.tgt) &&
+        placeholdersIntact(source, text, { allowPlain: allowPlain() });
 
+    // Glossary terms left in a finished answer are replaced before the answer is cached.
     const chromeForCache = chrome.available
-      ? new CachingEngine(chrome, cache, 'chrome', 'chrome', acceptCachedTranslation)
+      ? new CachingEngine(
+          new GlossaryEnforcingEngine(chrome),
+          cache,
+          'chrome',
+          'chrome',
+          acceptCachedTranslation(() => true),
+        )
       : null;
 
     const router = new RoutingEngine({
       plamo: new CachingEngine(
-        plamo,
+        new GlossaryEnforcingEngine(plamo),
         cache,
         () => this.cacheModelId(),
         () =>
           this.engineSource === 'local-server' ? 'local-server' : selectionState.current.backend,
-        acceptCachedTranslation,
+        // Chat models are sent the text without tags, so a plain answer is a whole one.
+        acceptCachedTranslation(() => !keepsInlineTags(modelPromptFormat(this.activeModelId))),
       ),
       chrome: chromeForCache,
       plamoSupports: (src, tgt) =>

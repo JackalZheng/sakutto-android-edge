@@ -48,9 +48,24 @@ function contextPart(context: string | undefined): string[] {
   return [`ctx:${sha256Hex(context)}`];
 }
 
+/**
+ * Cache key layout. v3 adds the result policy segment below, so entries written by v2 (before
+ * answers were checked before they were stored) are never read again.
+ */
+const CACHE_KEY_VERSION = 'v3';
+
+/**
+ * Rules an answer passes before it is stored, and the post-processing it got:
+ * `pv1` placeholder validator 1 (an answer with broken `<iN>` / inline tags is not stored),
+ * `ge1` glossary enforcement 1 (source terms left in the answer are replaced by their target).
+ * Bump the matching part when either rule changes what is stored, so older answers miss.
+ */
+const RESULT_POLICY_VERSION = 'pv1.ge1';
+
 export function buildTranslationCacheKey(input: CacheKeyInput): string {
   return [
-    'v2',
+    CACHE_KEY_VERSION,
+    RESULT_POLICY_VERSION,
     input.model,
     input.backend && input.backend.length > 0 ? input.backend : 'unspecified',
     languagePart(input.src),

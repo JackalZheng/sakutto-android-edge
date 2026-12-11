@@ -2,6 +2,13 @@
 
 Release sections are added by `pnpm release`. Each section lists commit subjects since the previous `vX.Y.Z` tag.
 
+## [1.4.1] - 2026-12-11
+
+### Fixed
+
+- A translation whose inline tags (links, bold, code) came back missing, repeated or out of order is no longer saved in the translation cache, so it is not shown again on the next visit. Cached translations from earlier versions are not reused (new cache key format).
+- Glossary terms that a model copied into the translation without translating them, and terms the Chrome translator never sees, are replaced by your glossary translation after the answer finishes. Inline tags are never changed.
+
 ## [1.4.0] - 2026-12-10
 
 ### Changed

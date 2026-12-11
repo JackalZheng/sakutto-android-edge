@@ -66,7 +66,7 @@ describe('translation cache keys', () => {
     const easy = buildTranslationCacheKey({ ...base, tgt: 'ja-easy' });
 
     expect(easy).not.toBe(japanese);
-    expect(easy.split('|')[4]).toBe('ja-easy');
+    expect(easy.split('|')[5]).toBe('ja-easy');
     expect(buildTranslationCacheKey({ ...base, tgt: 'JA_EASY' })).toBe(easy);
   });
 
@@ -79,9 +79,9 @@ describe('translation cache keys', () => {
     });
     const segments = key.split('|');
 
-    expect(segments).toHaveLength(8);
+    expect(segments).toHaveLength(9);
     expect(segments.at(-1)).toMatch(/^[0-9a-f]{64}$/);
-    expect(segments.slice(0, 4)).toEqual(['v2', 'model', 'unspecified', 'auto']);
+    expect(segments.slice(0, 5)).toEqual(['v3', 'pv1.ge1', 'model', 'unspecified', 'auto']);
   });
 
   it('keeps a line translated with context apart from the same line without it', () => {

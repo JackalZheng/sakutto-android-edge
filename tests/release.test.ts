@@ -199,9 +199,9 @@ describe('release command', () => {
     const counts = new Map<string, number>();
     for (const version of versions) counts.set(version, (counts.get(version) ?? 0) + 1);
     for (const [version, count] of counts) {
-      // This fork's 1.2.1, 1.3.0 and 1.4.0 notes sit above upstream sections with the same numbers.
+      // This fork's 1.2.1, 1.3.0, 1.4.0 and 1.4.1 notes sit above upstream sections with the same numbers.
       if (count === 1) continue;
-      expect(['1.2.1', '1.3.0', '1.4.0'], version).toContain(version);
+      expect(['1.2.1', '1.3.0', '1.4.0', '1.4.1'], version).toContain(version);
       expect(count, version).toBe(2);
     }
     for (const version of versions) {
